@@ -115,3 +115,6 @@ sketch
 
 # Brainstorm visual companion
 .superpowers/
+
+# Python
+__pycache__/

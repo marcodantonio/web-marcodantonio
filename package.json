@@ -12,6 +12,8 @@
     "knowledge:sync": "node scripts/sync-personai-knowledge.mjs",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "explore:build": "uv run --isolated --python 3.11 --with 'numpy<2' python scripts/explore/build_world.py",
+    "explore:models": "uv run --isolated --python 3.11 --with bpy==4.5.3 --with 'numpy<2' python scripts/explore/voxelize.py",
     "stats": "wrangler d1 execute VISITS --command \"$(cat db/report.sql)\"",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },

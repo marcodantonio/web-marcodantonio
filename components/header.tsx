@@ -6,7 +6,7 @@ import { motion, MotionConfig } from "motion/react";
 import type { Lang } from "@/content/i18n";
 import { useLanguage } from "@/context/language-context";
 import { useTheme } from "@/context/theme-context";
-import { homePath } from "@/lib/locale";
+import { explorePath, homePath } from "@/lib/locale";
 import type { ThemePreference } from "@/lib/theme";
 
 const SECTIONS = ["about", "projects", "experience", "skills", "ask", "contact"] as const;
@@ -54,6 +54,8 @@ export default function Header({ translated }: { translated: boolean }) {
               {active === id && <motion.i layoutId="nav-mark" aria-hidden="true" />}
             </a>
           ))}
+          {/* A full load: the map has no use for the 3D stage of the home page. */}
+          <a href={explorePath(lang)}>{t.nav.explore}</a>
         </nav>
         {translated && (
           <fieldset data-part="switch">
@@ -85,6 +87,7 @@ export default function Header({ translated }: { translated: boolean }) {
                 <a href={`${home}#${id}`} aria-current={active === id ? "true" : undefined} onClick={() => menuRef.current?.hidePopover()}>{t.nav[id]}</a>
               </li>
             ))}
+            <li><a href={explorePath(lang)}>{t.nav.explore}</a></li>
           </ul>
         </nav>
       </header>

@@ -99,3 +99,27 @@ See [ANIMATION-GUIDE.md](./ANIMATION-GUIDE.md).
 - Build: `npm run build` (Next.js static + SSR)
 - Test: `npm test`, `npm run lint`, then a visual browser check
 - Cloudflare Workers: `npm run deploy` (uses OpenNext + env bindings)
+
+## Explore page (`/esplora`, `/en/explore`)
+
+A map of small blocks where a small Marco walks between nine places. Each place opens a card with the facts of the site. The race island needs the boat, and the flying island needs the cannon.
+
+- `scripts/explore/voxelize.py` opens the Blender models of the archipelago and cuts them into blocks of 20 cm with their own colors. Run `npm run explore:models -- <folder of the archipelago project>`. The large models are not in this repository. Their blocks are in `scripts/explore/models/` (about 1 MB).
+- `scripts/explore/build_world.py` runs all steps. Run `npm run explore:build`. The result is `public/explore/world.bin`, compressed with gzip. The same code always gives the same file.
+  - `plan.py`: the layout. Islands, colors of the land, roads, places and floors. It is the only file with positions: `for_page` writes the ones that the page needs into the map file. The map is 624 x 440 meters.
+  - `blocks.py`: the grid, the colors, and the tools that place blocks. `models.py`: the Blender models and their new colors.
+  - `terrain.py`, `buildings.py`, `bridges.py`, `landmarks.py`, `plants.py`: what stands on the map, in this order. A block that is there already stays.
+  - `parts.py`: the things that move.
+  - `light.py`, `rows.py`, `world_file.py`: the faces that a visitor can see, the baked sun, shade and lamp light, and the file.
+- `lib/explore/world.ts` reads the file: the faces, the plan, where to walk, where to sail, the tops for the camera, and the small map. It also finds the way for the walker. It has no Three.js, so the tests can use it.
+- `lib/explore/engine.ts` connects the parts and draws each frame:
+  - `scene.ts`: the renderer, the map, the sea, and the copies of things that move. `shader.ts`: one square for each visible face, and the sea as one flat square.
+  - `walker.ts`: the small Marco: walk, run, jump and board. `view.ts`: the camera and the signs. `input.ts`: tap, drag, pinch, wheel, keys and the stick.
+  - `vehicle.ts`: the boat that becomes a Tesla on the beach of the race island, with its collisions. `flight.ts`: the cannons.
+  - `race.ts` and `track.ts`: laps, clock and the ghost of the best race. `dance.ts`: the game of the dance floor. `coins.ts`: the golden blocks.
+  - `puffs.ts`: smoke, foam and confetti. `life.ts`: boats, cars, drones and the others.
+  - `store.ts`: what the browser remembers: golden blocks, best race and the three letters.
+- `lib/explore/scores.ts` has the rules of the shared lists, for the page and for `app/api/scores/route.ts`. The table is in `db/migrations/0002_scores.sql`, in the database of the visits. The server refuses impossible results, but a skilled visitor can still send a false one.
+- `lib/stage/device.ts` is shared with the home page: the check for 3D, and fewer pixels on slow devices.
+- `components/explore/` holds the page and its cards. The texts are in `content/i18n/`.
+- `public/explore/map.webp` is the picture for browsers without WebGL.

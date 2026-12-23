@@ -118,3 +118,16 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 - **Slow device:** the engine lowers the pixel ratio first, then removes shadows.
 - **Hidden tab:** drawing stops.
 - **Low window (599px or less):** projects and the timeline are not pinned.
+
+## Explore page
+
+- The page first loads the whole map and draws everything once. The bar shows the real download. Then the camera flies from the map to the pier.
+- Keys: WASD walks or drives, Shift runs, the arrows turn the camera, Space jumps, E uses the thing that is near, M opens the map, 1 to 9 go to a place. After 1.4 seconds of running the hoverboard comes.
+- By touch: a stick for the thumb (its edge runs), drag to turn, two fingers to zoom, a tap to go to a point.
+- A quick trip takes the walker apart block by block and builds him again at the other place.
+- The boat waits at the pier. It can go 110 meters out of the map in each direction. On the beach of the race island it becomes a Tesla, and at the water the car becomes a boat again. Behind a vehicle the camera follows by itself. After three seconds without a way out, the car goes back to the track and the boat to the pier.
+- The cannon shoots the walker to the flying island, and another one shoots him back.
+- The checkered line starts the race: two laps of 716 meters with hills, blue arrows for speed, and the ghost of your best race. The dance floor starts with E: stand on the color before the time ends. Each round is shorter.
+- With all 50 golden blocks the walker turns to gold.
+- With reduced motion trips end at once, there is no smoke and no shake, and nothing moves by itself.
+- The dark theme is the night: lamps, screens and the lighthouse turn on.

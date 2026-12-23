@@ -40,6 +40,13 @@ export function getRequestOrigin(headersLike: HeadersLike): string | null {
   }
 }
 
+/** True when a page of this same host sent the request. */
+export function isSameOrigin(headersLike: HeadersLike): boolean {
+  const origin = getRequestOrigin(headersLike);
+
+  return origin !== null && URL.canParse(origin) && new URL(origin).host === headersLike.get("host");
+}
+
 export function isTrustedOrigin(origin: string | null, requestHost?: string | null): boolean {
   if (!origin) return false;
 

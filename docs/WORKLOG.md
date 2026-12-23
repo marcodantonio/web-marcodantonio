@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-23 (explore page)
+
+- Added `/esplora` and `/en/explore`: the archipelago in the block style of the site. The buildings are the Blender models of the earlier 3D game, cut into blocks of 20 cm. The map is 1.5 MB, and the game was 75 MB.
+- Split the map builder and the map engine into small modules. The map file is the same, byte for byte. The guard for slow devices is now one module for both pages.
+- Drew the archipelago again: 250 x 230 meters with open water between the islands, a volcano in the middle, and a different idea for each place. The Blender models are parts of a new layout.
+- Made the explore page a game. The map is 480 x 440 meters, with the same size of buildings, bridges and roads, and bridges that never cross. The projects moved to the flying island (cannon), the skills to a land island, and the race island has no bridge (boat, then Tesla).
+- Added a preloader with a flight to the pier, a camera that turns all around, running, jumping, a touch stick, quick trips, a small map, 50 golden blocks, a race with a ghost, a dance game, and shared lists of scores (`/api/scores`, table `scores`).
+- Made the race island about three times larger, with a track of 716 meters, hills, arches of rock, tires and a stand. The race has two laps. The map is 624 x 440 meters, and the boat can sail around it.
+- Built the bridges again with depth: towers, cables, trestles, arches and rails. Added gates, totems, towers of computers, stalls, sea arches and buoys.
+
 ## 2026-12-23 (cleanup and quality round)
 
 - Split the stage engine into modules with one job each. Layout and click effects are the same as before.

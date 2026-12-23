@@ -3,7 +3,6 @@
 - **Date**: 2026-12-22
 - **Status**: accepted
 - **Tags**: architecture
-- **Author**: marcodantonio00@icloud.com <esatto_noia_0n@icloud.com>
 
 ## Context
 

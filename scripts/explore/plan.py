@@ -1,0 +1,120 @@
+"""The plan of the map: where everything is, and how the islands look. Lengths are meters, heights are cells.
+
+This is the only place with positions. `for_page` puts the ones that the page needs into the map file.
+"""
+
+import math
+
+WIDE, DEEP = 624, 440  # multiples of eight
+
+# Each island has its own shape and colors: middle, radius and height of the plain, in meters.
+LANDS = {
+    "volcano": (235, 200, 56, 44, 2.8), "harbor": (235, 330, 38, 24, 2.4), "home": (115, 292, 36, 27, 2.6), "circuit": (82, 178, 40, 33, 3.2),
+    "steps": (398, 172, 38, 46, 3.0), "books": (318, 72, 38, 28, 3.2), "race": (500, 322, 100, 82, 1.6), "stage": (110, 392, 38, 29, 2.2),
+    "beacon": (322, 398, 28, 21, 3.4), "battery": (158, 135, 17, 13, 2.6),
+    # Small rocks with a palm, far from the roads.
+    "r1": (183, 372, 7, 5, 1.6), "r2": (283, 292, 8, 6, 2.0), "r3": (150, 232, 7, 6, 1.8), "r4": (330, 140, 6, 5, 1.6), "r5": (246, 118, 9, 6, 2.4), "r6": (472, 212, 7, 6, 1.8),
+    "r7": (30, 250, 8, 6, 2.0), "r8": (308, 246, 6, 5, 1.4), "r9": (430, 70, 11, 8, 2.6), "r10": (42, 92, 9, 7, 2.2), "r11": (222, 412, 7, 5, 1.6),
+}
+ROCKS = [name for name in LANDS if name[1:].isdigit()]
+# Two or three colors of the grass, its edge, and the layers of the rock.
+GREEN = (("grass", "lime", "fern"), "fern", ("rock", "cliff", "stone", "slate"))
+BIOMES = {
+    "volcano": (("jungle", "fern", "grass"), "fern", ("basalt", "slate", "basalt", "cliff")),
+    "circuit": (("lime", "mint", "lime"), "grass", ("white", "steel", "chassis", "steel")),
+    "steps": (("blush", "rose", "blush"), "rose", ("clay", "coral", "peach", "clay")),
+    "books": (("lilac", "violet", "lilac"), "violet", ("indigo", "slate", "lilac", "indigo")),
+    "race": (("dune", "sand", "dune"), "clay", ("clay", "dune", "clay", "peach")),
+    "stage": (("teal", "mint", "teal"), "lagoon", ("violet", "indigo", "purple", "indigo")),
+    "beacon": (("mango", "peach", "mango"), "coral", ("basalt", "slate", "basalt", "slate")),
+    "battery": (("mint", "lime", "mint"), "grass", ("slate", "steel", "chassis", "slate")),
+}
+CRATER = (235, 190)
+SKY = (165, 62, 130)  # the flying island of the projects: x, z and floor
+SKY_SIZE = (42, 34)
+ISLETS = ((112, 40, 150, 6), (218, 44, 118, 6), (214, 88, 160, 5), (120, 92, 112, 5), (178, 16, 172, 5))  # x, z, floor and radius
+TERRACES = (187, 170, 153)  # where each step of the career starts
+YEARS = (("2023", 387.5, 181, "yellow"), ("2025", 408.5, 164, "purple"), ("2026", 388, 147, "blue"))  # one on each terrace
+STEPS_ROAD = 398
+
+# Where the walker arrives, the point that the camera looks at, and the distance of the camera.
+PLACES = {
+    "welcome": ((235, 366), (235, 4, 354), 40), "about": ((115, 305), (115, 5, 288), 50), "projects": ((165, 84), (165, 32, 66), 66),
+    "path": ((398, 206), (398, 9, 176), 78), "education": ((318, 88), (318, 8, 70), 60), "skills": ((82, 202), (82, 9, 178), 66),
+    "tesla": ((522, 369), (524, 3, 356), 70), "dance": ((110, 411), (110, 4, 396), 58), "contact": ((317, 409), (320, 10, 397), 60),
+}
+# Roads. Each point is on land, and each bridge is one straight line over the sea, so roads never cross in the water.
+ROADS = [
+    ([(235, 350), (235, 234)], "wood"),
+    ([(235, 330), (203, 328), (146, 301), (115, 305)], "wood"),
+    ([(115, 305), (92, 300), (88, 284), (84, 205), (82, 202)], "light"),
+    ([(82, 202), (108, 194), (113, 184), (147, 141), (158, 141)], "light"),
+    ([(158, 141), (168, 140), (191, 176), (192, 205), (212, 230), (235, 234)], "wood"),
+    ([(235, 234), (264, 228), (283, 208), (366, 192), (382, 207), (398, 206)], "wood"),
+    ([(398, 206), (398, 142), (391, 143), (341, 88), (318, 88)], "wood"),
+    ([(235, 330), (264, 339), (303, 386), (306, 408), (317, 409)], "wood"),
+    ([(115, 305), (121, 314), (131, 375), (138, 392), (130, 409), (110, 411)], "light"),
+]
+PIER = (235, 348, 374)  # x, first and last z
+# Floors of the buildings: middle and size in meters, height in cells.
+YARDS = [
+    (115, 285, 17, 12, 13), (82, 176, 28, 20, 16), (318, 68, 21, 16, 16), (524, 357, 21, 15, 8), (110, 393, 32, 36, 11), (320, 396, 16, 11, 17), (257, 326, 10, 8, 12), (158, 135, 12, 10, 13),
+]
+FLOOR = {"x": 110, "z": 402, "y": 12, "tile": 2, "wide": 8, "deep": 6}  # the dance floor. y is the height to walk on
+
+# The race track: points that a round line joins, from the middle of the island. LANE is the half width of the road.
+CORNERS = [(LANDS["race"][0] + x, LANDS["race"][1] + z) for x, z in (
+    (45, 60), (2, 60), (-40, 60), (-62, 46), (-80, 22), (-84, -4), (-70, -26), (-50, -24), (-44, -4), (-52, 14), (-36, 30), (-14, 24), (-10, 2), (-22, -22),
+    (-34, -46), (-20, -64), (8, -68), (34, -58), (38, -38), (22, -22), (18, -2), (34, 10), (54, -2), (60, -24), (73, -30), (80, -6), (77, 20), (66, 43),
+)]
+PIECES = 16  # points of the line from one corner to the next
+LANE = 5
+# Places on the track are corner numbers: 2.5 is in the middle between corner 2 and corner 3.
+START = 0.8
+PADS = (4.6, 13.6, 25.4)  # they push the car
+HILLS = ((13.4, 2.4, 15), (16.4, 1.8, 20), (22.4, 1.9, 13))  # middle, half length, and height in cells
+ROCK_GATES = (5.2, 25.5)  # an arch of rock over the road
+TIRES = (3, 6, 7, 9.6, 11, 15, 18, 20.6, 23.6, 24.6, 27)  # walls of tires on the outer side
+
+MOORING = (242, 360, 0)  # where the boat waits: x, z and direction
+PARKING = (542, 367, 0)  # where the car waits
+# The cannons: where each one stands, and where it sends the walker.
+CANNONS = [{"at": (158, 132), "to": (165, 86)}, {"at": (188, 78), "to": (158, 141)}]
+# Rocks with a gate in the open sea: x, z, direction of the way through, and its half width in meters.
+SEA_GATES = ((366, 332, math.pi / 2, 9), (168, 352, 0.6, 7), (182, 258, 1.1, 7), (356, 262, 0.3, 8))
+BUOYS = [(264 + n * 21, 372 - n * 8) for n in range(5)]  # pairs that show the way to the race island
+LANTERN = (324, 21.7, 395)
+
+# Ways of the things that live here.
+LIFE = {
+    "boats": [(180, 330, 14, 12), (330, 340, 9, 26), (290, 160, 22, 14), (45, 330, 14, 40)],  # middle and size
+    "drones": [(82, 19, 175), (165, 40, 66), (318, 21, 78), (235, 36, 215)],
+    "clouds": [30, 120, 8, 250, 90, 180, 330],  # z of each way
+    "balloons": [(330, 34, 230), (30, 30, 210), (450, 38, 120), (560, 44, 236)],
+    "gulls": [(330, 392, 20), (235, 345, 24), (110, 285, 24)],
+    "whales": [(180, 395), (300, 330), (50, 230), (300, 180), (400, 408), (560, 215)],
+}
+
+
+def track_line(steps=PIECES):
+    """The middle of the race track, as a closed line of many short pieces."""
+    line = []
+    for n in range(len(CORNERS)):
+        a, b, c, d = (CORNERS[(n + k) % len(CORNERS)] for k in (-1, 0, 1, 2))
+        for step in range(steps):
+            t = step / steps
+            line.append(tuple(0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3) for k in (0, 1)))
+
+    return line
+
+
+def for_page(coins):
+    """What `lib/explore/world.ts` reads as `Plan`."""
+    track = [(round(x, 2), round(z, 2)) for x, z in track_line()]
+
+    return {
+        "places": {name: {"stand": stand, "look": look, "far": far} for name, (stand, look, far) in PLACES.items()},
+        "track": {"line": track, "lane": LANE, "start": round(START * PIECES), "pads": [round(pad * PIECES) for pad in PADS]},
+        "race": LANDS["race"][:4], "floor": FLOOR, "mooring": MOORING, "parking": PARKING, "cannons": CANNONS,
+        "crater": CRATER, "lantern": LANTERN, "life": LIFE, "coins": coins,
+    }

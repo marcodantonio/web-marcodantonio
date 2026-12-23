@@ -8,6 +8,7 @@ export const it: Copy = {
     experience: "Percorso",
     ask: "Chiedi",
     contact: "Contatti",
+    explore: "Esplora",
   },
   hero: {
     roles: ["Software Developer", "AI e computer vision", "infrastrutture", "prototipi di prodotto"],
@@ -126,6 +127,48 @@ export const it: Copy = {
     failed: "Qualcosa è andato storto. Riprova.",
     offline: "Errore di connessione. Riprova.",
   },
+  explore: {
+    title: "Esplora",
+    sub: "Un arcipelago di cubetti con dentro il mio mondo. Scegli un luogo, o parti dal molo.",
+    loading: "Costruisco le isole...",
+    off: "Il tuo browser non mostra il 3D. Scegli un luogo e leggi.",
+    picture: "La mappa: isole di cubetti nel mare, unite da ponti, con un vulcano al centro.",
+    list: "Luoghi",
+    map: "Mappa",
+    more: "Leggi tutto",
+    close: "Chiudi",
+    coins: "Cubetti d'oro",
+    help: {
+      title: "Comandi",
+      keys: [["WASD", "cammina o guida"], ["Shift", "corri"], ["Frecce", "gira la camera"], ["Spazio", "salta"], ["E", "usa quello che hai vicino"], ["M", "apri la mappa"], ["1 - 9", "viaggio rapido"]],
+      touch: "Con il dito: leva per muoverti, fino al bordo per correre. Trascina per girare la camera, pizzica per lo zoom, tocca un punto per andarci.",
+      goals: "Trova i 50 cubetti d'oro: con tutti diventi d'oro anche tu.",
+    },
+    actions: { boat: "Sali sulla barca", car: "Sali sulla Tesla", leave: "Scendi", fire: "Entra nel cannone", dance: "Inizia a ballare" },
+    hints: {
+      keys: "WASD per muoverti, Shift per correre, frecce per la camera",
+      touch: "Usa la leva per muoverti, o tocca un punto",
+      boat: "Vai verso la pista a est: sulla spiaggia la barca diventa una Tesla",
+      car: "Passa sulla linea a scacchi per iniziare la gara",
+    },
+    race: { lap: "Giro", best: "Migliore", go: "Via!", title: "Traguardo!" },
+    dance: { round: "Turno", ready: "Pronti...", stand: "Vai sul", well: "Bravo!", title: "Fuori ritmo!", tints: { pink: "rosa", yellow: "giallo", blue: "blu", white: "bianco" } },
+    scores: {
+      race: "Classifica della gara", dance: "Classifica del ballo", rounds: "turni", empty: "Ancora nessuno. Il primo posto è libero.", off: "La classifica non risponde. Riprova più tardi.",
+      name: "Le tue tre lettere", save: "Salva", saved: "Salvato in classifica.", refused: "Non salvato. Prova con altre lettere, o più tardi.", again: "Riprova",
+    },
+    places: {
+      welcome: { name: "Porto", spot: "Il porto di arrivo", text: "Benvenuto. Da qui partono i ponti, e al molo c'è una barca: la puoi guidare." },
+      about: { name: "Chi sono", spot: "La casa-studio", text: "Sono Marco, un Software Developer con esperienza in sistemi web, intelligenza artificiale e infrastrutture." },
+      projects: { name: "Progetti", spot: "L'isola volante", text: "Cinque luci davanti all'officina, una per progetto. A piedi si arriva solo con il cannone." },
+      path: { name: "Esperienza", spot: "La collina a gradini", text: "Ogni gradino è una tappa del mio lavoro." },
+      education: { name: "Formazione", spot: "L'osservatorio", text: "Libri, un telescopio e gli studi che continuano." },
+      skills: { name: "Competenze", spot: "Il laboratorio", text: "Gli strumenti che uso, divisi per area." },
+      tesla: { name: "Tesla", spot: "La pista e il garage", text: "Tesla, modding e personalizzazione: una passione personale. La mia auto è una Model 3 del 2021. Sali e fai due giri a tempo." },
+      dance: { name: "Danza", spot: "Il palco", text: "Danze standard e danza sportiva: le vivo come atleta e come insegnante. Sali sulla pista e resta sul colore giusto." },
+      contact: { name: "Contatti", spot: "Il faro", text: "Sono aperto a collaborazioni su software, AI e infrastrutture. Se hai un'idea, parliamone." },
+    },
+  },
   missing: { title: "Pagina non trovata", sub: "Questa pagina non esiste o è stata spostata.", home: "Torna alla home" },
   crash: { title: "Qualcosa si è rotto", sub: "La pagina ha avuto un problema. Riprova.", retry: "Riprova" },
   consent: {
@@ -166,6 +209,13 @@ export const it: Copy = {
         lines: [
           "Il messaggio e l'email del modulo mi arrivano con il servizio Resend. Li uso solo per risponderti.",
           "Un modello AI su Cloudflare legge le domande della chat e risponde. Il sito non le salva.",
+        ],
+      },
+      {
+        title: "Il gioco della pagina Esplora",
+        lines: [
+          "Se salvi un risultato in classifica, tengo le tre lettere che scegli, il risultato e la data. Tutti li possono vedere. Restano finché sono tra i primi 100.",
+          "I cubetti d'oro trovati, la tua gara migliore e le tue tre lettere restano solo nel tuo browser.",
         ],
       },
       {

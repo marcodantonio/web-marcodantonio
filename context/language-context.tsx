@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { dictionary, type Lang } from "@/content/i18n";
 import { decodeChange } from "@/lib/decode";
-import { homePath, LANG_COOKIE, privacyPath } from "@/lib/locale";
+import { explorePath, homePath, LANG_COOKIE, privacyPath } from "@/lib/locale";
 
 type LanguageContextType = {
   lang: Lang;
@@ -33,7 +33,7 @@ export default function LanguageProvider({ children, initialLang }: LanguageProv
 
     const { pathname, search, hash } = window.location;
 
-    const path = [homePath, privacyPath].find((pathOf) => pathOf(lang) === pathname);
+    const path = [homePath, explorePath, privacyPath].find((pathOf) => pathOf(lang) === pathname);
 
     if (!path) {
       return;

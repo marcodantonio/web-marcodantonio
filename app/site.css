@@ -513,6 +513,271 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
   dd { flex: 1 1 18rem; }
 }
 
+/* Explore: the map fills the window, and the texts stand on it. */
+[data-part="explore"] {
+  position: relative;
+  height: calc(100svh - var(--foot));
+  min-height: 420px;
+  overflow: clip;
+
+  > canvas, > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  > canvas { cursor: grab; touch-action: none; opacity: 0; transition: opacity 0.9s ease; }
+  > canvas:active { cursor: grabbing; }
+  &[data-state="on"] > canvas { opacity: 1; }
+  > img { width: auto; max-width: 100%; margin-inline: auto; mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); object-fit: contain; }
+
+  > header { position: absolute; top: calc(var(--bar) + 12px); left: var(--edge); display: flex; flex-direction: column; gap: 14px; width: min(23rem, 100% - 2 * var(--edge)); padding: 20px 22px; border: 2px solid var(--signal); border-radius: 4px; background: color-mix(in oklab, var(--ground), transparent 10%); pointer-events: none; transition: opacity 0.3s ease; }
+  > header[data-state="away"] { opacity: 0; }
+  > header [data-part="title"] { font-size: clamp(2.25rem, 4vw, 3.5rem); }
+  > header p { font-weight: 500; line-height: 1.45; }
+
+  > nav { position: absolute; inset: auto 0 0; display: flex; gap: 6px; padding: 10px var(--edge) 12px; overflow-x: auto; scrollbar-width: none; }
+  > nav button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline: 14px;
+    border-radius: 11px;
+    background: color-mix(in oklab, var(--ground), var(--lift) 55%);
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  > nav button:is([aria-pressed="true"], [aria-current]) { background: var(--ink); color: var(--ground); }
+  > nav button:disabled { cursor: default; opacity: 0.6; }
+  > nav button:first-child { margin-left: auto; }
+  > nav button:last-child { margin-right: auto; }
+  > nav svg { width: 17px; height: 17px; }
+}
+
+/* Names above the places, like the detection boxes of the stage. */
+[data-part="signs"] {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+
+  li { position: absolute; top: 0; left: 0; }
+  li[hidden] { display: none; }
+  button { padding: 2px 9px 3px; border-radius: 3px; background: var(--signal); color: var(--ground); cursor: pointer; font-size: 0.8125rem; font-weight: 600; pointer-events: auto; transform: translate(-50%, -100%); white-space: nowrap; }
+}
+
+[data-part="place"] {
+  position: absolute;
+  top: calc(var(--bar) + 12px);
+  bottom: 78px;
+  left: var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(25rem, 100% - 2 * var(--edge));
+  height: fit-content;
+  max-height: calc(100% - var(--bar) - 90px);
+  padding: 24px;
+  overflow-y: auto;
+  border: 2px solid var(--signal);
+  border-radius: 4px;
+  background: var(--ground);
+  transition: opacity 0.35s ease, transform 0.6s var(--settle);
+
+  > button { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; cursor: pointer; }
+  > button:hover { background: color-mix(in oklab, var(--ink), transparent 90%); }
+  > button svg { width: 20px; height: 20px; }
+  > p:first-of-type { padding-right: 36px; color: var(--signal); font-size: 0.875rem; font-weight: 700; }
+  h2 { font-family: var(--type-display); font-size: clamp(1.75rem, 3vw, 2.5rem); font-variation-settings: "wdth" 108, "wght" 800; line-height: 1; }
+  dl { display: flex; flex-direction: column; gap: 10px; }
+  dt { font-weight: 700; line-height: 1.3; }
+  dd { font-size: 0.9375rem; line-height: 1.4; }
+  ul { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+  ul a { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+  > [data-part="action"] { flex: none; align-self: flex-start; }
+}
+@starting-style { [data-part="place"] { opacity: 0; transform: translateX(-28px); } }
+
+/* Before the game: all the blocks load, and the bar fills with them. */
+[data-part="loader"] {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: var(--ground);
+  transition: opacity 0.7s ease, visibility 0.7s;
+
+  &:not([data-state="loading"]) { opacity: 0; visibility: hidden; }
+  strong { font-family: var(--type-display); font-size: clamp(5rem, 16vw, 11rem); font-variation-settings: "wdth" 120, "wght" 900; font-variant-numeric: tabular-nums; line-height: 0.9; }
+  progress { mask-image: repeating-linear-gradient(to right, #000 0 18px, transparent 18px 22px); width: 370px; max-width: 80vw; height: 18px; }
+  p { font-weight: 600; }
+}
+[data-part="explore"] progress {
+  border: 0;
+  appearance: none;
+  background: color-mix(in oklab, var(--ink), transparent 85%);
+
+  &::-webkit-progress-bar { background: color-mix(in oklab, var(--ink), transparent 85%); }
+  &::-webkit-progress-value { background: var(--signal); transition: width 0.25s linear; }
+  &::-moz-progress-bar { background: var(--signal); }
+}
+
+/* The small map, with the visitor as an arrow. */
+[data-part="radar"] {
+  position: absolute;
+  top: calc(var(--bar) + 12px);
+  right: var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  width: 190px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+
+  &[data-on] { opacity: 1; }
+  > div { position: relative; container-type: size; width: 100%; aspect-ratio: 624 / 440; overflow: clip; border: 2px solid var(--signal); border-radius: 4px; background: color-mix(in oklab, #1fa9c9, transparent 35%); }
+  canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+  i { position: absolute; top: -8px; left: -6px; width: 12px; height: 16px; background: #f0383e; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
+  p { padding: 4px 6px 4px 12px; border-radius: 8px; background: #182a4a; color: #fff6e0; font-size: 0.8125rem; white-space: nowrap; }
+  strong { margin-left: 4px; padding: 1px 8px; border-radius: 5px; background: #ffc42e; color: #182a4a; font-variant-numeric: tabular-nums; }
+}
+
+/* The hint, or the running game */
+[data-part="panel"] {
+  position: absolute;
+  top: calc(var(--bar) + 12px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: min(34rem, 100% - 2 * var(--edge));
+  padding: 9px 18px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 600;
+  line-height: 1.3;
+  pointer-events: none;
+  text-align: center;
+  transform: translateX(-50%);
+
+  &[hidden] { display: none; }
+  /* A hint stays above the button, away from the card. */
+  &:not([data-game]) { top: auto; bottom: 156px; }
+  &[data-game] { white-space: nowrap; }
+  strong { font-family: var(--type-display); font-size: 1.5rem; font-variation-settings: "wdth" 104, "wght" 850; font-variant-numeric: tabular-nums; }
+  progress { width: 110px; height: 10px; }
+  strong[data-tint] { display: flex; align-items: center; gap: 12px; }
+  strong[data-tint]::before { content: ""; width: 30px; height: 30px; border: 2px solid var(--ground); border-radius: 5px; background: var(--tint); }
+  [data-tint="pink"] { --tint: #ff3f7f; }
+  [data-tint="yellow"] { --tint: #ffc21a; }
+  [data-tint="blue"] { --tint: #2747d8; }
+  [data-tint="white"] { --tint: #f7fbff; }
+  [data-part="count"] { min-width: 1.4em; font-size: clamp(4rem, 12vw, 7rem); line-height: 1; animation: count 0.9s var(--settle); }
+}
+[data-for="touch"] { display: none; }
+@keyframes count { from { opacity: 0; transform: scale(1.9); } }
+
+[data-part="act"] {
+  position: absolute;
+  bottom: 88px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 0 22px 0 12px;
+  border-radius: 12px;
+  background: #ffc42e;
+  color: #182a4a;
+  cursor: pointer;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition: opacity 0.2s ease, transform 0.45s var(--settle);
+}
+@starting-style { [data-part="act"] { opacity: 0; transform: translate(-50%, 18px); } }
+[data-part="explore"] kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding-inline: 8px; border: 2px solid currentColor; border-radius: 7px; font: inherit; font-size: 0.875rem; font-weight: 700; white-space: nowrap; }
+
+/* The stick for a thumb */
+[data-part="stick"] {
+  position: absolute;
+  bottom: 88px;
+  left: var(--edge);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 124px;
+  height: 124px;
+  border: 3px solid color-mix(in oklab, var(--ink), transparent 45%);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--ground), transparent 55%);
+  touch-action: none;
+  user-select: none;
+
+  i { width: 54px; height: 54px; border-radius: 14px; background: var(--ink); pointer-events: none; }
+}
+
+[data-part="help"] {
+  inset: auto var(--edge) 88px auto;
+  width: min(25rem, 100vw - 2 * var(--edge));
+  max-height: calc(100dvh - 180px);
+  padding: 22px;
+  overflow-y: auto;
+  border: 2px solid var(--signal);
+  border-radius: 4px;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+
+  &:popover-open { display: flex; flex-direction: column; gap: 14px; }
+  h2 { font-family: var(--type-display); font-size: 1.5rem; font-variation-settings: "wdth" 104, "wght" 800; line-height: 1; }
+  dl { display: flex; flex-direction: column; gap: 7px; }
+  dl > div { display: flex; align-items: center; gap: 12px; }
+  dt { flex: none; width: 76px; }
+}
+
+[data-part="scores"] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  form { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+  label { width: 100%; font-weight: 600; }
+  input { width: 6.5em; min-height: 52px; padding-inline: 14px; border-radius: 12px; background: color-mix(in oklab, var(--ground), var(--lift) 55%); font-size: 1.25rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; }
+  h3 { font-weight: 700; }
+  p:empty { display: none; }
+  ol { display: flex; flex-direction: column; counter-reset: rank; }
+  li { display: flex; gap: 12px; padding-block: 3px; font-variant-numeric: tabular-nums; counter-increment: rank; }
+  li::before { content: counter(rank) "."; width: 1.6em; color: var(--signal); font-weight: 700; }
+  li strong { letter-spacing: 0.12em; }
+  li span { margin-left: auto; }
+}
+
+[data-part="result"] {
+  width: min(24rem, 100vw - 40px);
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 26px;
+  overflow-y: auto;
+  border: 2px solid var(--signal);
+  border-radius: 4px;
+  background: var(--ground);
+  color: var(--ink);
+
+  &[open] { display: flex; flex-direction: column; gap: 14px; }
+  &::backdrop { background: rgb(8 18 40 / 45%); }
+  h2 { font-family: var(--type-display); font-size: 2rem; font-variation-settings: "wdth" 104, "wght" 850; line-height: 1; }
+  > p { color: var(--signal); font-family: var(--type-display); font-size: 1.75rem; font-variant-numeric: tabular-nums; font-weight: 800; line-height: 1; }
+  menu { display: flex; gap: 10px; }
+}
+
 /* The cookie question: a detection box, like the ones on the stage. The browser keeps it above the page. */
 [data-part="consent"] {
   position: fixed;
@@ -597,6 +862,15 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
 
 /* On a phone the entries stack. What was already there keeps only its name. */
 @media (max-width: 899px) {
+  /* The map stays free below the card, for the thumb. */
+  [data-part="place"] { bottom: auto; max-height: 42%; padding: 18px 20px; }
+  [data-part="radar"] { width: 104px; }
+  [data-part="radar"] p span { display: none; }
+  [data-part="radar"][data-behind] { opacity: 0; }
+  [data-part="panel"] { width: max-content; padding: 8px 12px; font-size: 0.875rem; }
+  [data-part="panel"]:not([data-game]) { bottom: 226px; }
+  [data-part="panel"][data-game] { left: var(--edge); flex-wrap: wrap; gap: 4px 12px; max-width: calc(100% - 2 * var(--edge) - 116px); text-align: left; transform: none; }
+  [data-part="signs"] button { padding: 0 5px 1px; font-size: 0.6875rem; }
   [data-part="moments"] { display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; }
   [data-part="moment"][data-state] { position: relative; }
   /* On a low phone the text can reach the numbers of the canvas. */
@@ -635,6 +909,13 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
   [data-part="stops"] span { display: block; margin-top: 8px; }
   [data-part="taste"] ol { display: flex; }
   [data-part="site-footer"] span { display: inline; }
+}
+
+@media (pointer: coarse) {
+  [data-part="stick"][data-on] { display: flex; }
+  [data-part="act"] { right: var(--edge); left: auto; bottom: 122px; padding-inline: 18px; transform: none; }
+  [data-part="act"] kbd, [data-for="keys"] { display: none; }
+  [data-for="touch"] { display: inline; }
 }
 
 @media (min-width: 1120px) {

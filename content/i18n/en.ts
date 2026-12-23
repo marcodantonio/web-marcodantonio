@@ -8,6 +8,7 @@ export const en: Copy = {
     experience: "Timeline",
     ask: "Ask",
     contact: "Contact",
+    explore: "Explore",
   },
   hero: {
     roles: ["Software Developer", "AI and computer vision", "infrastructure", "product prototyping"],
@@ -126,6 +127,48 @@ export const en: Copy = {
     failed: "Something went wrong. Please try again.",
     offline: "Connection error. Please try again.",
   },
+  explore: {
+    title: "Explore",
+    sub: "An archipelago of blocks with my world inside. Choose a place, or start from the pier.",
+    loading: "Building the islands...",
+    off: "Your browser does not show 3D. Choose a place and read.",
+    picture: "The map: islands of blocks in the sea, joined by bridges, with a volcano in the middle.",
+    list: "Places",
+    map: "Map",
+    more: "Read more",
+    close: "Close",
+    coins: "Golden blocks",
+    help: {
+      title: "Controls",
+      keys: [["WASD", "walk or drive"], ["Shift", "run"], ["Arrows", "turn the camera"], ["Space", "jump"], ["E", "use what is near you"], ["M", "open the map"], ["1 - 9", "quick trip"]],
+      touch: "By touch: use the stick to move, push it to the edge to run. Drag to turn the camera, pinch to zoom, tap a point to go there.",
+      goals: "Find the 50 golden blocks: with all of them, you turn to gold too.",
+    },
+    actions: { boat: "Get in the boat", car: "Get in the Tesla", leave: "Get out", fire: "Climb in the cannon", dance: "Start to dance" },
+    hints: {
+      keys: "WASD to move, Shift to run, arrows for the camera",
+      touch: "Use the stick to move, or tap a point",
+      boat: "Go to the race track in the east: on the beach the boat turns into a Tesla",
+      car: "Drive over the checkered line to start the race",
+    },
+    race: { lap: "Lap", best: "Best", go: "Go!", title: "Finish!" },
+    dance: { round: "Round", ready: "Ready...", stand: "Stand on", well: "Well done!", title: "Off the beat!", tints: { pink: "pink", yellow: "yellow", blue: "blue", white: "white" } },
+    scores: {
+      race: "Best races", dance: "Best dancers", rounds: "rounds", empty: "Nobody yet. First place is free.", off: "The list does not answer. Try again later.",
+      name: "Your three letters", save: "Save", saved: "Saved in the list.", refused: "Not saved. Try other letters, or try later.", again: "Try again",
+    },
+    places: {
+      welcome: { name: "Harbor", spot: "The arrival harbor", text: "Welcome. The bridges start here, and a boat waits at the pier: you can drive it." },
+      about: { name: "About", spot: "The home studio", text: "I'm Marco, a Software Developer with experience in web systems, artificial intelligence and infrastructure." },
+      projects: { name: "Projects", spot: "The flying island", text: "Five lights in front of the workshop, one for each project. On foot, only the cannon takes you here." },
+      path: { name: "Experience", spot: "The hill of steps", text: "Each step is a stage of my work." },
+      education: { name: "Education", spot: "The observatory", text: "Books, a telescope and studies that go on." },
+      skills: { name: "Skills", spot: "The laboratory", text: "The tools that I use, by area." },
+      tesla: { name: "Tesla", spot: "The race track and garage", text: "Tesla, modding and customization: a personal passion. My car is a 2021 Model 3. Get in and race two laps against the clock." },
+      dance: { name: "Dance", spot: "The stage", text: "Standard ballroom and competitive dance: I do both as an athlete and as a teacher. Step on the floor and stay on the right color." },
+      contact: { name: "Contact", spot: "The lighthouse", text: "I'm open to collaborations on software, AI and infrastructure. If you have an idea, let's talk." },
+    },
+  },
   missing: { title: "Page not found", sub: "This page does not exist or has moved.", home: "Back to home" },
   crash: { title: "Something broke", sub: "This page had a problem. Please try again.", retry: "Try again" },
   consent: {
@@ -166,6 +209,13 @@ export const en: Copy = {
         lines: [
           "The message and the email of the form reach me through the service Resend. I use them only to answer you.",
           "An AI model on Cloudflare reads the questions of the chat and answers. The site does not save them.",
+        ],
+      },
+      {
+        title: "The game on the Explore page",
+        lines: [
+          "If you save a result in the list, I keep the three letters that you choose, the result and the date. Everybody can see them. They stay while they are in the best 100.",
+          "The golden blocks that you found, your best race and your three letters stay only in your browser.",
         ],
       },
       {

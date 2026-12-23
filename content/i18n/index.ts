@@ -1,4 +1,8 @@
 import type { TrackId } from "../../lib/stage/timeline.ts";
+import type { Tint } from "../../lib/explore/dance.ts";
+import type { Action } from "../../lib/explore/engine.ts";
+import type { Game } from "../../lib/explore/scores.ts";
+import type { PlaceId } from "../../lib/explore/world.ts";
 import { en } from "./en.ts";
 import { it } from "./it.ts";
 
@@ -7,7 +11,7 @@ export type Lang = "it" | "en";
 export type ErrorCode = "security" | "limit" | "invalid" | "failed" | "offline";
 
 export type Copy = {
-  nav: { about: string; skills: string; projects: string; experience: string; ask: string; contact: string };
+  nav: { about: string; skills: string; projects: string; experience: string; ask: string; contact: string; explore: string };
   hero: {
     roles: string[];
     ctaWork: string;
@@ -47,6 +51,17 @@ export type Copy = {
     sent: string;
   };
   errors: Record<ErrorCode, string>;
+  /** `spot` names the building, `text` says what it stands for. */
+  explore: {
+    title: string; sub: string; loading: string; off: string; picture: string; list: string; map: string; more: string; close: string; coins: string;
+    help: { title: string; keys: Array<[key: string, does: string]>; touch: string; goals: string };
+    actions: Record<Action, string>;
+    hints: Record<"keys" | "touch" | "boat" | "car", string>;
+    race: Record<"lap" | "best" | "go" | "title", string>;
+    dance: Record<"round" | "ready" | "stand" | "well" | "title", string> & { tints: Record<Tint, string> };
+    scores: Record<Game | "rounds" | "empty" | "off" | "name" | "save" | "saved" | "refused" | "again", string>;
+    places: Record<PlaceId, { name: string; spot: string; text: string }>;
+  };
   missing: { title: string; sub: string; home: string };
   crash: { title: string; sub: string; retry: string };
   consent: { title: string; text: string; yes: string; no: string; now: Record<"yes" | "no", string>; settings: string };

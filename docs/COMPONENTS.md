@@ -33,6 +33,8 @@ A chapter is a `section` with `data-chapter`. Its text sits in `data-part="sheet
 - `footer.tsx`, `site-content.tsx`, `site-shell.tsx`: page frame.
 - `site-document.tsx`: `html`, `head` and `body` of every page.
 - `consent.tsx`: the cookie question, a native popover. The footer opens it again. Tracking starts only after a yes.
+- `explore/explore.tsx`: the map of blocks, its preloader, small map, stick and list of keys. `explore/place-card.tsx`: the card of a place.
+- `explore/hud.tsx`: hints, the running game and the action button. `explore/result.tsx`, `explore/scores.tsx`: the end of a game and the shared lists.
 - `privacy.tsx`: the privacy page of both languages.
 - `missing.tsx`, `crash.tsx`: 404 page and error page.
 - `smooth-scroll.tsx`: Lenis and anchor clicks: a glide to a neighbor, a jump to a far chapter.

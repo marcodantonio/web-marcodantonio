@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { dictionary, type Lang } from "@/content/i18n";
 import { absoluteUrl, SITE_URL, siteProfile, skillGroups, socialLinks } from "@/content/site";
-import { privacyPath } from "@/lib/locale";
+import { explorePath, privacyPath } from "@/lib/locale";
 import { PALETTES } from "@/lib/stage/palette";
 
 const TITLE = `${siteProfile.name} - Software Developer, AI & Infrastructure`;
@@ -57,12 +57,26 @@ export function getMissingMetadata(lang: Lang): Metadata {
   return { title: `${dictionary[lang].missing.title} - ${siteProfile.name}`, description: null, robots: { index: false }, alternates: null, openGraph: null, twitter: null };
 }
 
-export const privacyAlternates = { it: absoluteUrl(privacyPath("it")), en: absoluteUrl(privacyPath("en")), "x-default": absoluteUrl(privacyPath("it")) };
+const alternatesOf = (pathOf: (lang: Lang) => string) => ({ it: absoluteUrl(pathOf("it")), en: absoluteUrl(pathOf("en")), "x-default": absoluteUrl(pathOf("it")) });
+
+export const privacyAlternates = alternatesOf(privacyPath);
+export const exploreAlternates = alternatesOf(explorePath);
+
+/** Metadata of a page that is not the home page. */
+const pageMetadata = (title: string, description: string, canonical: string, languages: Record<string, string>): Metadata => ({
+  title: `${title} - ${siteProfile.name}`, description, alternates: { canonical, languages }, openGraph: null, twitter: null,
+});
 
 export function getPrivacyMetadata(lang: Lang): Metadata {
   const { title, sub } = dictionary[lang].privacy;
 
-  return { title: `${title} - ${siteProfile.name}`, description: sub, alternates: { canonical: absoluteUrl(privacyPath(lang)), languages: privacyAlternates }, openGraph: null, twitter: null };
+  return pageMetadata(title, sub, privacyAlternates[lang], privacyAlternates);
+}
+
+export function getExploreMetadata(lang: Lang): Metadata {
+  const { title, sub } = dictionary[lang].explore;
+
+  return pageMetadata(title, sub, exploreAlternates[lang], exploreAlternates);
 }
 
 export function getPersonJsonLd(lang: Lang) {

@@ -1,21 +1,8 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { createBody } from "@/lib/stage/body";
+import { createSharpness } from "@/lib/stage/device";
 import type { Space } from "@/lib/stage/space";
-
-/** More pixels cost a lot and the eye does not see them. */
-const SHARP = 2;
-/** Milliseconds of a frame on a device that is too slow. */
-const SLOW = 26;
-
-/** False when the browser cannot draw in 3D. Three.js would write errors to the console. */
-export function has3d() {
-  const context = document.createElement("canvas").getContext("webgl2");
-
-  context?.getExtension("WEBGL_lose_context")?.loseContext();
-
-  return Boolean(context);
-}
 
 /** The renderer, the light, the room that the blocks reflect, and the body. */
 export function createScenery(canvas: HTMLCanvasElement, space: Space) {
@@ -41,39 +28,18 @@ export function createScenery(canvas: HTMLCanvasElement, space: Space) {
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
   const body = createBody(scene, space);
-  let ratio = Math.min(window.devicePixelRatio, SHARP);
-  let sampled = 0;
-  let slow = 0;
+  // Slow devices get fewer pixels first, then no shadows.
+  const sharpness = createSharpness(() => resize(view.width, view.height), () => {
+    sun.castShadow = false;
+  });
 
   /** Sets the size of the picture. Without a size it keeps the last one. */
   const resize = (width = window.innerWidth, height = canvas.clientHeight || window.innerHeight) => {
-    renderer.setPixelRatio(ratio);
+    renderer.setPixelRatio(sharpness.ratio);
     renderer.setSize(width, height, false);
 
     return { width, height };
   };
-
-  /** Protects slow devices: fewer pixels first, then no shadows. */
-  function protect(elapsed: number) {
-    if (elapsed >= 200 || ++sampled <= 40) {
-      return;
-    }
-
-    slow = slow * 0.96 + elapsed * 0.04;
-
-    if (slow <= SLOW || sampled <= 130) {
-      return;
-    }
-
-    sampled = slow = 0;
-
-    if (ratio > 1) {
-      ratio = Math.max(1, ratio - 0.35);
-      resize(view.width, view.height);
-    } else {
-      sun.castShadow = false;
-    }
-  }
 
   return {
     scene, resize,
@@ -81,7 +47,7 @@ export function createScenery(canvas: HTMLCanvasElement, space: Space) {
     pause: 0,
     draw(elapsed: number) {
       renderer.render(scene, camera);
-      protect(elapsed);
+      sharpness.watch(elapsed);
     },
     dispose() {
       body.dispose();
