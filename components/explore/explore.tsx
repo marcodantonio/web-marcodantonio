@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CircleHelp, Map as MapIcon } from "lucide-react";
+import { ArrowUp, CircleHelp, Map as MapIcon } from "lucide-react";
 import Hud from "@/components/explore/hud";
 import PlaceCard from "@/components/explore/place-card";
 import Result from "@/components/explore/result";
 import { useLanguage } from "@/context/language-context";
 import { useTheme } from "@/context/theme-context";
+import { director } from "@/lib/descent/director";
 import type { Explorer, Hud as HudState } from "@/lib/explore/engine";
 import type { Game } from "@/lib/explore/scores";
 import { PLACES, type PlaceId } from "@/lib/explore/world";
+import { homePath } from "@/lib/locale";
 import { prefersReducedMotion, useMotionSetting } from "@/lib/motion";
 import { PHONE } from "@/lib/stage/config";
 import { INK, PALETTES, type Chapter } from "@/lib/stage/palette";
@@ -21,7 +23,7 @@ const COLORS: Record<PlaceId, Chapter> = {
 
 /** The map of blocks, with a small Marco who walks on it. Without 3D, a picture and the same texts stay. */
 export default function Explore() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { theme } = useTheme();
   const motionSetting = useMotionSetting();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -31,7 +33,6 @@ export default function Explore() {
   const arrowRef = useRef<HTMLElement>(null);
   const engineRef = useRef<Explorer | null>(null);
   const [state, setState] = useState<"loading" | "on" | "off">("loading");
-  const [loaded, setLoaded] = useState(0);
   const [hud, setHud] = useState<HudState | null>(null);
   const [result, setResult] = useState<{ game: Game; value: number } | null>(null);
   const [place, setPlace] = useState<PlaceId | null>(null);
@@ -58,7 +59,8 @@ export default function Explore() {
         labels: Array.from(labels.children) as HTMLElement[],
         still: prefersReducedMotion(),
         // The last part is for the first drawing.
-        onLoad: (part) => setLoaded(Math.round(part * 92)),
+        onLoad: (part) => director.report(part * 0.92),
+        quiet: director.quiet,
         onHud: setHud,
         onEnd: (game, value) => setResult({ game, value }),
         onPlace: (next) => {
@@ -73,18 +75,20 @@ export default function Explore() {
         }
 
         engineRef.current = engine;
-        setLoaded(100);
         setState("on");
-        engine.start();
+        director.onLeave(engine.leave);
+        director.open(engine.start);
       })
       .catch(() => {
         if (!cancelled) {
           setState("off");
+          director.open(() => undefined);
         }
       });
 
     return () => {
       cancelled = true;
+      director.onLeave(null);
       engineRef.current?.dispose();
       engineRef.current = null;
       setState("loading");
@@ -143,11 +147,6 @@ export default function Explore() {
       <div ref={stickRef} data-part="stick" data-on={(state === "on" && !overview) || undefined} aria-hidden="true"><i /></div>
       {hud && !overview && <Hud hud={hud} onAct={() => engineRef.current?.act()} />}
       {result && <Result {...result} onClose={() => setResult(null)} onAgain={() => { setResult(null); engineRef.current?.act(); }} />}
-      <div data-part="loader" data-state={state}>
-        <strong aria-hidden="true">{loaded}</strong>
-        <progress max={100} value={loaded} aria-label={t.explore.loading} />
-        <p>{t.explore.loading}</p>
-      </div>
       <aside id="explore-help" popover="auto" data-part="help" aria-labelledby="help-title">
         <h2 id="help-title">{t.explore.help.title}</h2>
         <dl>{t.explore.help.keys.map(([key, does]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{does}</dd></div>)}</dl>
@@ -156,6 +155,7 @@ export default function Explore() {
       </aside>
       <section aria-live="polite">{shown && <PlaceCard id={shown} onClose={() => setOpen(false)} />}</section>
       <nav aria-label={t.explore.list}>
+        <a href={`${homePath(lang)}#contact`}><ArrowUp aria-hidden="true" />{t.explore.up}</a>
         <button type="button" aria-pressed={overview} disabled={state !== "on"} onClick={() => engineRef.current?.setOverview(!overview)}><MapIcon aria-hidden="true" />{t.explore.map}</button>
         {PLACES.map((id) => (
           <button key={id} type="button" aria-current={!overview && place === id ? "location" : undefined} disabled={state === "loading"} onClick={() => go(id)}>{t.explore.places[id].name}</button>

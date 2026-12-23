@@ -1,15 +1,20 @@
 "use client";
 
+import { ArrowDown } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { CONSENT_PANEL } from "@/components/consent";
 import { useLanguage } from "@/context/language-context";
-import { privacyPath } from "@/lib/locale";
+import { explorePath, homePath, privacyPath } from "@/lib/locale";
 
 export default function Footer() {
   const { lang, t } = useLanguage();
+  const atHome = usePathname() === homePath(lang);
 
   return (
     <footer data-part="site-footer">
       <p>&copy; {new Date().getFullYear()} Marco D&apos;Antonio<span>, Next.js + Three.js</span></p>
+      {/* A pull on the lower edge of the page does the same. */}
+      {atHome && <a href={explorePath(lang)} data-part="drop">{t.explore.enter}<ArrowDown aria-hidden="true" /></a>}
       <nav aria-label={t.privacy.title}>
         {/* A full load: the page may have another root layout. */}
         <a href={privacyPath(lang)}>{t.privacy.link}</a>

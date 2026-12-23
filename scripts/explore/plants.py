@@ -35,7 +35,7 @@ def put_lamps():
             walked -= long
 
 
-def clear(x, z, space=3.0):
+def clear(x, z, space=4.2):
     """True where a tall plant hides no place and stands in nobody's way."""
     if any(abs(x - (px + bx) / 2) < 12 and min(pz, bz) - 1 < z < pz + 18 for (px, pz), (bx, _, bz), _ in PLACES.values()):
         return False

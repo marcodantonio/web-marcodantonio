@@ -8,7 +8,6 @@ export const en: Copy = {
     experience: "Timeline",
     ask: "Ask",
     contact: "Contact",
-    explore: "Explore",
   },
   hero: {
     roles: ["Software Developer", "AI and computer vision", "infrastructure", "product prototyping"],
@@ -128,6 +127,9 @@ export const en: Copy = {
     offline: "Connection error. Please try again.",
   },
   explore: {
+    enter: "Down to the island",
+    tug: "Keep pulling",
+    up: "Back up",
     title: "Explore",
     sub: "An archipelago of blocks with my world inside. Choose a place, or start from the pier.",
     loading: "Building the islands...",
@@ -144,11 +146,11 @@ export const en: Copy = {
       touch: "By touch: use the stick to move, push it to the edge to run. Drag to turn the camera, pinch to zoom, tap a point to go there.",
       goals: "Find the 50 golden blocks: with all of them, you turn to gold too.",
     },
-    actions: { boat: "Get in the boat", car: "Get in the Tesla", leave: "Get out", fire: "Climb in the cannon", dance: "Start to dance" },
+    actions: { boat: "Get in the boat", car: "Get in the Tesla", dock: "Go ashore", leave: "Get out", fire: "Climb in the cannon", dance: "Start to dance" },
     hints: {
       keys: "WASD to move, Shift to run, arrows for the camera",
       touch: "Use the stick to move, or tap a point",
-      boat: "Go to the race track in the east: on the beach the boat turns into a Tesla",
+      boat: "The track is in the east. To land, go slowly to an island",
       car: "Drive over the checkered line to start the race",
     },
     race: { lap: "Lap", best: "Best", go: "Go!", title: "Finish!" },

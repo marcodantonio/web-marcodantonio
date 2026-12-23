@@ -174,9 +174,9 @@ def gate(span, post, light):
     """Two strong posts with a light at each end."""
     for along in (1, span.long - 1):
         for side in (-1, 1):
-            beam(span.at(along, side * (RAIL + 1), -8), span.at(along, side * (RAIL + 1), 11), 4, post)
-            beam(span.at(along, side * (RAIL + 1), 14), span.at(along, side * (RAIL + 1), 15), 3, "lamp", True)
-            beam(span.at(along, side * (RAIL + 1), 17), span.at(along, side * (RAIL + 1), 17), 5, light)
+            beam(span.at(along, side * (RAIL + 2), -8), span.at(along, side * (RAIL + 2), 11), 4, post)
+            beam(span.at(along, side * (RAIL + 2), 14), span.at(along, side * (RAIL + 2), 15), 3, "lamp", True)
+            beam(span.at(along, side * (RAIL + 2), 17), span.at(along, side * (RAIL + 2), 17), 5, light)
 
 
 def on_cliff(tops, at, step):

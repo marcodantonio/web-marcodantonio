@@ -488,6 +488,8 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
   font-size: 0.9375rem;
 
   nav { display: flex; gap: 22px; }
+  > [data-part="drop"] { display: inline-flex; align-items: center; gap: 8px; }
+  [data-part="drop"] svg { width: 18px; height: 18px; }
   :is(a, button) { padding-block: 8px; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
   span { display: none; }
 }
@@ -513,6 +515,51 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
   dd { flex: 1 1 18rem; }
 }
 
+/* The way between the site and the map. The canvas is above everything, and it is clear where the page still is. */
+html { overscroll-behavior-y: none; }
+html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { translate: 0 var(--lift-page); }
+[data-part="descent"] {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: clip;
+  color: var(--ink);
+
+  &[data-act="wait"] { background: var(--ground); }
+  &:is([data-act="up"], [data-act="out"]) { transition: opacity 0.7s ease; }
+  &:is([data-act="off"], [data-act="pull"], [data-act="in"]) { pointer-events: none; }
+  &[data-act="off"] { visibility: hidden; opacity: 0; }
+  &[data-act="out"] { opacity: 0; pointer-events: none; }
+  > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+}
+[data-part="tug"] {
+  position: absolute;
+  inset: auto 0 22px;
+  text-align: center;
+  font-family: var(--type-display);
+  font-size: clamp(1.25rem, 2.4vw, 1.875rem);
+  font-variation-settings: "wdth" 110, "wght" 800;
+  opacity: 0;
+  transition: opacity 0.25s ease 0.1s;
+
+  [data-act="pull"] > & { opacity: 1; }
+}
+[data-part="altitude"] {
+  position: absolute;
+  inset: auto var(--edge) clamp(28px, 7svh, 72px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+
+  [data-act="wait"] > & { opacity: 1; }
+  p { font-weight: 600; }
+  p:first-child { font-family: var(--type-display); font-size: clamp(1.5rem, 4vw, 3rem); font-variation-settings: "wdth" 110, "wght" 800; line-height: 0.8; }
+  strong { font-size: clamp(5.5rem, 21vw, 17rem); font-variation-settings: "wdth" 120, "wght" 900; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+  progress { width: 100%; height: 14px; mask-image: repeating-linear-gradient(to right, #000 0 14px, transparent 14px 18px); }
+}
+
 /* Explore: the map fills the window, and the texts stand on it. */
 [data-part="explore"] {
   position: relative;
@@ -521,7 +568,7 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
   overflow: clip;
 
   > canvas, > img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  > canvas { cursor: grab; touch-action: none; opacity: 0; transition: opacity 0.9s ease; }
+  > canvas { cursor: grab; touch-action: none; opacity: 0; }
   > canvas:active { cursor: grabbing; }
   &[data-state="on"] > canvas { opacity: 1; }
   > img { width: auto; max-width: 100%; margin-inline: auto; mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); object-fit: contain; }
@@ -532,7 +579,7 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
   > header p { font-weight: 500; line-height: 1.45; }
 
   > nav { position: absolute; inset: auto 0 0; display: flex; gap: 6px; padding: 10px var(--edge) 12px; overflow-x: auto; scrollbar-width: none; }
-  > nav button {
+  > nav > :is(a, button) {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -548,8 +595,8 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
   }
   > nav button:is([aria-pressed="true"], [aria-current]) { background: var(--ink); color: var(--ground); }
   > nav button:disabled { cursor: default; opacity: 0.6; }
-  > nav button:first-child { margin-left: auto; }
-  > nav button:last-child { margin-right: auto; }
+  > nav > :first-child { margin-left: auto; }
+  > nav > :last-child { margin-right: auto; }
   > nav svg { width: 17px; height: 17px; }
 }
 
@@ -597,25 +644,7 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
 }
 @starting-style { [data-part="place"] { opacity: 0; transform: translateX(-28px); } }
 
-/* Before the game: all the blocks load, and the bar fills with them. */
-[data-part="loader"] {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  background: var(--ground);
-  transition: opacity 0.7s ease, visibility 0.7s;
-
-  &:not([data-state="loading"]) { opacity: 0; visibility: hidden; }
-  strong { font-family: var(--type-display); font-size: clamp(5rem, 16vw, 11rem); font-variation-settings: "wdth" 120, "wght" 900; font-variant-numeric: tabular-nums; line-height: 0.9; }
-  progress { mask-image: repeating-linear-gradient(to right, #000 0 18px, transparent 18px 22px); width: 370px; max-width: 80vw; height: 18px; }
-  p { font-weight: 600; }
-}
-[data-part="explore"] progress {
+:is([data-part="explore"], [data-part="descent"]) progress {
   border: 0;
   appearance: none;
   background: color-mix(in oklab, var(--ink), transparent 85%);
@@ -864,6 +893,7 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
 @media (max-width: 899px) {
   /* The map stays free below the card, for the thumb. */
   [data-part="place"] { bottom: auto; max-height: 42%; padding: 18px 20px; }
+  [data-part="site-footer"]:has([data-part="drop"]) > p { display: none; }
   [data-part="radar"] { width: 104px; }
   [data-part="radar"] p span { display: none; }
   [data-part="radar"][data-behind] { opacity: 0; }

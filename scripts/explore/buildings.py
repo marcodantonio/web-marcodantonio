@@ -44,7 +44,7 @@ def put_models():
     place("harbor", 257, 12, 325)
     place("garage", 524, 8, 356, change=dyed("chassis", "steel"))
     place("lab", 82, 16, 175, keep=lambda cells: (cells[:, 1] >= 0) & (cells[:, 2] < 45), change=dyed("chassis", "white"))
-    for name, x, z, turns in (("sign", 226, 340, 0), ("atlas", 219, 336, 0), ("cargo", 246, 340, 0), ("cargo", 262, 336, 1)):
+    for name, x, z, turns in (("sign", 226, 340, 0), ("atlas", 219, 336, 0), ("cargo", 246, 340, 0), ("cargo", 254, 345, 1)):
         place(name, x, ground_at(x, z), z, turns)
 
 
@@ -151,7 +151,7 @@ def put_garden():
     """Rows of flowers at the house."""
     for row, color in enumerate(("pink", "yellow", "white", "coral", "purple")):
         for n in range(34):
-            x, z = 90 + n * 0.32, 286 + row * 1.5
+            x, z = 94 + n * 0.32, 286 + row * 1.5
             if noise(n, row, 9) > 0.25 and shore[column(x), column(z)] > 4.4:
                 base = ground_at(x, z)
                 box(cell(x), base, cell(z), 1, 2, 1, "fern", soft=True)

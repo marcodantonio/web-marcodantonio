@@ -1,11 +1,9 @@
 """The shape and the colors of the ground, column by column, and the flying islands."""
 
-import math
-
 import numpy as np
 
 from blocks import CELL, COLUMN, INK, SHAPE, UNDER, cell, column, cuboid, flow, noise, put, put_large
-from plan import BIOMES, CORNERS, CRATER, GREEN, HILLS, ISLETS, LANDS, LANE, PADS, PIECES, ROADS, SKY, SKY_SIZE, START, STEPS_ROAD, TERRACES, YARDS, track_line
+from plan import BIOMES, CALM, CORNERS, CRATER, GREEN, HILLS, ISLETS, LANDS, LANE, MOUNDS, PADS, PIECES, ROADS, SKY, SKY_SIZE, START, STEPS_ROAD, TERRACES, YARDS, track_line
 
 NAMES = list(LANDS)
 # Numbers of the colors, to compute with them.
@@ -96,14 +94,33 @@ def flow_of_lava():
 lava = flow_of_lava()
 
 
+def mounds(name, x=mx, z=mz):
+    """The hills of an island in meters. They have flat steps with steep walls, and leave space for roads and buildings."""
+    up = np.zeros(mx.shape)
+    for px, pz, radius, high in MOUNDS.get(name, ()):
+        angle = np.arctan2(z - pz, x - px)
+        far = np.hypot(x - px, z - pz) / (radius * (1 + 0.13 * np.sin(angle * 3 + px) + 0.07 * np.sin(angle * 7 + pz)))
+        up = np.maximum(up, high * np.clip(1 - far ** 2, 0, 1) ** 0.8)
+    if name != "sky":
+        space = np.minimum(road - 2.6, lane - LANE - 5)
+        for px, pz, wide, deep, _ in YARDS:
+            space = np.minimum(space, np.maximum(np.abs(x - px) - wide / 2, np.abs(z - pz) - deep / 2) - 1)
+        for px, pz, radius in CALM:
+            space = np.minimum(space, np.hypot(x - px, z - pz) - radius)
+        up = up * np.clip(space / 3.5, 0, 1)
+    level = up / 1.8
+
+    return 1.8 * (np.floor(level) + np.clip(level % 1 * 2.5, 0, 1))
+
+
 def rise_of(name):
     """What stands on the plain of an island, in meters."""
-    rise = np.zeros(mx.shape)
+    rise = mounds(name)
     if name == "steps":
         # Three terraces, one for each step of the career. Steep walls, and a ramp for the road.
         for edge in TERRACES:
             wall = np.where(np.abs(mx - STEPS_ROAD) < 3.4, 0.9, 5)
-            rise += 3 / (1 + np.exp(np.clip((mz - edge + wander(mx, mz, 1.6) * (wall > 1)) * wall, -40, 40)))
+            rise = rise + 3 / (1 + np.exp(np.clip((mz - edge + wander(mx, mz, 1.6) * (wall > 1)) * wall, -40, 40)))
     if name == "volcano":
         angle = np.arctan2(mz - CRATER[1], mx - CRATER[0])
         ribs = 1 + 0.07 * np.sin(angle * 7) + 0.05 * np.sin(angle * 13 + 1)
@@ -128,7 +145,12 @@ def relief():
         blend = np.clip(1 - out / 3, 0, 1)
         ground = np.where((shore > 0.6) & (out < 3), np.round(ground + (high - ground) * blend).astype(int), ground)
         flat |= (out < 0.4) & land
-    # The road, and soft banks at its sides.
+    # A road is a smooth way, also on rough ground.
+    even = np.maximum(ground, 2).astype(float)
+    for axis in (0, 1, 0, 1):
+        even = np.mean([np.roll(even, step, axis) for step in range(-3, 4)], axis=0)
+    ground = np.where((shore > 0.6) & ~flat, np.round(ground + (even - ground) * np.clip((3.4 - road) / 1.4, 0, 1)).astype(int), ground)
+    # The race track, and soft banks at its sides.
     bank = np.clip(1 - (lane - LANE - 1.6) / 6, 0, 1)
     ground = np.where((bank > 0) & (shore > 0.5), np.round(ground + (road_heights() - ground) * bank * bank * (3 - 2 * bank)).astype(int), ground)
     ground = np.where(stream, ground - 2, ground)
@@ -161,6 +183,9 @@ def soils():
 grass, edges, rocks = soils()
 
 
+bend = (wander(mx, mz, 2) * 3).astype(int)  # the layers of the rock are not straight
+
+
 def covers():
     """The color of the top of each column. Later layers win."""
     cover = grass
@@ -175,7 +200,7 @@ def covers():
     lay(ground <= 8, either(speck > 0.75, "dune", "sand"))
     lay((ground <= 11) & (ground > 8) & (speck > 0.55), "sand")
     lay(ground <= 1, "wet")
-    lay(steep & (ground > 9), rocks[..., 0])
+    lay(steep & (ground > 9), np.take_along_axis(rocks, (ground[..., None] // 3 + bend[..., None]) % 4, 2)[..., 0])
     lay(lands["race"] & (ground > 12) & (speck > 0.4), either(speck > 0.8, "peach", "clay"))
     # Ash and embers near the crater
     lay(lands["volcano"] & (heat < 20 + speck * 6), np.where(speck > 0.86, INDEX["ember"], either(speck > 0.4, "basalt", "slate")))
@@ -207,7 +232,6 @@ def lay_ground():
     cover = covers()
     around = np.min([np.roll(ground, (a, b), (0, 1)) for a in (-1, 0, 1) for b in (-1, 0, 1)], axis=0)
     low = np.maximum(-6, np.minimum(ground - 2, around - 2))
-    bend = (wander(mx, mz, 2) * 3).astype(int)
     layer = 0
     while (here := land & (ground - 2 - layer * 2 > low - 2)).any():
         i, k = np.nonzero(here)
@@ -236,20 +260,37 @@ def ground_at(x, z):
     return decks.get(at, int(ground[at]))
 
 
-def flying(x, z, high, wide, deep, thick, tops, soil=("indigo", "slate", "violet", "indigo")):
-    """A piece of land in the air. It ends in a point below."""
-    for i, k in np.argwhere(np.hypot((mx - x) / wide, (mz - z) / deep) < 1.1):
-        px, pz = mx[i, k], mz[i, k]
-        turn = math.atan2(pz - z, px - x)
-        inside = 1 + 0.06 * math.sin(turn * 5 + x) + 0.04 * math.sin(turn * 9 + z) - math.hypot((px - x) / wide, (pz - z) / deep)
-        if inside <= 0:
-            continue
-        depth = 2 + int(thick * inside ** 0.75 + 5 * noise(i // 2, k // 2))
-        for n in range(depth):
-            y = high - 2 - n * 2
-            name = tops[0 if patch[i, k] < 0.1 else 1] if n == 0 else tops[-1] if n == 1 else soil[(y // 3 + int(wander(px, pz, 2) * 3)) % 4]
-            put_large(i, y, k, grain(INK[name], i, y, k))
-        decks[i, k] = high
+def flying(x, z, high, wide, deep, thick, tops, soil=("indigo", "slate", "violet", "indigo"), lift=None):
+    """Land that broke out of the sea: ground on top, earth, and a cone of rock with ledges, ribs and veins of light."""
+    angle = np.arctan2(mz - z, mx - x)
+    inside = 1 + 0.06 * np.sin(angle * 5 + x) + 0.04 * np.sin(angle * 9 + z) - np.hypot((mx - x) / wide, (mz - z) / deep)
+    i, k = np.nonzero(inside > 0)
+    part, turn = np.minimum(inside[i, k], 1), angle[i, k]
+    ledge = part * 7
+    ledge = (np.floor(ledge) + np.clip(ledge % 1 * 2.2, 0, 1)) / 7
+    ribs = 1 + 0.13 * np.sin(turn * 7 + x) + 0.08 * np.sin(turn * 13 + z)
+    # Loose rocks at the edge hang down.
+    depth = 4 + (thick * ledge ** 1.15 * ribs * (0.86 + 0.28 * noise(i // 3, k // 3)) + 5 * noise(i // 2, k // 2, 5) ** 3).astype(int)
+    top = np.full(len(i), high) if lift is None else high + np.round(lift[i, k] / CELL).astype(int)
+    depth += (top - high) // 2
+    colors = {name: INK[name].astype(float) for name in (*tops, *soil, "bark", "cliff", "clay", "cyan", "chassis")}
+    names = np.array(list(colors))
+    shades = np.array(list(colors.values()))
+    number = {name: n for n, name in enumerate(names)}
+    ground_tint = np.where(patch[i, k] < 0.1, number[tops[0]], number[tops[1]])
+    layers = np.array([number[name] for name in soil])
+    for n in range(depth.max()):
+        here = depth > n
+        a, c, y = i[here], k[here], top[here] - 2 - n * 2
+        below = (high - y) // 2
+        rock = layers[(y // 3 + bend[a, c]) % 4]
+        earth = np.where(noise(a // 2, c // 2, n) > 0.5, number["bark"], number["cliff"])
+        tint = np.where(below < 2, number[tops[-1]], np.where(below < 6 + 3 * noise(a // 3, c // 3), earth, rock))
+        tint = np.where(n == 0, ground_tint[here], tint)
+        vein = (below > 9) & (np.abs(np.sin(turn[here] * 6 + np.sin(y * 0.09) * 0.9)) < 0.07)
+        tint = np.where(vein, number["cyan"], tint)
+        put_large(a, y, c, grain(shades[tint], a, y, c), vein)
+    decks.update(zip(zip(i.tolist(), k.tolist()), top.tolist()))
 
 
 def fall(x, z, high, wide):
@@ -263,9 +304,9 @@ def fall(x, z, high, wide):
 
 def lay_sky():
     """The flying island, small ones around it, and their waterfalls."""
-    flying(*SKY, *SKY_SIZE, 22, ("teal", "mint", "lagoon"))
+    flying(*SKY, *SKY_SIZE, 50, ("teal", "mint", "lagoon"), lift=mounds("sky"))
     for x, z, high, wide in ISLETS:
-        flying(x, z, high, wide, wide * 0.8, 9, ("mint", "teal", "lagoon"))
+        flying(x, z, high, wide, wide * 0.8, 20, ("mint", "teal", "lagoon"))
     fall(134, 87, SKY[2] - 2, 9)
     fall(200, 80.6, SKY[2] - 2, 7)
-    fall(218, 48.6, 116, 6)
+    fall(221, 50.4, 158, 6)

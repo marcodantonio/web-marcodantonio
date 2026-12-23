@@ -12,7 +12,7 @@ const STEP = 4;
 /** Chunks with a lower number belong to the map. The others are the things that move. */
 export const FIRST_PART = 1024;
 /** Things that move by themselves, in the order of `PARTS` in the build script. */
-export const PARTS = ["body", "armL", "armR", "legL", "legR", "boat", "dancers", "gull", "drone", "cloud", "beam", "car", "balloon", "whale", "board", "coin"] as const;
+export const PARTS = ["body", "armL", "armR", "legL", "legR", "boat", "dancers", "gull", "drone", "cloud", "beam", "car", "balloon", "whale", "board", "coin", "rock", "gangway"] as const;
 export type PartId = (typeof PARTS)[number];
 /** Meters: one tile of the sea, the open sea around the map, and the middle of everything. */
 export const TILE = 0.8;
@@ -39,6 +39,10 @@ export type Plan = {
   parking: Spot;
   cannons: Cannon[];
   crater: Point;
+  /** The flying island: middle, height of its ground, and radius. */
+  sky: [x: number, z: number, y: number, wide: number, deep: number];
+  /** The funnel in the sea below it: middle, radius and depth. */
+  whirl: [x: number, z: number, radius: number, deep: number];
   lantern: Spot;
   life: { boats: Way[]; drones: Spot[]; clouds: number[]; balloons: Spot[]; gulls: Spot[]; whales: Point[] };
   coins: Spot[];
@@ -158,6 +162,9 @@ export function nearestFree(world: World, x: number, z: number, reach = 6): Poin
 
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
+/** Two columns to each side. */
+const SIDES: Point[] = [[COLUMN * 2, 0], [-COLUMN * 2, 0], [0, COLUMN * 2], [0, -COLUMN * 2]];
+
 /** The shortest way between two points, without the first one. Empty when there is none. */
 export function findWay(world: World, from: Point, to: Point): Point[] {
   const { wide, deep } = world;
@@ -167,6 +174,9 @@ export function findWay(world: World, from: Point, to: Point): Point[] {
   const pointOf = (at: number): Point => [middleOf(at % wide), middleOf(Math.floor(at / wide))];
   /** Columns to visit, in rings of the same cost. */
   const rings: number[][] = [[start]];
+
+  /** A way in the middle of a road is nicer than one along the wall. */
+  const besideWall = ([x, z]: Point) => SIDES.some(([a, b]) => heightAt(world, x + a, z + b) < 0);
 
   cost[start] = 0;
 
@@ -187,7 +197,7 @@ export function findWay(world: World, from: Point, to: Point): Point[] {
         }
 
         const next = now + dz * wide + dx;
-        const total = cost[now] + (dx && dz ? 1.5 : 1);
+        const total = cost[now] + (dx && dz ? 1.5 : 1) + (besideWall(step) ? 0.5 : 0);
 
         if (total < cost[next]) {
           cost[next] = total;

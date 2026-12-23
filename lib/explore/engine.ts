@@ -10,7 +10,7 @@ import type { Game } from "@/lib/explore/scores";
 import { createVehicle } from "@/lib/explore/vehicle";
 import { createView } from "@/lib/explore/view";
 import { createWalker } from "@/lib/explore/walker";
-import { COLUMN, PLACES, readWorld, type PlaceId, type World } from "@/lib/explore/world";
+import { CELL, COLUMN, heightAt, PLACES, type PlaceId, type Point, readWorld, type Spot, type World } from "@/lib/explore/world";
 import { has3d } from "@/lib/stage/device";
 
 const FILE = "/explore/world.bin";
@@ -18,14 +18,16 @@ const FILE = "/explore/world.bin";
 const REACH = 7;
 /** Meters to the boat or the car where the visitor can get in. */
 const BOARD = 6.5;
-/** Seconds: the whole map before the camera flies to the pier, and each half of a quick trip. */
-const [HELLO, FADE] = [0.9, 0.75];
+/** Seconds: the camera above the map before it falls to the pier, and each half of a quick trip. */
+const [HELLO, FADE] = [0.25, 0.75];
+/** Seconds from the boat to the land, and the height of its deck in meters. */
+const [CROSS, DECK] = [0.9, 0.5];
 /** The camera flies this long between both halves. */
 const PASSAGE = 0.8;
 const CUBES = ["#7ff6ff", "#ffffff", "#9db4ff"];
 const PARTY = ["#ffc21a", "#ff3f7f", "#7ff6ff", "#7a3ff2"];
 
-export type Action = "boat" | "car" | "leave" | "fire" | "dance";
+export type Action = "boat" | "car" | "dock" | "leave" | "fire" | "dance";
 /** A place on the small map in percent. Outside, the arrow waits at the edge. */
 const inMap = (part: number) => Math.min(1, Math.max(0, part)) * 100;
 
@@ -42,6 +44,8 @@ type Options = {
   still: boolean;
   /** From 0 to 1. */
   onLoad: (part: number) => void;
+  /** Ends when the page has time for heavy work. */
+  quiet: () => Promise<void>;
   onPlace: (place: PlaceId | null) => void;
   onOverview: (on: boolean) => void;
   onHud: (hud: Hud) => void;
@@ -50,7 +54,7 @@ type Options = {
 export type Explorer = Awaited<ReturnType<typeof createExplorer>>;
 
 /** Loads the map and tells how much of it is here. */
-async function loadWorld(onLoad: Options["onLoad"]) {
+async function loadWorld({ onLoad, quiet }: Pick<Options, "onLoad" | "quiet">) {
   const answer = await fetch(FILE);
 
   if (!answer.ok) {
@@ -67,7 +71,11 @@ async function loadWorld(onLoad: Options["onLoad"]) {
     },
   });
 
-  return readWorld(await new Response(answer.body!.pipeThrough(counter).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  const file = await new Response(answer.body!.pipeThrough(counter).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+
+  await quiet();
+
+  return readWorld(file);
 }
 
 /** Paints the small map. The sea stays open. */
@@ -86,12 +94,12 @@ function drawChart(canvas: HTMLCanvasElement, { chart: { wide, deep, colors: squ
 }
 
 /** Loads the map, connects the parts of the game, and draws them in each frame. */
-export async function createExplorer({ canvas, labels, stick, chart, arrow, still, onLoad, onPlace, onOverview, onHud, onEnd }: Options) {
+export async function createExplorer({ canvas, labels, stick, chart, arrow, still, onLoad, quiet, onPlace, onOverview, onHud, onEnd }: Options) {
   if (!has3d()) {
     throw new Error("This browser cannot draw in 3D");
   }
 
-  const world = await loadWorld(onLoad);
+  const world = await loadWorld({ onLoad, quiet });
   const { plan } = world;
   const track = { line: plan.track.line, start: plan.track.start };
   const scene = createScene(canvas, world);
@@ -100,7 +108,7 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
   drawChart(chart, world);
   const life = createLife(world, scene, track);
   const puffs = createPuffs(scene, still);
-  const walker = createWalker(world, scene, still);
+  const walker = createWalker({ world, scene, puffs, still });
   const view = createView({ world, scene, labels, still, onOverview });
   const vehicle = createVehicle({ world, scene, puffs, track, others: life.fleet, still, onHit: view.hit });
   const flight = createFlight({ world, walker, puffs, still, onShot: view.hit });
@@ -109,6 +117,8 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
   const coins = createCoins(world, scene, puffs);
   /** True while the visitor sits in the boat or in the car. */
   let rides = false;
+  /** The way between the boat and the land. */
+  let crossing: { seconds: number; from: Spot; to: Spot; aboard: boolean } | null = null;
   /** A quick trip: the blocks fly away here and come together there. */
   let trip: { to: PlaceId; seconds: number; left: boolean } | null = null;
   /** Number of the place where the walker is, or -1. */
@@ -119,6 +129,7 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
   let greeting = still ? 0 : HELLO;
   let told = "";
   let moved = false;
+  let gone = false;
   /** The whole map in meters. */
   const [width, depth] = [world.wide * COLUMN, world.deep * COLUMN];
 
@@ -158,7 +169,7 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
 
   /** True when the visitor can decide what comes next. */
   function free() {
-    return !trip && !flight.on && !vehicle.changes;
+    return !gone && !trip && !crossing && !flight.on && !vehicle.busy;
   }
 
   /** What the key E does here. */
@@ -170,6 +181,10 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
     }
 
     if (rides) {
+      if (vehicle.kind === "boat") {
+        return vehicle.canDock() ? "dock" : null;
+      }
+
       return Math.abs(vehicle.speed) < 7 && !race.holds && vehicle.exit() ? "leave" : null;
     }
 
@@ -198,6 +213,12 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
     } else if (action === "dance") {
       dance.start();
       view.aim(30, 0);
+    } else if (action === "dock") {
+      vehicle.dock();
+    } else if (action === "boat") {
+      const { x, y, z } = walker.at;
+
+      crossing = { seconds: 0, from: [x, y, z], to: [vehicle.at.x, DECK, vehicle.at.z], aboard: true };
     } else if (action === "leave") {
       const [x, z] = vehicle.exit()!;
 
@@ -207,12 +228,45 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
       view.aim();
     } else {
       rides = true;
-      view.aim(action === "boat" ? 26 : 19);
+      view.aim(19);
+    }
+  }
+
+  /** From the boat to the land when it lies there. */
+  function goAshore([x, z]: Point) {
+    crossing = { seconds: 0, from: [vehicle.at.x, DECK, vehicle.at.z], to: [x, Math.max(0, heightAt(world, x, z)) * CELL, z], aboard: false };
+    rides = false;
+    view.aim();
+  }
+
+  function moveCrossing(seconds: number, time: number) {
+    if (!crossing) {
+      return;
+    }
+
+    crossing.seconds += still ? CROSS : seconds;
+    const { from, to, aboard } = crossing;
+    const part = Math.min(1, crossing.seconds / CROSS);
+    const [x, y, z] = from.map((start, i) => start + (to[i] - start) * part);
+
+    // He walks over the gangway, and ends with a small jump.
+    walker.cross(seconds, time, [x, y + Math.sin(part * Math.PI) * 0.7, z]);
+
+    if (part >= 1) {
+      crossing = null;
+
+      if (aboard) {
+        rides = true;
+        vehicle.cast();
+        view.aim(26);
+      } else {
+        walker.put(to[0], to[2]);
+      }
     }
   }
 
   function arrive() {
-    const next = rides || flight.on || trip ? -1 : PLACES.findIndex((id) => Math.hypot(plan.places[id].stand[0] - walker.at.x, plan.places[id].stand[1] - walker.at.z) < REACH);
+    const next = rides || crossing || flight.on || trip ? -1 : PLACES.findIndex((id) => Math.hypot(plan.places[id].stand[0] - walker.at.x, plan.places[id].stand[1] - walker.at.z) < REACH);
 
     if (next !== here) {
       here = next;
@@ -276,7 +330,7 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
 
   function moveVisitor(seconds: number, time: number) {
     const { move, runs } = input;
-    const wants = move.x !== 0 || move.z !== 0;
+    const wants = !gone && (move.x !== 0 || move.z !== 0);
 
     if (wants) {
       moved = true;
@@ -286,6 +340,8 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
 
     if (trip) {
       moveTrip(seconds, time);
+    } else if (crossing) {
+      moveCrossing(seconds, time);
     } else if (flight.on) {
       if (flight.update(seconds, time)) {
         view.aim();
@@ -298,9 +354,13 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
       walker.update(seconds, time, wants ? Math.atan2(move.x, move.z) + view.turn : null, runs, view.turn);
     }
 
+    if (rides && vehicle.berth) {
+      goAshore(vehicle.berth.land);
+    }
+
     // The car has a roof, so its driver is not in the drawing.
     walker.look.uGone.value = trip ? walker.look.uGone.value : rides && (vehicle.kind === "car" || vehicle.changes) ? 1 : 0;
-    scene.shade.visible = !rides && !trip;
+    scene.shade.visible = !rides && !trip && !crossing;
     vehicle.update(seconds, time, rides && !race.holds ? { throttle: -move.z, steer: move.x, boost: runs } : null);
     race.update(seconds, rides && vehicle.kind === "car");
     dance.update(seconds, time, walker.at.x, walker.at.z);
@@ -364,8 +424,9 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
   sizes.observe(canvas);
 
   return {
-    /** Starts to draw. With the first frame, the camera flies from the whole map to the pier. */
+    /** Starts to draw. The camera falls from the clouds to the visitor at the pier. */
     start() {
+      view.rise(true);
       last = performance.now();
       frame = requestAnimationFrame(draw);
       view.aim(plan.places.welcome.far, 0);
@@ -375,6 +436,12 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
       }
     },
     go, act,
+    /** The camera goes up to the clouds, and nobody can play any more. */
+    leave() {
+      gone = true;
+      view.setOverview(true);
+      view.rise(false);
+    },
     setOverview: view.setOverview,
     setNight(on: boolean) {
       night = Number(on);
@@ -387,6 +454,7 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
       input.dispose();
       puffs.dispose();
       dance.dispose();
+      life.dispose();
       scene.dispose();
     },
   };

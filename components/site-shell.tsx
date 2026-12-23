@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import Consent from "@/components/consent";
+import Descent from "@/components/descent";
 import Footer from "@/components/footer";
 import Header from "@/components/header";
 import ThemeContextProvider from "@/context/theme-context";
@@ -49,6 +50,7 @@ export default function SiteShell({ initialLang, translated = true, children }: 
         {enhancementsReady ? <WebMCPTools /> : null}
         {children}
         <Footer />
+        <Descent />
         <Consent />
         {enhancementsReady ? (
           <ToastPortal

@@ -21,10 +21,10 @@ from buildings import put_buildings
 from landmarks import put_landmarks
 from light import glow_of, in_pieces, lamp_at, light_faces
 from parts import moving_rows
-from plan import DEEP, LANDS, PLACES, SKY, SKY_SIZE, WIDE, for_page
+from plan import DEEP, LANDS, PLACES, ROADS, SKY, SKY_SIZE, WHIRL, WIDE, for_page
 from plants import put_plants
 from rows import map_rows
-from terrain import covers, decks, ground, land, lay_ground, lay_sky, patch, shore_of
+from terrain import covers, decks, ground, land, lay_ground, lay_sky, mx, mz, patch, shore_of
 from world_file import write_world
 
 TARGET = Path(__file__).resolve().parents[2] / "public/explore/world.bin"
@@ -110,13 +110,57 @@ def small_map():
     for (i, k), high in decks.items():
         chart[i, k] = list(INK).index("plank" if high < 60 else "mint" if patch[i, k] < 0.1 else "teal")
 
+    # The arms of the funnel in the sea.
+    x, z = mx - WHIRL[0], mz - WHIRL[1]
+    far = np.hypot(x, z)
+    arms = np.sin(np.arctan2(z, x) * 3 - np.log(far + 1) * 5) > 0.1
+    chart = np.where((far < WHIRL[2]) & arms & (chart == OPEN), list(INK).index("cyan"), chart)
+
     return chart[1::4, 1::4].astype(np.uint8)
+
+
+def check_roads():
+    """Stops the build when something stands on a road or hangs into it."""
+    found = {}
+    for points, _ in ROADS:
+        for (ax, az), (bx, bz) in zip(points, points[1:]):
+            long = np.hypot(bx - ax, bz - az)
+            for far in np.arange(0, long, COLUMN):
+                for aside in np.arange(-0.9, 0.91, 0.3):
+                    x, z = ax + ((bx - ax) * far - (bz - az) * aside) / long, az + ((bz - az) * far + (bx - ax) * aside) / long
+                    i, k = int(x / COLUMN), int(z / COLUMN)
+                    base = UNDER + decks.get((i, k), int(ground[i, k]))
+                    if full[i * 2:i * 2 + 2, base + 1:base + 10, k * 2:k * 2 + 2].any():
+                        found[round(x), round(z)] = True
+    if found:
+        raise SystemExit(f"Something is on a road at {sorted(found)}")
+
+
+def reached(walk):
+    """The columns that a visitor can walk to from one of the places."""
+    wide, deep = walk.shape
+    high = walk.astype(int).tolist()
+    seen = np.zeros(walk.shape, bool)
+    for (x, z), _, _ in PLACES.values():
+        near = np.argwhere(walk[int(x / COLUMN) - 6:int(x / COLUMN) + 7, int(z / COLUMN) - 6:int(z / COLUMN) + 7] > 0)
+        i, k = near[np.hypot(*(near - 6).T).argmin()] + (int(x / COLUMN) - 6, int(z / COLUMN) - 6)
+        open_ends = [(int(i), int(k))]
+        while open_ends:
+            i, k = open_ends.pop()
+            if seen[i, k]:
+                continue
+            seen[i, k] = True
+            for a, b in ((i + 1, k), (i - 1, k), (i, k + 1), (i, k - 1)):
+                if 0 <= a < wide and 0 <= b < deep and high[a][b] and abs(high[a][b] - high[i][k]) <= 4 and not seen[a, b]:
+                    open_ends.append((a, b))
+
+    return seen
 
 
 def hide_coins(walk):
     """Golden blocks on free ground, far from each other. Some of them are on bridges and on the race track."""
     coins = []
-    free = np.argwhere(walk > 0)
+    free = np.argwhere(reached(walk))
     for i, k in free[rng.permutation(len(free))]:
         x, z = (i + 0.5) * COLUMN, (k + 0.5) * COLUMN
         if all(np.hypot(x - a, z - b) > 21 for a, _, b in coins) and all(np.hypot(x - a, z - b) > 8 for (a, b), _, _ in PLACES.values()):
@@ -135,6 +179,7 @@ def main():
     put_bridges()
     put_landmarks()
     trees = put_plants()
+    check_roads()
     glow = glow_of(shine)
     walk = without_pockets(walk_heights())
     rows = [*map_rows(glow), *moving_rows()]

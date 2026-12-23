@@ -121,11 +121,17 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 
 ## Explore page
 
-- The page first loads the whole map and draws everything once. The bar shows the real download. Then the camera flies from the map to the pier.
-- Keys: WASD walks or drives, Shift runs, the arrows turn the camera, Space jumps, E uses the thing that is near, M opens the map, 1 to 9 go to a place. After 1.4 seconds of running the hoverboard comes.
+- The map is far below the site. At the end of the home page, more scrolling does not move the page: it pulls the lower edge up. A short pull goes back like a spring. A long pull tears the page, and the visitor falls through all chapters to the clouds. The link in the footer does the same, for the keyboard and for screen readers.
+- The clouds are the preloader. The meters and the bar show the real download. Then the clouds open and the camera falls to the visitor at the pier.
+- Every link from the map to the site plays the same way in reverse: the camera rises, then the clouds, the chapters, and the page closes over its torn edge.
+- With reduced motion there is no pull and no fall: the links open the other page, with still clouds while the map loads.
+- Keys: WASD walks or drives, Shift runs, the arrows turn the camera, Space jumps, E uses the thing that is near, M opens the map, 1 to 9 go to a place. After 1.4 seconds of running the hoverboard comes. It leans in turns, flips in a jump, steers around things, and stops before a wall.
 - By touch: a stick for the thumb (its edge runs), drag to turn, two fingers to zoom, a tap to go to a point.
 - A quick trip takes the walker apart block by block and builds him again at the other place.
 - The boat waits at the pier. It can go 110 meters out of the map in each direction. On the beach of the race island it becomes a Tesla, and at the water the car becomes a boat again. Behind a vehicle the camera follows by itself. After three seconds without a way out, the car goes back to the track and the boat to the pier.
+- A hard hit makes the car explode, and small hits add up until it does. Its blocks come together again on the track. Two boats push each other away.
+- A slow boat with its bow at an island comes alongside, and a gangway opens. E does it too. The visitor walks ashore and can go aboard again.
+- The flying island is a cone of rock. Under it there is no land: the open sea goes down in a funnel with a whirl in the middle. Streaks of wind come out of the throat, and loose rocks turn around the cone. The current pulls a boat that comes near. In the funnel the boat turns down to the middle, and the wind throws it back to calm water.
 - The cannon shoots the walker to the flying island, and another one shoots him back.
 - The checkered line starts the race: two laps of 716 meters with hills, blue arrows for speed, and the ghost of your best race. The dance floor starts with E: stand on the color before the time ends. Each round is shorter.
 - With all 50 golden blocks the walker turns to gold.

@@ -1,5 +1,7 @@
 import type { Scene } from "@/lib/explore/scene";
 import { directionAt, type Track } from "@/lib/explore/track";
+import { createUpdraft } from "@/lib/explore/updraft";
+import type { Other } from "@/lib/explore/vehicle";
 import { CELL, MIDDLE, type World } from "@/lib/explore/world";
 
 /** Cars on the track while nobody drives, and how fast they go: points of the line in one second. */
@@ -12,7 +14,11 @@ export function createLife(world: World, scene: Scene, track: Track) {
   const { flock, uniforms } = scene;
   const { crater, lantern, floor, life: { boats, drones, clouds, balloons, gulls, whales } } = world.plan;
   /** Where the boats are now, so the visitor can hit them. */
-  const fleet = boats.map(([x, z]) => ({ x, z }));
+  const fleet: Other[] = boats.map(([x, z]) => ({ x, z, push: { x: 0, z: 0 } }));
+  /** How far a hit moved each boat from its way. */
+  const drifts = boats.map(() => ({ x: 0, z: 0 }));
+  const updraft = createUpdraft(world, scene);
+  let before = 0;
   const setBoat = flock("boat", boats.length);
   const setCar = flock("car", CARS);
   const setDancers = flock("dancers");
@@ -25,11 +31,24 @@ export function createLife(world: World, scene: Scene, track: Track) {
   const setBeam = flock("beam");
 
   function sail(time: number) {
+    const seconds = Math.min(0.05, Math.max(0, time - before));
+
+    before = time;
     boats.forEach(([x, z, wide, deep], i) => {
       const at = time * (0.09 + i * 0.012) + i * 2;
 
-      Object.assign(fleet[i], { x: x + Math.cos(at) * wide, z: z + Math.sin(at) * deep });
-      setBoat({ ...fleet[i], y: Math.sin(time * 1.3 + i) * 0.08, turn: Math.atan2(-Math.sin(at) * wide, Math.cos(at) * deep), roll: Math.sin(time + i) * 0.05 }, i);
+      const { push } = fleet[i];
+      const drift = drifts[i];
+
+      for (const axis of ["x", "z"] as const) {
+        drift[axis] = (drift[axis] + push[axis] * seconds) * Math.exp(-seconds * 0.35);
+        push[axis] *= Math.exp(-seconds * 1.8);
+      }
+
+      const [nowX, nowZ] = [x + Math.cos(at) * wide + drift.x, z + Math.sin(at) * deep + drift.z];
+
+      Object.assign(fleet[i], { x: nowX, z: nowZ });
+      setBoat({ x: nowX, z: nowZ, y: Math.sin(time * 1.3 + i) * 0.08, turn: Math.atan2(-Math.sin(at) * wide, Math.cos(at) * deep), roll: Math.sin(time + i) * 0.05 + Math.sin(time * 8) * Math.min(0.3, Math.hypot(push.x, push.z) * 0.04) }, i);
     });
   }
 
@@ -92,6 +111,7 @@ export function createLife(world: World, scene: Scene, track: Track) {
 
   return {
     fleet,
+    dispose: updraft.dispose,
     /** `open` is true while no visitor drives on the track. */
     update(time: number, open: boolean) {
       sail(time);
@@ -100,6 +120,7 @@ export function createLife(world: World, scene: Scene, track: Track) {
       fly(time);
       drift(time);
       jump(time);
+      updraft.update(time);
       setBeam({ x: lantern[0], y: lantern[1], z: lantern[2], turn: time * 0.6, cell: uniforms.uNight.value > 0.5 ? CELL * 1.5 : 0 });
     },
   };

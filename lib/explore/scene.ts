@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createFunnel } from "@/lib/explore/funnel";
 import { fragmentShader, seaFragment, seaVertex, vertexShader } from "@/lib/explore/shader";
 import { CELL, FIRST_PART, MIDDLE, type PartId, PARTS, type World } from "@/lib/explore/world";
 import { createSharpness } from "@/lib/stage/device";
@@ -26,7 +27,7 @@ export function createScene(canvas: HTMLCanvasElement, world: World) {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 3000);
   const size = { width: 1, height: 1 };
   const uniforms = {
-    uTime: { value: 0 }, uNight: { value: 0 }, uMist: { value: new THREE.Vector2(900, 1600) },
+    uTime: { value: 0 }, uWhirl: { value: new THREE.Vector4(...world.plan.whirl) }, uNight: { value: 0 }, uMist: { value: new THREE.Vector2(900, 1600) },
     // The colors go to the screen as they are, like the CSS colors of the page.
     uPaints: { value: Array.from({ length: world.colors.length / 3 }, (_, i) => new THREE.Vector3().fromArray(world.colors, i * 3).divideScalar(255)) },
   };
@@ -102,10 +103,11 @@ export function createScene(canvas: HTMLCanvasElement, world: World) {
       uniforms: { ...uniforms, uTiles: { value: tiles }, uSize: { value: new THREE.Vector2(world.sea.wide, world.sea.deep) } },
     }),
   );
+  const funnel = createFunnel(world.plan.whirl, uniforms);
   /** The shadow under the walker. */
   const shade = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a1a2e, transparent: true, opacity: 0.3, depthWrite: false }));
 
-  scene.add(sea, shade);
+  scene.add(sea, funnel, shade);
 
   function resize() {
     size.width = canvas.clientWidth || 1;
@@ -160,6 +162,8 @@ export function createScene(canvas: HTMLCanvasElement, world: World) {
       sea.geometry.dispose();
       sea.material.dispose();
       tiles.dispose();
+      funnel.geometry.dispose();
+      funnel.material.dispose();
       shade.geometry.dispose();
       shade.material.dispose();
       renderer.dispose();

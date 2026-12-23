@@ -4,6 +4,8 @@ import { CELL, heightAt, MIDDLE, nearestFree, PLACES, topAt, type Point, type Wo
 
 /** Meters between the camera and what it looks at. FAR shows the whole map. */
 const [CLOSE, NORMAL, DISTANT, FAR] = [12, 34, 110, 700];
+/** From the clouds the camera looks almost straight down, this many times farther than for the whole map. */
+const [CLOUDS, DOWN] = [2.1, 1.45];
 /** The camera looks down with these angles: on the map, on a walk, behind a vehicle, and the lowest and the highest one. */
 const [STEEP, WALK, CHASE, LOWEST, HIGHEST] = [0.85, 0.5, 0.3, 0.12, 1.25];
 /** No ground is higher than this, in meters. */
@@ -41,6 +43,7 @@ export function createView({ world, scene, labels, still, onOverview }: ViewOpti
   /** A tall window sees less at the sides, so the camera steps back. */
   const wholeMap = () => Math.max(FAR, 1040 / camera.aspect);
   let far = wholeMap();
+  let rises = false;
 
   function setOverview(on: boolean) {
     if (on !== overview) {
@@ -77,6 +80,15 @@ export function createView({ world, scene, labels, still, onOverview }: ViewOpti
   }
 
   return {
+    /** To the clouds: at once at the start, or slowly before the visitor leaves. */
+    rise(atOnce: boolean) {
+      if (atOnce) {
+        far = wholeMap() * CLOUDS;
+        tilt = DOWN;
+      } else {
+        rises = true;
+      }
+    },
     setOverview,
     get overview() {
       return overview;
@@ -138,9 +150,9 @@ export function createView({ world, scene, labels, still, onOverview }: ViewOpti
       }
 
       target.lerp(look, slow);
-      far += ((overview ? wholeMap() : goal.far * Math.max(1, 1.12 / camera.aspect) * (1 + stretch)) - far) * ease(overview ? 3.4 : 2.6);
+      far += ((overview ? wholeMap() * (rises ? CLOUDS : 1) : goal.far * Math.max(1, 1.12 / camera.aspect) * (1 + stretch)) - far) * ease(overview ? 3.4 : 2.6);
       turn += ((overview ? turn - nearTurn(turn) : goal.turn) - turn) * ease(chase === null ? 8 : 4);
-      tilt += ((overview ? STEEP : clearTilt(goal.tilt)) - tilt) * ease(3.4);
+      tilt += ((overview ? (rises ? DOWN : STEEP) : clearTilt(goal.tilt)) - tilt) * ease(3.4);
       shift.x += (shift.toX - shift.x) * ease(3.4);
       shift.y += (shift.toY - shift.y) * ease(3.4);
       shake *= Math.exp(-seconds * 6);

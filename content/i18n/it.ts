@@ -8,7 +8,6 @@ export const it: Copy = {
     experience: "Percorso",
     ask: "Chiedi",
     contact: "Contatti",
-    explore: "Esplora",
   },
   hero: {
     roles: ["Software Developer", "AI e computer vision", "infrastrutture", "prototipi di prodotto"],
@@ -128,6 +127,9 @@ export const it: Copy = {
     offline: "Errore di connessione. Riprova.",
   },
   explore: {
+    enter: "Scendi sull'isola",
+    tug: "Continua a tirare",
+    up: "Torna su",
     title: "Esplora",
     sub: "Un arcipelago di cubetti con dentro il mio mondo. Scegli un luogo, o parti dal molo.",
     loading: "Costruisco le isole...",
@@ -144,11 +146,11 @@ export const it: Copy = {
       touch: "Con il dito: leva per muoverti, fino al bordo per correre. Trascina per girare la camera, pizzica per lo zoom, tocca un punto per andarci.",
       goals: "Trova i 50 cubetti d'oro: con tutti diventi d'oro anche tu.",
     },
-    actions: { boat: "Sali sulla barca", car: "Sali sulla Tesla", leave: "Scendi", fire: "Entra nel cannone", dance: "Inizia a ballare" },
+    actions: { boat: "Sali sulla barca", car: "Sali sulla Tesla", dock: "Approda", leave: "Scendi", fire: "Entra nel cannone", dance: "Inizia a ballare" },
     hints: {
       keys: "WASD per muoverti, Shift per correre, frecce per la camera",
       touch: "Usa la leva per muoverti, o tocca un punto",
-      boat: "Vai verso la pista a est: sulla spiaggia la barca diventa una Tesla",
+      boat: "A est c'è la pista. Per approdare, vai piano verso un'isola",
       car: "Passa sulla linea a scacchi per iniziare la gara",
     },
     race: { lap: "Giro", best: "Migliore", go: "Via!", title: "Traguardo!" },

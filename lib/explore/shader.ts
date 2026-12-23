@@ -1,3 +1,4 @@
+import { STEEP, THROAT } from "@/lib/explore/whirl";
 import { MIDDLE, OPEN_SEA, TILE } from "@/lib/explore/world";
 
 /** Far things melt into the color of the page, like in mist. The colors are already multiplied by the alpha. */
@@ -103,6 +104,73 @@ void main() {
   color = inMist(lit, vFar);
 }`;
 
+/** The arms of the funnel. They turn, and the water goes to the middle with them. 1 is foam. */
+const ARMS = /* glsl */ `
+float armsAt(vec2 from, float time) {
+  float far = length(from);
+  float turned = atan(from.y, from.x);
+  float wide = sin(turned * 3.0 - log(far + 1.0) * 6.0 - time * 1.5);
+  float thin = sin(turned * 7.0 - log(far + 1.0) * 9.0 - time * 2.6);
+
+  return clamp(max(wide * 1.3 - 0.45, thin * 0.9 - 0.45), 0.0, 1.0);
+}`;
+
+/** One block of water in the funnel. Its top follows the slope and the arms. */
+export const funnelVertex = /* glsl */ `
+${ARMS}
+in vec2 aTile;  // meters from the middle of the funnel
+uniform vec4 uWhirl;
+uniform float uTime;
+out vec2 vCorner;
+out float vDeep;
+out float vFoam;
+out float vFar;
+out float vShade;
+flat out vec2 vTile;
+
+void main() {
+  float far = length(aTile);
+  float inside = max(0.0, 1.0 - far / uWhirl.z);
+  float high = -uWhirl.w * (${(1 - THROAT.part).toFixed(3)} * pow(inside, ${STEEP.toFixed(2)}) + ${THROAT.part.toFixed(3)} * exp(-pow(far / ${THROAT.wide.toFixed(2)}, 2.0)));
+  vFoam = armsAt(aTile, uTime);
+  high += vFoam * min(1.0, inside * 4.0) * 0.9;
+  high = floor(high / 0.4 + 0.5) * 0.4;
+  vDeep = clamp(-high / uWhirl.w, 0.0, 1.0);
+  vTile = aTile;
+  // The top of a block is light, and its sides are darker.
+  vShade = normal.y > 0.5 ? 1.0 : 0.8 + normal.x * 0.08;
+  vCorner = uv;
+  vec4 seen = modelViewMatrix * vec4(uWhirl.x + aTile.x + position.x, high + position.y - 0.03, uWhirl.y + aTile.y + position.z, 1.0);
+  vFar = -seen.z;
+  gl_Position = projectionMatrix * seen;
+}`;
+
+export const funnelFragment = /* glsl */ `
+${MIST}
+in vec2 vCorner;
+in float vDeep;
+in float vFoam;
+in float vFar;
+in float vShade;
+flat in vec2 vTile;
+uniform float uNight;
+out vec4 color;
+
+void main() {
+  float grain = fract(sin(dot(floor(vTile), vec2(127.1, 311.7))) * 43758.5453);
+  // Light water at the rim, and night in the throat.
+  vec3 paint = mix(vec3(0.05, 0.5, 0.85), vec3(0.02, 0.3, 0.68), smoothstep(0.0, 0.35, vDeep));
+  paint = mix(paint, vec3(0.02, 0.08, 0.3), smoothstep(0.35, 0.95, vDeep));
+  paint = mix(paint, mix(vec3(0.93, 1.0, 1.0), vec3(0.3, 0.88, 0.96), smoothstep(0.1, 0.7, vDeep)), vFoam * (0.95 - vDeep * 0.25));
+  vec2 near = min(vCorner, 1.0 - vCorner) * 4.0;
+  float blur = max(fwidth(near.x), fwidth(near.y));
+  float seam = (1.0 - smoothstep(0.0, 0.14 + blur, min(near.x, near.y))) * clamp(0.5 / max(blur, 0.001) - 0.4, 0.0, 1.0);
+  vec3 day = paint * vShade * (0.95 + grain * 0.09);
+  vec3 night = paint * vShade * (vec3(0.22, 0.32, 0.55) + vFoam * 0.4);
+
+  color = inMist(mix(day, night, uNight) * (1.0 - seam * 0.14), vFar);
+}`;
+
 /** The sea is one flat square. It draws its own tiles, foam and waves. */
 export const seaVertex = /* glsl */ `
 out vec2 vPlace;
@@ -117,6 +185,8 @@ void main() {
 
 export const seaFragment = /* glsl */ `
 ${MIST}
+${ARMS}
+uniform vec4 uWhirl;
 in vec2 vPlace;
 in float vFar;
 uniform sampler2D uTiles;
@@ -134,6 +204,13 @@ void main() {
   vec2 at = (vPlace + ${OPEN_SEA.toFixed(1)}) / ${TILE.toFixed(1)};
   vec2 tile = floor(at);
   vec2 inside = fract(at);
+  // The funnel has its own blocks.
+  vec2 hole = (tile + 0.5) * ${TILE.toFixed(1)} - ${OPEN_SEA.toFixed(1)} - uWhirl.xy;
+
+  if (length(hole) < uWhirl.z) {
+    discard;
+  }
+
   bool known = all(greaterThanEqual(tile, vec2(0.0))) && all(lessThan(tile, uSize));
   vec4 data = known ? texelFetch(uTiles, ivec2(tile), 0) : vec4(1.0, 1.0, 0.0, 0.0);
   float grain = hash(tile);
@@ -151,6 +228,8 @@ void main() {
   paint = mix(paint, vec3(0.08, 0.62, 0.72), step(0.72, reef + grain * 0.12) * step(3.4, away) * 0.55);
   float spark = step(0.988, hash(tile + floor(uTime * 1.5 + grain * 7.0))) * step(6.0, away);
   paint = mix(paint, vec3(1.0), spark * 0.5);
+  // The arms start outside the funnel.
+  paint = mix(paint, vec3(0.93, 1.0, 1.0), armsAt(hole, uTime) * (1.0 - smoothstep(1.0, 1.55, length(hole) / uWhirl.z)));
   float light = data.g * (1.0 + swell * 0.05) * (0.96 + grain * 0.07);
   vec2 near = min(inside, 1.0 - inside) * 4.0;
   float blur = max(fwidth(at.x), fwidth(at.y)) * 4.0;

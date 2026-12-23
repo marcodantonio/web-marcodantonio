@@ -10,7 +10,7 @@ from plan import DEEP, WIDE
 CELL = 0.2  # meters
 COLUMN = 0.4  # meters
 UNDER = 16  # cells below the water
-SHAPE = (WIDE * 5, 224, DEEP * 5)
+SHAPE = (WIDE * 5, 256, DEEP * 5)
 rng = np.random.default_rng(7)
 
 COLORS = {

@@ -11,7 +11,7 @@ export type Lang = "it" | "en";
 export type ErrorCode = "security" | "limit" | "invalid" | "failed" | "offline";
 
 export type Copy = {
-  nav: { about: string; skills: string; projects: string; experience: string; ask: string; contact: string; explore: string };
+  nav: { about: string; skills: string; projects: string; experience: string; ask: string; contact: string };
   hero: {
     roles: string[];
     ctaWork: string;
@@ -53,6 +53,10 @@ export type Copy = {
   errors: Record<ErrorCode, string>;
   /** `spot` names the building, `text` says what it stands for. */
   explore: {
+    /** The way down in the footer, the word during a pull, and the way back. */
+    enter: string;
+    tug: string;
+    up: string;
     title: string; sub: string; loading: string; off: string; picture: string; list: string; map: string; more: string; close: string; coins: string;
     help: { title: string; keys: Array<[key: string, does: string]>; touch: string; goals: string };
     actions: Record<Action, string>;

@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from blocks import INK, UNDER, cuboid
+from blocks import INK, UNDER, cuboid, noise
 from light import faces_of, light_faces
 from models import model
 from rows import AIR, GLOW, rows_of
@@ -12,7 +12,7 @@ from rows import AIR, GLOW, rows_of
 MIDDLE = 128
 FRONT, BACK = 1, 4  # sides
 # The order is the one of `PARTS` in lib/explore/world.ts.
-PARTS = ("body", "arm_l", "arm_r", "leg_l", "leg_r", "boat", "dancers", "gull", "drone", "cloud", "beam", "car", "balloon", "whale", "board", "coin")
+PARTS = ("body", "arm_l", "arm_r", "leg_l", "leg_r", "boat", "dancers", "gull", "drone", "cloud", "beam", "car", "balloon", "whale", "board", "coin", "rock", "gangway")
 
 
 def part(name, cells, colors, glow=False):
@@ -76,7 +76,29 @@ def beam():
 
 
 def board():
-    return draw("board", [(-5, 0, -9, 10, 1, 18, "white", False), (-4, 0, -11, 8, 1, 2, "coral", False), (-4, 0, 9, 8, 1, 2, "coral", False), (-3, -1, -7, 6, 1, 14, "cyan", True)])
+    """A hoverboard: it goes to the front, with a high nose and tail, lights at the sides and two engines below."""
+    deck = [(-4, 1, -9, 8, 1, 18, "white", False), (-3, 1, 9, 6, 1, 2, "coral", False), (-2, 2, 11, 4, 1, 1, "coral", False), (-3, 1, -11, 6, 1, 2, "coral", False), (-2, 2, -12, 4, 1, 1, "coral", False)]
+    grip = [(-3, 2, -8, 6, 1, 16, "chassis", False), (-3, 2, -1, 6, 1, 2, "yellow", False)]
+    lights = [(side, 1, -7, 1, 1, 14, "cyan", True) for side in (-5, 4)]
+    engines = [(-3, -1, z, 6, 2, 4, "chassis", False) for z in (-8, 4)] + [(-2, -2, z, 4, 1, 4, "cyan", True) for z in (-8, 4)]
+
+    return draw("board", deck + grip + lights + engines)
+
+
+def gangway():
+    """The way from the boat to the land. It starts at the boat and goes to the front."""
+    boards = [(-3, 0, n * 2, 6, 1, 2, ("wood", "plank", "clay")[n % 3], False) for n in range(10)]
+    rails = [(side, 1, z, 1, 3, 1, "bark", False) for side in (-3, 2) for z in (0, 6, 12, 19)] + [(side, 4, 0, 1, 1, 20, "rope", False) for side in (-3, 2)]
+
+    return draw("gangway", boards + rails)
+
+
+def rock():
+    """A piece that broke off, with some grass on it. It is wide at the top."""
+    def inside(x, y, z):
+        return y < 14 and np.hypot(x, z) < 8 * ((y + 1) / 14) ** 0.7 * (0.75 + 0.4 * noise(x // 3, y // 3, z // 3))
+
+    return part("rock", *shell(inside, lambda x, y, z: "teal" if y > 11 else "lagoon" if y > 10 else ("indigo", "slate", "violet")[y // 3 % 3], 9))
 
 
 def coin():
@@ -114,4 +136,4 @@ def whale():
 def moving_rows():
     from_models = [part(name, *model(source)[:3]) for name, source in (("boat", "boat"), ("dancers", "dancers"), ("gull", "gull"), ("car", "sedan"))]
 
-    return [*walker(), *from_models, drone(), cloud(), beam(), board(), coin(), balloon(), whale()]
+    return [*walker(), *from_models, drone(), cloud(), beam(), board(), coin(), balloon(), whale(), rock(), gangway()]

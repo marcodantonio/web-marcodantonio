@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Scene } from "@/lib/explore/scene";
 
-const MOST = 260;
+const MOST = 480;
 const GRAVITY = 16;
 
 type Burst = { x: number; y: number; z: number; colors: readonly string[]; count: number; /** Meters in one second: to the sides, and up. */ speed: number; up: number; size?: number; seconds?: number; falls?: boolean };

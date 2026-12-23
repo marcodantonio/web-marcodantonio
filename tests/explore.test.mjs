@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
+import { findBerth } from "../lib/explore/dock.ts";
 import { NAME, readScore, timeOf } from "../lib/explore/scores.ts";
+import { calmWater, waterAt } from "../lib/explore/whirl.ts";
 import { createLaps, trackAt } from "../lib/explore/track.ts";
 import { canSail, findWay, FIRST_PART, heightAt, nearestFree, PARTS, PLACES, readWorld } from "../lib/explore/world.ts";
 
@@ -18,7 +20,7 @@ test("the map file is complete and stays small", () => {
 
   assert.ok(world.chunks.every(({ spots, looks }) => looks.length === spots.length * 4 && looks.every((value, i) => i % 4 || value < colors)));
   assert.deepEqual(world.chunks.map(({ id }) => id - FIRST_PART).filter((part) => part >= 0), [...PARTS.keys()]);
-  assert.ok(file.length < 4_800_000, `${file.length} bytes`);
+  assert.ok(file.length < 5_500_000, `${file.length} bytes`);
 });
 
 test("bridges join every place, but not the flying island and the race island", () => {
@@ -36,6 +38,57 @@ test("each cannon stands on a way and shoots to free ground on the other side", 
   assert.ok(beside(down.at).some((at) => joined(standOf("projects"), at)));
   assert.ok(joined(standOf("projects"), nearestFree(world, ...up.to)));
   assert.ok(joined(standOf("welcome"), nearestFree(world, ...down.to)));
+});
+
+test("the boat finds a place beside each island, and the gangway reaches the land", () => {
+  const PROBES = [[0, 3.8], [-1.3, 2.4], [1.3, 2.4], [-1.3, -3.4], [1.3, -3.4]];
+  const fits = (x, z, turn) => PROBES.every(([side, far]) => canSail(world, x + Math.sin(turn) * far + Math.cos(turn) * side, z + Math.cos(turn) * far - Math.sin(turn) * side));
+
+  for (const id of PLACES.filter((name) => !["projects", "tesla"].includes(name))) {
+    const [standX, standZ] = places[id].stand;
+    // From each side the boat comes from the sea to the shore.
+    const berths = Array.from({ length: 12 }, (_, n) => (n / 12) * Math.PI * 2).map((side) => {
+      for (let far = 90; far > 5; far -= 1) {
+        const [x, z] = [standX + Math.sin(side) * far, standZ + Math.cos(side) * far];
+
+        if (canSail(world, x, z) && !canSail(world, x - Math.sin(side) * 6, z - Math.cos(side) * 6)) {
+          const berth = findBerth(world, [x, z], side + Math.PI, fits);
+
+          if (berth) {
+            return berth;
+          }
+        }
+      }
+
+      return null;
+    }).filter(Boolean);
+
+    assert.ok(berths.length >= 4, `${id}: ${berths.length}`);
+    assert.ok(berths.every(({ at, angle, edge, land }) => fits(...at, angle) && heightAt(world, ...land) >= 0 && Math.hypot(edge[0] - land[0], edge[1] - land[1]) < 5.5));
+  }
+
+  assert.equal(findBerth(world, [-50, 200], 0, fits), null);
+});
+
+test("the funnel is in open sea, and the wind can throw a boat to calm water from each side", () => {
+  const [x, z, radius, deep] = world.plan.whirl;
+
+  assert.equal(waterAt(world, radius), 0);
+  assert.ok(Math.abs(waterAt(world, 0) + deep) < 0.01);
+
+  for (let a = -radius; a <= radius; a++) {
+    for (let b = -radius; b <= radius; b++) {
+      if (Math.hypot(a, b) < radius) {
+        assert.ok(canSail(world, x + a, z + b), `${a} ${b}`);
+      }
+    }
+  }
+
+  for (let side = 0; side < 6; side++) {
+    const calm = calmWater(world, side, (...at) => canSail(world, at[0], at[1]));
+
+    assert.ok(calm && Math.hypot(calm.at[0] - x, calm.at[1] - z) > radius * 1.5);
+  }
 });
 
 test("the boat can sail from the pier to the beach of the race island", () => {

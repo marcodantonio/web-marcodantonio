@@ -10,6 +10,10 @@
 - Made the race island about three times larger, with a track of 716 meters, hills, arches of rock, tires and a stand. The race has two laps. The map is 624 x 440 meters, and the boat can sail around it.
 - Built the bridges again with depth: towers, cables, trestles, arches and rails. Added gates, totems, towers of computers, stalls, sea arches and buoys.
 
+- Gave each island hills, and made the flying island a cone of rock. Below it the sea is a funnel with a whirl that takes boats, and wind comes out of it. Made some islands a little wider, so roads are free. The build now checks this.
+- Added collisions with a result: the car explodes and comes back, boats push each other, and the boat lands at the islands with a gangway. Drew and animated the hoverboard again.
+- Took the map out of the header. A pull on the lower edge of the home page tears it, and the visitor falls to the map. The way back is the same in reverse. The fall holds the new preloader.
+
 ## 2026-12-23 (cleanup and quality round)
 
 - Split the stage engine into modules with one job each. Layout and click effects are the same as before.
