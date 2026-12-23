@@ -1,0 +1,32 @@
+/* The browser defaults that the site does not want. */
+
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+
+html {
+  overflow-x: clip;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--type-text);
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: none; }
+strong { font-weight: bolder; }
+ol, ul, menu { list-style: none; }
+img, svg, canvas { display: block; vertical-align: middle; }
+img { max-width: 100%; height: auto; }
+button svg { display: inline-block; }
+
+button, input, textarea {
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+[hidden] { display: none !important; }

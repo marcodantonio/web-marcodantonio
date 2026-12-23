@@ -1,364 +1,120 @@
 # Animation Guide
 
-Motion on this page is built from three things: **motion tokens** (easing, duration in CSS), **GSAP / ScrollTrigger** (all decorative scroll choreography), and **scroll-signal** (a shared rAF listener kept only for *functional* scroll state — header + progress bar). This guide walks through how to add or modify animations.
-
-## GSAP / ScrollTrigger
-
-Decorative scroll choreography — kinetic headings, reveals, the projects rail, pointer-follow effects — runs on GSAP.
-
-The homepage now uses a continuous story flow. `SpotlightSection variant="story"` provides the common body rhythm without numbered chapter chrome. Keep pinning and section-specific interactions local and intentional, with Projects as the primary expanded pinned moment.
-
-### Single import (`lib/gsap.ts`)
-
-Plugins are registered once. **Always import from `@/lib/gsap`, never from `gsap` directly:**
-
-```tsx
-import { gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
-```
-
-`lib/gsap.ts` window-guards `gsap.registerPlugin(ScrollTrigger, SplitText)` for SSR safety. Importing `gsap` straight from the package would re-register plugins and bloat duplicate copies.
-
-### Lenis ↔ ticker bridge
-
-`components/system/smooth-scroll.tsx` drives Lenis from GSAP's ticker so there is one rAF for all scroll work (official ScrollTrigger recipe):
-
-```tsx
-lenis.on("scroll", ScrollTrigger.update);
-gsap.ticker.add((time) => lenis.raf(time * 1000));
-gsap.ticker.lagSmoothing(0);
-```
-
-Disabled entirely under reduced motion (native scroll).
-
-### Responsive tiers (`gsap.matchMedia`)
-
-Build behavior per breakpoint/pointer/motion preference and let GSAP revert it automatically. The projects rail only pins on desktop, fine-pointer, no-reduced-motion, and mobile keeps the drag fallback:
-
-```tsx
-const mm = gsap.matchMedia();
-mm.add(
-  "(hover: hover) and (pointer: fine) and (min-width: 1024px) and (prefers-reduced-motion: no-preference)",
-  () => {
-    const tween = gsap.to(track, { x: () => -distance(), ease: "none", scrollTrigger: { /* pin + scrub */ } });
-    return () => { tween.scrollTrigger?.kill(); tween.kill(); };
-  }
-);
-return () => mm.revert();
-```
-
-### Pointer-follow (`gsap.quickTo`)
-
-`quickTo` returns a fast setter for one property — use it for cursor, magnetic pull, and card tilt instead of creating a tween per frame:
-
-```tsx
-const xTo = gsap.quickTo(node, "x", { duration: 0.35, ease: "power3.out" });
-xTo(targetX); // call on every pointermove
-```
-
-Custom cursor (`custom-cursor.tsx`) and magnetic (`magnetic.tsx`) both use this; magnetic adds an `elastic.out` snap-back on release.
-
-### Batched reveals (`ScrollTrigger.batch`)
-
-`components/system/reveal-manager.tsx` reveals any element tagged `data-reveal` in staggered batches. Initial hidden state is JS-applied (not CSS) so content stays visible without JS and under reduced motion:
-
-```tsx
-gsap.set(targets, { y: 28, opacity: 0 });
-ScrollTrigger.batch(targets, {
-  start: "top 86%",
-  once: true,
-  onEnter: (batch) => gsap.to(batch, { y: 0, opacity: 1, stagger: 0.08, ease: "expo.out", overwrite: true }),
-});
-```
-
-### Cleanup on unmount
-
-ScrollTrigger instances are global — **always tear them down** in the effect cleanup or they leak across remounts:
-
-```tsx
-return () => {
-  tween.scrollTrigger?.kill();
-  tween.kill();
-};
-```
-
-For `matchMedia`, `mm.revert()` kills everything it created. For `batch`, kill each returned trigger. For `SplitText`, also call `split.revert()` to restore the original DOM.
-
-## Motion Tokens
-
-Everything in `app/design-system.css`:
-
-```css
---ease-out: cubic-bezier(0.16, 1, 0.3, 1);        /* Decisive entrance, snappy */
---ease-inout: cubic-bezier(0.65, 0, 0.35, 1);     /* Smooth loops, hover */
---dur-fast: 0.35s;                                 /* Quick feedback */
---dur-base: 0.6s;                                  /* Standard animation */
---dur-slow: 0.85s;                                 /* Epic reveal */
-```
-
-**Use in CSS:**
-```css
-.element { transition: transform var(--dur-base) var(--ease-out); }
-```
-
-**Use in JS (Framer Motion):**
-```tsx
-<motion.div transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} />
-```
-
-## scroll-signal (legacy — functional state only)
-
-`lib/scroll-signal.ts` is a single shared rAF listener. New decorative scroll work uses GSAP ScrollTrigger (above); scroll-signal is kept only for **functional scroll state** where a tiny pub/sub is enough:
-
-```tsx
-import { subscribeScroll } from "@/lib/scroll-signal";
-
-useEffect(() => {
-  return subscribeScroll(() => {
-    // Runs once per frame; returns an unsubscribe function.
-    element.classList.toggle("scrolled", window.scrollY > 60);
-  });
-}, []);
-```
-
-**Remaining consumers:**
-- `components/header.tsx` — scrolled state toggle (scrollY > 60)
-- `components/scroll-progress.tsx` — top progress bar
-
-Decorative scroll motion (parallax, kinetic reveals, timeline draw) has migrated to ScrollTrigger — don't add new decorative work here.
-
-## Kinetic Heading (SplitText char reveal)
-
-Used on all section titles. Characters rise out of a clip mask, staggered, when the heading first scrolls into view — built with GSAP SplitText.
-
-```tsx
-<KineticHeading
-  text="Competenze"
-  as="h2"
-/>
-```
-
-**How it works (`components/kinetic-heading.tsx`):**
-1. The plain `text` stays in the DOM (accessible, selectable) until webfonts load.
-2. On `document.fonts.ready`, `new SplitText(node, { type: "words,chars", mask: "words" })` splits the heading and adds per-word clip masks.
-3. `gsap.from(split.chars, { yPercent: 115, ease: "expo.out", stagger: 0.018, scrollTrigger: { trigger: node, start: "top 84%", once: true } })` raises the chars into view once.
-4. Splitting is deferred to `fonts.ready` so glyph metrics are final; the split is **reverted on unmount** (`split.revert()`) and the heading remounts on text change via a React `key`.
-5. Skipped entirely under reduced motion (plain text shown).
-
-**To reuse:** just drop `<KineticHeading>` into any section heading. Public API is `text`, `eyebrow`, `as`, `className`.
-
-## Lenis Smooth Scroll
-
-One-line scroll inertia. Wraps the app via `<SmoothScroll />` provider.
-
-**What it does:**
-- Intercepts `wheel` + `touch` events
-- Applies easing (inertial deceleration)
-- Driven by `gsap.ticker` and bridged to ScrollTrigger — one rAF for all scroll work (see Lenis ↔ ticker bridge above)
-- Disabled under `prefers-reduced-motion: reduce`
-
-**Safe for:**
-- Anchor navigation (`lenis.scrollTo()` with a nav offset)
-- Browser history (anchor clicks update URL)
-- SSR (no DOM thrashing on server)
-
-**Not manual scroll listeners.** Decorative scroll motion goes through ScrollTrigger; functional scroll state through `scroll-signal`.
-
-## Hero Particle Formation
-
-The hero particle formation assembles into "MARCO D'ANTONIO" on first load.
-
-**Lifecycle:**
-1. **0–350ms:** Boot overlay showing; particles idle in ambient field
-2. **350ms:** Boot overlay clears → `bootend` event fired
-3. **350–1250ms (0.9s formation):** Particles linearly interpolate from ambient positions to glyph targets
-4. **1250–2250ms (1.0s hold):** Assembled name stays visible + legible
-5. **2250–3250ms (1.0s disperse):** Particles lerp back to ambient noise field; hero content fades in
-6. **3250ms+:** Hero content fully revealed + parallax-out active on scroll
-
-**Formation cached:** Flag stored in `sessionStorage` so repeat visits skip the 3s sequence (instant idle field).
-
-**Rendering:** WebGL vertex shader mixes between three states via `u_form` uniform:
-- `u_form = 0.0` → ambient positions (Perlin field)
-- `u_form = 0.5` → glyph target positions
-- `u_form = 1.0` → ambient positions again (disperse)
-
-The render loop is hero-scoped: pointer tracking listens on `#hero-section`, and rendering pauses when the hero leaves the viewport or the tab is hidden.
-
-## Hero Content Parallax-Out
-
-As you scroll past the hero, content slides up + fades out. This creates depth without adding another scene layer.
-
-**How:**
-1. Hero inner div (`revealedRef`) initially hidden (opacity 0, translateY 24px)
-2. On `bootend` event, animate in over 0.8s (opacity 1, translateY 0)
-3. Once revealed, a `ScrollTrigger.create({ scrub: true })` drives the hero content as you scroll past
-4. Applies `translateY(${progress * -70}px)` + `opacity ${1 - progress * 1.15}` from its `onUpdate`
-
-**Result:** Content smoothly rises out of frame as you scroll, perfectly timed with particle disperse.
-
-## Story Flow
-
-The one-page sections remain in their original anchor order, but the visible grammar is a continuous portfolio flow instead of numbered chapters:
-
-- About: `.profile-dossier`
-- Education: `.education-radar-stage`
-- Skills: `.skills-machine`
-- Projects: `.projects-cinematic`
-- Experience: `.experience-theatre`
-- Contact: `.contact-command`
-
-Shared spacing and connective background treatment come from `.story-section` and `.story-flow`.
-
-Do not reintroduce `CinematicDirector`, `SectionGhostNumber`, visible section counters, or `// 01` eyebrow labels. Those patterns make the page read as a generated portfolio template.
-
-Section-specific motion should use local `ScrollTrigger` effects only where the visual object needs it. Continuous rAF loops must pause when their visual object is off-screen or when the tab is hidden. Do not add decorative scroll listeners; use ScrollTrigger and clean up every trigger/tween.
-
-## Chat Shockwave
-
-When chat sends/receives a message, the particle field pulses.
-
-**Trigger:**
-```tsx
-// In hero-mini-chat.tsx
-window.dispatchEvent(new CustomEvent("hero:pulse"));
-```
-
-**Particle field listening:**
-```tsx
-// In hero-canvas.tsx
-window.addEventListener("hero:pulse", () => {
-  uniforms.u_click.value.set(0, 0, 1.3); // centered shockwave (x, y, strength)
-});
-```
-
-**Shader effect:** The vertex shader pushes particles radially out from the click point; strength decays each frame.
-
-## Marquee (Tech Stack Ticker)
-
-Reusable infinite horizontal scroll with pause-on-hover. It is not mounted in the current homepage story flow; avoid putting it back between Skills and Projects unless the overall rhythm is redesigned again.
-
-**CSS animation:**
-```css
-.marquee-track {
-  animation: marquee-scroll 32s linear infinite;
-}
-
-@keyframes marquee-scroll {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); } /* Rendered 2x, so -50% loops */
-}
-
-.marquee:hover .marquee-track {
-  animation-play-state: paused;
-}
-```
-
-**Disabled under reduced-motion:**
-```css
-@media (prefers-reduced-motion: reduce) {
-  .marquee-track { animation: none; }
-  .marquee-item:nth-child(n+2) { display: none; } /* Show only once */
-}
-```
-
-## Timeline SVG Draw
-
-The experience section's vertical line draws as it scrolls into view, scrubbed by ScrollTrigger (`components/experience.tsx`).
-
-**How:**
-1. Two SVG `<line>`s on a `0–100` coordinate system: a static background line and a fill line that starts at `y2="0"`.
-2. A `ScrollTrigger.create({ ..., scrub: true })` drives the fill's `y2` attribute from its `onUpdate`: `fill.setAttribute("y2", \`${self.progress * 100}\`)`.
-3. A separate `ScrollTrigger.batch` reveals each `.tl-item` as it enters.
-4. Triggers are killed on unmount.
-
-```tsx
-ScrollTrigger.create({
-  trigger: timeline,
-  start: "top 70%",
-  end: "bottom 70%",
-  scrub: true,
-  onUpdate: (self) => fill.setAttribute("y2", `${self.progress * 100}`),
-});
-```
-
-## Reduce-Motion Compliance
-
-All motion respects `prefers-reduced-motion: reduce`:
-
-**CSS fallback:**
-```css
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-```
-
-**JS check:**
-```tsx
-import { prefersReducedMotion } from "@/lib/motion";
-
-if (!prefersReducedMotion()) {
-  // Run animation
-} else {
-  // Instant state, no motion
-}
-```
-
-**Applied to:**
-- Lenis scroll (disabled, instant scroll)
-- KineticHeading reveals (instant, no stagger)
-- Marquee ticker (static, show once)
-- Grain overlay (hidden)
-- Hero formation (skipped, instant idle field)
-
-## Adding a New Scroll-Linked Animation
-
-**Template (ScrollTrigger):**
-
-```tsx
-// components/my-section.tsx
-import { gsap } from "@/lib/gsap";
-import { prefersReducedMotion } from "@/lib/motion";
-
-export default function MySection() {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || prefersReducedMotion()) return;
-
-    const tween = gsap.fromTo(
-      el,
-      { yPercent: 20 },
-      {
-        yPercent: -20,
-        ease: "none",
-        scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: true },
-      }
-    );
-
-    return () => {
-      tween.scrollTrigger?.kill();
-      tween.kill();
-    };
-  }, []);
-
-  return <div ref={ref}>Content</div>;
-}
-```
-
-**Don't:** Add your own `addEventListener('scroll')`, or use `scroll-signal` for decorative motion (it's functional-only now).
-
-**Do:** Reach for ScrollTrigger (`scrub` for parallax, `batch` for reveals, `quickTo` for pointer-follow), guard with `prefersReducedMotion()`, and kill triggers on unmount.
-
-## Performance Checklist
-
-✓ Use ScrollTrigger for decorative scroll motion (scroll-signal is functional-only)
-✓ Apply only GPU-safe transforms (translate, opacity, scale, rotate)
-✓ Avoid layout-thrashing (reading offsetWidth in animation loops)
-✓ Cache element refs, don't re-query DOM each frame
-✓ Kill ScrollTriggers / tweens on unmount (`tween.scrollTrigger?.kill(); tween.kill();`); `mm.revert()` for matchMedia
-✓ Disable under reduced-motion
-✓ Test on mobile (lower frame budget)
+The page has one main motion: a body of blocks that changes shape with the scroll. Everything else supports it. Do not add isolated effects.
+
+## The stage
+
+`components/stage/stage.tsx` mounts one fixed canvas behind the page and links the scroll to it. `lib/stage/engine.ts` draws it with Three.js.
+
+- 4,096 blocks with a mouse, 2,304 on touch. They are one instanced mesh.
+- The style is a tropical island that runs on technology. Every shape mixes nature with light that stands for data.
+- Text and body change side at each chapter and at each project. The timeline uses the full width. `TEXT_SIDE` in `palette.ts` sets the sides.
+- Each chapter owns one shape. The shape assembles while the top of the chapter crosses the viewport (`lib/stage/progress.ts`).
+- Any shape can change straight into any other shape. `route.ts` follows the scroll between neighbors. When the target is far, it makes one direct change (a leap), so the shapes between them never mix.
+
+| Chapter | Shape | Meaning |
+|---|---|---|
+| `home` | Shore ribbon | Sand, foam, lagoon and deep water. Data packets run along its rows |
+| `about` | Portrait | A bust with real depth: photo colors, shaded by the relief, in front of turning sun rays. A scan line reads it |
+| `projects` | One small world for each project | Working scenes: an assistant with its robots, a product belt with a camera, a home lab, a podium, university rooms |
+| `path` | Timeline | One floating track for each job or degree, as long as its real time. A gate of light follows the scroll or the pointer and builds the tracks. Tracks side by side happen at the same time |
+| `skills` | Five machines | Code on a screen, servers, a neural network, sorted data, locks. One line, unit, neuron, bar or lock for each skill |
+| `ask` | Planet | Sea, beaches and jungle with network nodes. Pulses when a question or an answer arrives |
+| `contact` | Word | `stage.word` in the active language |
+
+### Reactions
+
+| Action | Effect |
+|---|---|
+| Pointer or click on a chapter | See "One answer for each chapter" |
+| Click a link to the next or previous chapter | A slow glide of about three seconds |
+| Click a link to a far chapter | The text fades, the page moves at once, and the body changes straight to its goal |
+| Change project | The world comes apart and its blocks build the next one on the other side |
+| Choose a taste | The podium changes order |
+| Hover or tap a skill, in the list or on the canvas | Its part comes forward with its name, the rest goes dark, and the list marks the same skill |
+| Wait for a chat answer | The planet stirs until the answer arrives |
+| Click the crate | It breaks. A coin flies to the counter under the header, with fruit or parrots. Every fifth coin turns the scene to gold for some seconds |
+| Send an email | The blocks spell `stage.thanks` |
+| Change language | The text turns into code and settles in the new language. The blocks spell the new word |
+
+### One answer for each chapter
+
+`feel()` and `shapeAt()` in `shader.ts` hold these effects. No two chapters share a kind of motion. A click during an effect waits for its end (`BUSY` in `config.ts`). The header, the footer and all controls never start one.
+
+| Chapter | Pointer | Click |
+|---|---|---|
+| `home` | A hollow with foam | The tiles turn over one after the other, from day colors to sunset. The next click brings the day back |
+| `about` | The head follows, and a lens lifts the blocks | The head comes apart in slices. Each one turns around, and its neighbors turn the other way |
+| `projects` | Drag turns the world. It comes back to its front | The world jumps and turns once around |
+| `path` | The gate follows the pointer | The gate snaps to a start, an end or a month and stays there, and the tracks shake like strings. A second click frees it. Drag moves it. A clear scroll takes it back. On touch, each tap fixes it again |
+| `skills` | The skill in focus comes forward | The skill turns around. Other blocks go down like keys |
+| `ask` | A tide follows. Drag turns the planet | The ground shakes and a volcano grows there, with lava, bombs and smoke. The planet turns to show it from the side |
+| `contact` | Letters stick to the pointer | The word blows up. The blocks fall, bounce and lie on the ground, above the footer, for some seconds. Then they climb back. The pointer digs in the pile |
+
+### Files
+
+- `shapes.ts`: resting place, size and paint number of each block. No Three.js, so Node tests it.
+- `shader.ts`: morph, wind, pointer push, pulse, data lights and the night wave. The lit material and the shadow material use the same code.
+- `palette.ts`: page colors for each chapter and theme, six block paints for each chapter, and the text sides.
+- `worlds.ts`: the five project worlds and the life in them. No Three.js, so Node tests it.
+- `timeline.ts`: tracks, dates and the timeline shape. `stack.ts`: the five machines and the box of each skill.
+- `route.ts`: the way from one shape to another.
+- `crate.ts`: the crate, its parachute and its pieces. `ledges.ts`: free places on the text and controls of the page. On a phone, only the home page uses them: elsewhere the text sheet would cut the crate in half.
+- `visitors.ts`: parrots, drones and paper planes.
+- `signal.ts`: the values that the page writes and the engine reads. Call `pulseStage()` to send a pulse and `spellWord()` to change the word.
+
+### Add or change a shape
+
+1. Write a function in `shapes.ts` that returns `x, y, z, size` and a paint number from 0 to 5 for each block.
+2. Store it in `layout()` in `space.ts`, and set its center and turn.
+3. Add the chapter to `CHAPTERS` and to both palettes, `PAINTS` and `TEXT_SIDE`.
+4. Extend `tests/stage.test.mjs`, then run `npm test`.
+
+### Nothing repeats
+
+- `moods.ts` starts a random event every few seconds. `uMoment` holds its progress and its seed. Each shape has its own event: a breaker, a breath of depth on the face, a shiver along a track, a part that jumps, an eruption, letters that somersault.
+- `uMood` changes the ribbon slowly. `uFlight` gives each trip between two chapters its own path.
+- The crate always comes under a parachute of blocks: a melon, a palm leaf, a toucan or a hibiscus. It chooses its time, support, size, sign and glide. After the landing the canopy comes apart into petals. The crate always stands on something: a letter, a button, or a high point of the body. It moves with its support and leaves when the support goes away.
+- Guests cross at random and stay out of the text. Without a pointer, the portrait looks at them.
+- The last word greets in other languages.
+- Do not add fixed loops or fixed delays. Use a random range.
+
+### Project worlds
+
+A world has a ground and up to 15 agents. `worldShape()` places the blocks and gives each one a part number: 0 is the ground, the others belong to an agent. `createWorld()` moves the agents. To add a world, write its plan and its life in `worlds.ts`, extend `WORLDS`, and run `npm test`. The smallest body has 2,304 blocks, so keep 250 of them free for the base.
+
+### Timeline
+
+`TRACKS` in `timeline.ts` holds the dates. `open: true` means that the exact start is not known, so the track fades in. `to: null` means that it still goes on. The texts are in `t.path`. Tracks that overlap need different slots.
+
+### Change the portrait
+
+The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half is the photo. The right half is its height map: black is background, white is the tip of the nose. A new photo needs a new height map. The eyes are drawn by hand, because the sun hides them in the photo. `public/portrait.jpg` is only the fallback without WebGL.
+
+## Type in motion
+
+- The name in the hero trades letter width: a wide letter makes its neighbors narrow. The pointer or an idle wave drives it.
+- Transforms place the letters of the name, so their changing width does not shift the layout.
+- `ElasticTitle` opens a chapter title letter by letter with a scrubbed ScrollTrigger. It first gives each word its final width, so the lines never change.
+- `lib/decode.ts` runs the language change. `lib/scramble.ts` picks signs of about the same width, so the text does not move.
+- Both change the `wdth` and `wght` axes of Anybody.
+
+## Interface motion
+
+- Motion (`motion/react`) handles state changes: header markers and the reorder in the recommender demo.
+- `Detector` draws a box around the hovered control, with its kind and size.
+- `Tracker` keeps detection boxes on the face, the crate and the skill in focus. The box of a skill follows the part as the shader draws it: nearer, larger and turned. The engine reports their place in `stageSignal.seen`.
+- Text arrives from its own side with a CSS scroll timeline. Browsers without it show the text at once.
+- CSS transitions handle project changes and small states.
+- Lenis runs on the GSAP ticker. Import GSAP only from `@/lib/gsap`.
+- Read the scroll through `lib/scroll-signal` or ScrollTrigger. Do not add scroll listeners.
+
+## Limits
+
+- **Reduced motion:** the stage shows each finished shape with no travel, Lenis is off, and projects and the timeline become normal lists.
+- **No WebGL:** `sketch.ts` draws the same scene on a 2D canvas, with 2,304 blocks, 30 pictures in a second, no shadows and fewer effects. `poses.ts` is the simple twin of the block shader. Change both when a shape moves in a new way. Clicks, crates and guests work as in 3D.
+- **No WebGL and no 2D canvas:** `html[data-stage="off"]` shows the portrait photo. All content stays readable.
+- **Reduced motion:** the stage, titles, name and smooth scroll restart when the system setting changes while the page is open.
+- **Slow device:** the engine lowers the pixel ratio first, then removes shadows.
+- **Hidden tab:** drawing stops.
+- **Low window (599px or less):** projects and the timeline are not pinned.

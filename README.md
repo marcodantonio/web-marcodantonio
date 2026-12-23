@@ -1,14 +1,15 @@
 # web-portfolio
 
-Interactive one-page portfolio built with Next.js, Tailwind v4, shadcn/ui, Three.js, GSAP (ScrollTrigger + SplitText), and Cloudflare Workers AI. It combines a WebGL hero, scroll-linked motion, project proof cards, and a live assistant for Marco's background.
+One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and color through the page. Built with Next.js, Three.js, GSAP, Motion, Lenis and Cloudflare Workers AI.
 
 ## What is in this repo
 
 - Marco D'Antonio's portfolio: full-stack developer & AI engineer
 - **One-page** single-scroll experience with anchor-based navigation
 - Locale principale in italiano su `/`, con versione inglese su `/en`
-- Hero: particle field formation + interactive chat
-- Smooth-scroll (Lenis driven by GSAP's ticker) + GSAP ScrollTrigger choreography (kinetic reveals, story scenes, pinned projects rail)
+- One persistent WebGL stage: shore ribbon, portrait, one world for each project, timeline, tech machines, planet, word
+- Auto, light and dark theme, with colors for each chapter
+- Reduced-motion and no-WebGL versions
 - `/api/personai` backend for live AI chat answering questions about Marco's background
 - Cloudflare Workers / OpenNext deployment setup
 - Full i18n: IT (default) + EN
@@ -17,6 +18,7 @@ Interactive one-page portfolio built with Next.js, Tailwind v4, shadcn/ui, Three
 
 ```bash
 npm run dev       # Local dev (port 3000)
+npm test          # Stage, contrast and theme tests
 npm run lint      # ESLint check
 npm run build     # Production build
 npm run preview   # Cloudflare OpenNext preview
@@ -43,12 +45,12 @@ npm run knowledge:sync  # Sync personAI knowledge base from content
 
 ## Core sections (anchor nav)
 
-- `#about` — bio + terminal card with profile.json
-- `#education` — degrees + radar visualization
-- `#skills` — 3D sphere with tagged skills
-- `#projects` — holographic card rail (drag-scroll)
-- `#experience` — timeline with animated SVG line draw
-- `#contact` — email form + social links
+- `#about` — bio with the portrait in blocks
+- `#projects` — five projects, one small world for each
+- `#experience` — work and studies on one timeline
+- `#skills` — one machine for each category, one part for each skill
+- `#ask` — personAI chat
+- `#contact` — email form and social links
 - `/en` — English version of the full page
 - `/api/personai` — backend for the live chat
 

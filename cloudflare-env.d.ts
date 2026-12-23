@@ -8,6 +8,7 @@ declare namespace Cloudflare {
 	interface Env {
 		AI: Ai;
 		ASSETS: Fetcher;
+		VISITS: D1Database;
 		RESEND_API_KEY: string;
 		OLLAMA_MODEL: string;
 		OLLAMA_NUM_CTX: string;

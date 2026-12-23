@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
-import DocsShell from "@/components/docs-shell";
+import SiteDocument from "@/components/site-document";
+import { siteViewport } from "@/lib/seo";
 
-export default function DocsLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  return <DocsShell initialLang="en">{children}</DocsShell>;
+export const viewport = siteViewport;
+
+export default function DocsLayout({ children }: { children: ReactNode }) {
+  return <SiteDocument lang="en" translated={false}>{children}</SiteDocument>;
 }

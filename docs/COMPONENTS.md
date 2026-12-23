@@ -1,279 +1,45 @@
 # Component Catalog
 
-## Page-Level Layout
+## Stage (`components/stage/`)
 
-### SpotlightSection
-Full-width section wrapper with cursor-tracking accent spotlight (radial-gradient that follows mouse).
-
-```tsx
-<SpotlightSection id="about" className="py-24 sm:py-28">
-  <Container>{children}</Container>
-</SpotlightSection>
-```
-
-**Props:**
-- `id` (string, required) — for anchor nav
-- `as` (string, default "section") — HTML tag
-- `variant` (`"default" | "story"`, default `"default"`) — story enables the current homepage narrative flow
-- `className` (string) — additional styles (padding, bg)
-- `children` — inner content
-
-**Behavior:**
-- Full width (`w-full`)
-- Spotlight glow follows cursor (GPU-accelerated, safe)
-- Story variant adds `.story-section` for continuous homepage spacing and subtle connective background treatment
-- No motion on `prefers-reduced-motion`
-
-### Container
-Max-width wrapper for centering content. Every section uses this.
+- `scene.tsx`: the canvas with everything that reads it, around `main`. The home page and the 404 page use it.
+- `stage.tsx`: the fixed 3D canvas. Mount it once, through `scene.tsx`. The `word` prop replaces the greeting.
+- `elastic-title.tsx`: chapter title. Props: `text`, optional `id`.
+- `detector.tsx`: detection box for hovered controls. Mouse only.
 
 ```tsx
-<Container>{children}</Container>
+<ElasticTitle id="about-title" text={t.about.title} />
 ```
 
-**Fixed structure:**
-- max-w-1100px, mx-auto, w-full, px-6
-- Paired with SpotlightSection so spotlight is full-width, content is centered
-
----
-
-## Section-Level Components
-
-### KineticHeading
-Title with GSAP SplitText char-level masked reveal on scroll-in. Replaces ScrambleText for all section titles.
-
-```tsx
-<KineticHeading
-  text="Competenze"
-  as="h2"
-  className="mb-12"
-/>
-```
-
-**Props:**
-- `text` (string, required) — the title
-- `eyebrow` (string, optional) — small label above. Avoid it on the homepage story flow.
-- `as` (string, default "h2") — "h1" | "h2" | "h3"
-- `className` (string, optional) — extra styles
-
-**Behavior:**
-- Plain text stays in the DOM (accessible/selectable) until webfonts load
-- On `document.fonts.ready`, GSAP SplitText splits into `words,chars` with per-word clip masks
-- A `gsap.from(split.chars, { yPercent: 115, ease: "expo.out", stagger: 0.018 })` raises the chars once, triggered by ScrollTrigger (`start: "top 84%"`, `once: true`)
-- Split is reverted on unmount; heading remounts on text change via React `key`
-- Skipped under reduced motion (plain text shown)
-
-### Marquee
-Reusable infinite horizontal ticker (tech stack list). Pauses on hover; disabled under reduced-motion. It is no longer mounted in the homepage body.
-
-```tsx
-<Marquee items={["React", "Next.js", "Python", "Three.js"]} />
-```
-
-**Props:**
-- `items` (string[], required) — list of labels to loop
-
-**Behavior:**
-- Renders items twice (seamless loop via transform translateX -50%)
-- Marquee track animates continuously (32s linear loop)
-- Hover pauses animation
-- SVG gradient mask (fade in/out at edges)
-- Category-style dots between items (colored with --accent)
-
-### GrainOverlay
-Fixed film-grain layer for subtle depth. Applied at app root.
-
-```tsx
-<GrainOverlay />
-```
-
-**No props.** Pure CSS noise via SVG data-URI.
-
----
-
-## Reusable Motion Components
-
-### Smooth-Scroll Provider
-Wraps the app in Lenis (inertial scroll). Mount once at `<html>` level.
-
-```tsx
-// in layout.tsx
-<SmoothScroll />
-```
-
-**Behavior:**
-- Client-side only (safe SSR)
-- Disabled under `prefers-reduced-motion`
-- Lenis driven by `gsap.ticker` and bridged to ScrollTrigger (`lenis.on("scroll", ScrollTrigger.update)`) — one rAF for all scroll work
-- Handles anchor clicks (smooth `lenis.scrollTo(element, { offset: -80 })`)
-- Updates browser history on anchor click
-
-### RevealManager
-`ScrollTrigger.batch` entrance reveals for any element tagged `data-reveal`. Mounted once in the site shell. Renders nothing.
-
-```tsx
-// any element opts in
-<div data-reveal>...</div>
-```
-
-**Behavior:**
-- JS-applied initial state (`gsap.set(targets, { y: 28, opacity: 0 })`) — content stays visible without JS and under reduced motion
-- On enter, batches fade+rise in with stagger (`expo.out`)
-- Triggers killed and props cleared on unmount
-
-### CustomCursor
-Two-layer cursor (dot + trailing ring) driven by `gsap.quickTo`. Contextual states come from `data-cursor` attributes via document-level event delegation (no per-element listeners). Ring uses `mix-blend-mode: difference`.
-
-**Behavior:**
-- Only active on fine pointers (`(hover: hover) and (pointer: fine)`)
-- `quickTo` follows the pointer (fast dot, slower trailing ring)
-- States (`hov`/`drag`/`view`) toggled from the hovered element's `data-cursor`
-- Tweens killed on unmount
-
-### Magnetic
-Wraps a child with a radial magnetic pull toward the cursor, plus an elastic snap-back on release.
-
-```tsx
-<Magnetic strength={0.25} radius={160}>
-  <Button>Get in touch</Button>
-</Magnetic>
-```
-
-**Props:**
-- `children` (ReactNode, required)
-- `strength` (number, default 0.25) — pull intensity before lock
-- `radius` (number, default 160) — field radius in px
-- `className` (string, optional)
-
-**Behavior:**
-- Disabled on touch / coarse pointers
-- Pull driven by `gsap.quickTo`; release uses `elastic.out(1, 0.45)`
-- Releases on pointer-leave / blur / visibility change; tweens killed on unmount
-
----
-
-## Content Components
-
-### About
-Bio sections with a `KineticHeading`, paragraphs, and a syntax-highlighted profile.json card.
-
-**Pattern:** 2-col grid on large (left: bio, right: card). Uses semantic `bg-surface`, `border-line`.
-
-### Education
-Degree + thesis with a radar visualization (Pescara ↔ L'Aquila arc). Custom SVG.
-
-**Pattern:** Grid layout with animated SVG + text. Uses `content/i18n.ts` for all labels.
-
-### Skills
-3D Fibonacci sphere with tagged skills. Hover a category → dim others, glow the selected.
-
-**Pattern:** Three.js canvas, cursor repulsion, scroll-aware tilt. Categories from `lib/data.ts`.
-
-### Projects-Rail
-5 holographic cards in a horizontal rail. Hover → accent sheen follows cursor (subtle, on-palette). Each card includes a proof block with role and output so the project reads as evidence, not just a title.
-
-**Pattern:** On desktop (≥1024px, fine pointer, no reduced motion) a `gsap.matchMedia` block pins `#projects` and scrubs the card track horizontally via ScrollTrigger, with a progress bar, active-project context, larger cards, and velocity-linked skew. Touch keeps the existing momentum drag rail (pointer events + friction rAF). Card tilt uses `gsap.quickTo`; `holo-card` class carries `--mx`, `--my`, `--hop` for the cursor sheen. The `.projects-cinematic` wrapper is the main expanded story moment.
-
-### Experience
-Timeline with animated SVG vertical line. Fill line's `y2` attribute is driven by scroll progress.
-
-**Pattern:** A `ScrollTrigger.create({ scrub: true })` updates the fill `y2` from its `onUpdate`; a separate `ScrollTrigger.batch` reveals each `.tl-item`. Both killed on unmount.
-
-### Contact
-Email form (left) + social links (right). Uses the `.contact-command` treatment for the closing scene.
-
-**Pattern:** 2-col grid (mobile: 1-col). Form action via `sendEmail` server action.
-
----
-
-## Form & Input Components
-
-All from `components/ui/*` (shadcn base). Styled with semantic tokens.
-
-- `<Input />` — email field, text inputs. Rounded border, focus ring via accent.
-- `<Textarea />` — message field. Min-height, same focus styling.
-- `<Button />` — CTA buttons. Variants: default (filled), outline, ghost.
-- `<Badge />` — skill tags, category labels. Small pill-shaped.
-
-**Pattern:** All use `fieldClass` constant for consistent styling (bg, border, focus).
-
----
-
-## Canvas & WebGL
-
-### Hero Canvas (`hero-canvas.tsx`)
-Hero-only Three.js particle field (absolute, `zIndex 0`, inside `#hero-section`). Formation flourish + cursor tracking + chat shockwave.
-
-**Key features:**
-- Tiered particle count: 22k + DPR 1.6 on fine pointers, 7k + DPR 1.25 on coarse/touch pointers (lower frame budget)
-- Formation: particles assemble into "MARCO D'ANTONIO" on first load (~2.9s total)
-- Ambient field: Perlin-like noise, depth parallax
-- Cursor: repulsion + depth offset
-- Chat pulse: shockwave + color flare when chat sends/receives (`hero:pulse`)
-- Theme: additive blending (dark), normal blending (light)
-- Perf/robustness: render loop pauses on `visibilitychange` and while the hero is outside the viewport, pointer tracking is scoped to the hero instead of `window`, double-rAF guard for hidden-tab loads, WebGL capability guard, StrictMode double-mount guard
-
-**Lifecycle:**
-1. SSR-safe: dynamic import of `three`
-2. On mount: sample wordmark (offscreen 2D canvas) → target positions
-3. Emit `bootend` event when boot overlay clears → start formation
-4. Listen for `hero:pulse` events from chat
-5. Cache formation flag in sessionStorage (skip on repeat visits)
-
----
-
-## Patterns to Reuse
-
-### Heading Reveal
-Use `<KineticHeading>` — don't hand-roll. It splits the text with GSAP SplitText and reveals chars via ScrollTrigger (see ANIMATION-GUIDE.md).
-
-### Scroll-Linked Parallax
-Use a ScrollTrigger `scrub` tween from `lib/gsap`; kill it on unmount:
-
-```tsx
-const tween = gsap.fromTo(
-  element,
-  { yPercent: 20 },
-  { yPercent: -20, ease: "none", scrollTrigger: { trigger: element, scrub: true } }
-);
-return () => { tween.scrollTrigger?.kill(); tween.kill(); };
-```
-
-### Theme-Aware Styling
-Use `html.dark` selector in CSS or check `useTheme()` in JS:
-
-```tsx
-// CSS
-html.dark .component { /* dark styles */ }
-
-// JS
-const { theme } = useTheme();
-```
-
-All semantic tokens already have dark variants in `app/design-system.css`.
-
-### Hover Cursor Tracking
-Use `--mx` and `--my` CSS properties (updated on mousemove). Common on `.holo-card`:
-
-```css
-.holo-card::before {
-  background: radial-gradient(circle at var(--mx) var(--my), ...);
-}
-```
-
-JavaScript sets these on the card's parent:
-
-```tsx
-card.style.setProperty('--mx', `${(e.clientX / rect.width) * 100}%`);
-card.style.setProperty('--my', `${(e.clientY / rect.height) * 100}%`);
-```
-
----
-
-## Don't Reintroduce
-
-- `ScrambleText` (replaced by KineticHeading)
-- Custom scroll listeners or new `scroll-signal` subscribers for decorative motion (use GSAP ScrollTrigger via `lib/gsap`)
-- Importing `gsap` directly (always import from `@/lib/gsap`)
-- Dead components from old routes (check WORKLOG.md for what was removed)
-- Inline motion CSS (use motion tokens from design-system.css)
+## Chapters (`components/chapters/`)
+
+| File | Content |
+|---|---|
+| `hero.tsx` | Name, roles, contact and CV actions |
+| `about.tsx` | Bio, and the photo when the stage cannot draw |
+| `projects.tsx` | Five projects. The canvas shows the world of the active one, and a list below jumps between them |
+| `taste-demo.tsx` | Small recommender inside its project. The page says that its weights are made up |
+| `path.tsx` | Work and studies on one timeline. It shows everything that runs at the date of the gate, which the scroll or the pointer moves |
+| `skills.tsx` | Skills by category, linked both ways to the canvas |
+| `ask.tsx` | personAI chat |
+| `contact.tsx` | Email form and social links |
+
+A chapter is a `section` with `data-chapter`. Its text sits in `data-part="sheet"`: one column on desktop, on the side that `data-side` names, and a sheet over the canvas below 900px. An element with `data-group={n}` lights part `n` of the shape when it is near the middle of the screen or hovered. `data-skill={n}` links a list entry to its part on the canvas. The engine adds `data-lit` when it is in focus.
+
+## Shell
+
+- `header.tsx`: section links, language switch, theme switch. Below 1120px the links move to a full-screen menu, a native popover.
+- `stage/purse.tsx`: counter of the coins from broken crates. It shows for a moment after each coin.
+- `footer.tsx`, `site-content.tsx`, `site-shell.tsx`: page frame.
+- `site-document.tsx`: `html`, `head` and `body` of every page.
+- `consent.tsx`: the cookie question, a native popover. The footer opens it again. Tracking starts only after a yes.
+- `privacy.tsx`: the privacy page of both languages.
+- `missing.tsx`, `crash.tsx`: 404 page and error page.
+- `smooth-scroll.tsx`: Lenis and anchor clicks: a glide to a neighbor, a jump to a far chapter.
+- `guard.tsx`: invisible Turnstile check, shared by the chat and the email form. It waits until the widget is ready before it runs.
+- `webmcp-tools.tsx`: browser tools for agents.
+
+## Rules
+
+- Style with `data-part`, `data-chapter` and ARIA states in `app/site.css`. Do not add classes or inline styles.
+- Every visible string comes from `content/i18n/`.

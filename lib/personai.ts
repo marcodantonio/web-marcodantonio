@@ -1,25 +1,13 @@
-import {
-  experienceEntries,
-  projects,
-  siteProfile,
-  skillGroups,
-  socialLinks,
-} from "@/content/site";
-import { baseKnowledgeDocuments } from "@/content/knowledge/base";
-import type { KnowledgeDocument } from "@/content/knowledge/types";
-import { generatedCvDocument } from "@/content/knowledge/generated-cv";
+import { dictionary, type Lang } from "@/content/i18n";
+import { generatedCvText } from "@/content/generated-cv";
+import { projectTags, siteProfile, skillGroups, socialLinks } from "@/content/site";
 import {
   getCloudflareRuntimeEnv,
   readWorkersAIResponse,
   type WorkersAIResult,
 } from "@/lib/cloudflare";
 
-type KnowledgeChunk = {
-  id: string;
-  title: string;
-  text: string;
-  score: number;
-};
+type KnowledgeDocument = { title: string; content: string };
 
 type PersonAIAnswer = {
   answer: string;
@@ -28,150 +16,59 @@ type PersonAIAnswer = {
   sources: string[];
 };
 
-const DEFAULT_WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const DEFAULT_WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const DEFAULT_WORKERS_AI_MAX_TOKENS = 700;
 const DEFAULT_WORKERS_AI_TEMPERATURE = 0.2;
 
-const portfolioDocuments: KnowledgeDocument[] = [
+const { projects, path } = dictionary.en;
+
+/** The assistant reads the same texts as the visitor, so the two never disagree. */
+const knowledgeDocuments: KnowledgeDocument[] = [
   {
-    id: "portfolio-profile",
-    title: "Portfolio Profile",
-    origin: "portfolio",
-    tags: ["profile", "contact", "availability"],
+    title: "Profile",
     content: [
       `${siteProfile.name} is based in ${siteProfile.location}.`,
-      `Headline: ${siteProfile.headline}`,
-      `Subheadline: ${siteProfile.subheadline}`,
+      `Job title: ${siteProfile.jobTitle}`,
+      `Focus: ${siteProfile.focus}`,
       `Availability: ${siteProfile.availability}`,
       `Contact email: ${siteProfile.email}`,
-      ...socialLinks.map((link) => `${link.label}: ${link.href}`),
+      ...socialLinks.map(({ label, href }) => `${label}: ${href}`),
     ].join("\n"),
   },
   {
-    id: "portfolio-projects",
-    title: "Portfolio Projects",
-    origin: "portfolio",
-    tags: ["projects", "ai", "web"],
-    content: projects
-      .map((project) => `${project.title}
-Summary: ${project.description}
-Role: ${project.role}
-Output: ${project.output}
-Stack: ${project.tags?.join(", ") ?? ""}`)
-      .join("\n\n"),
+    title: "Projects",
+    content: projects.items.map(({ title, description, role, output }, i) =>
+      `${title}\n${description}\nRole: ${role}\nOutcome: ${output}\nStack: ${projectTags[i].join(", ")}`).join("\n\n"),
   },
   {
-    id: "portfolio-experience",
-    title: "Portfolio Experience",
-    origin: "portfolio",
-    tags: ["experience", "education", "internship"],
-    content: experienceEntries
-      .map((entry) => `${entry.title} | ${entry.location} | ${entry.date}
-${entry.description}`)
-      .join("\n\n"),
+    title: "Work and studies",
+    content: Object.values(path.items).map(({ title, where, when, text }) => `${title} | ${where} | ${when}\n${text}`).join("\n\n"),
   },
   {
-    id: "portfolio-skills",
-    title: "Portfolio Skills",
-    origin: "portfolio",
-    tags: ["skills", "stack", "technologies"],
-    content: skillGroups
-      .map(
-        (group) =>
-          `${group.title}\n${group.description}\nSkills: ${group.items.join(", ")}`
-      )
-      .join("\n\n"),
+    title: "Skills",
+    content: skillGroups.map(({ category, skills }) => `${category}: ${skills.join(", ")}`).join("\n"),
   },
+  { title: "CV", content: generatedCvText },
 ];
 
-const knowledgeDocuments = [
-  ...baseKnowledgeDocuments,
-  ...portfolioDocuments,
-  generatedCvDocument,
-];
-
-function normalizeText(value: string) {
-  return value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function uniqueTokens(value: string) {
-  return Array.from(new Set(normalizeText(value).split(" ").filter((token) => token.length > 2)));
-}
-
-function createChunks(document: KnowledgeDocument) {
-  const chunkSize = 780;
-  const overlap = 120;
-  const chunks: KnowledgeChunk[] = [];
-
-  for (let start = 0; start < document.content.length; start += chunkSize - overlap) {
-    const text = document.content.slice(start, start + chunkSize).trim();
-
-    if (!text) {
-      continue;
-    }
-
-    chunks.push({
-      id: `${document.id}-${start}`,
-      title: document.title,
-      text,
-      score: 0,
-    });
-  }
-
-  return chunks;
-}
-
-function getRelevantChunks(question: string) {
-  const questionTokens = uniqueTokens(question);
-
-  return knowledgeDocuments
-    .flatMap(createChunks)
-    .map((chunk) => ({
-      ...chunk,
-      score: scoreChunk(questionTokens, chunk),
-    }))
-    .sort((left, right) => right.score - left.score)
-    .slice(0, 4);
-}
-
-function scoreChunk(questionTokens: string[], chunk: KnowledgeChunk) {
-  const normalizedChunk = normalizeText(chunk.text);
-  let score = 0;
-
-  for (const token of questionTokens) {
-    if (normalizedChunk.includes(token)) {
-      score += token.length > 6 ? 3 : 2;
-    }
-  }
-
-  if (normalizeText(chunk.title).includes(questionTokens[0] ?? "")) {
-    score += 1;
-  }
-
-  return score;
-}
+/** Everything the assistant knows. It is small enough to send whole. Phone numbers stay private. */
+const context = knowledgeDocuments
+  .map((document) => `## ${document.title}\n${document.content}`)
+  .join("\n\n")
+  .replace(/\s*\|?\s*\+\d[\d .()-]{7,}\d/g, "");
 
 // The structured shape we expect from the model.
 type PersonAIResponse = { answer: string };
 
-const LANG_LABEL: Record<string, string> = {
+const LANG_LABEL: Record<Lang, string> = {
   it: "Italian",
   en: "English",
 };
 
 type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
-function buildMessages(question: string, chunks: KnowledgeChunk[], lang: string): ChatMessage[] {
-  const context = chunks
-    .map((chunk, i) => `[${i + 1}] ${chunk.title}\n${chunk.text}`)
-    .join("\n\n");
-
-  const language = LANG_LABEL[lang] ?? "Italian";
+function buildMessages(question: string, lang: Lang): ChatMessage[] {
+  const language = LANG_LABEL[lang];
 
   const system = [
     "You are Marco.AI, a digital assistant on Marco D'Antonio's portfolio website.",
@@ -182,10 +79,8 @@ function buildMessages(question: string, chunks: KnowledgeChunk[], lang: string)
     "- Never address the user as 'Marco'. Never speak as if you are Marco.",
     "- Only use facts from the context below. Do not invent anything.",
     "- If the context is insufficient, say so briefly.",
-    "- Use concrete facts: roles, dates, stack, outputs, and constraints.",
-    "- Avoid motivational, promotional, or generic resume wording.",
-    "- Never provide phone numbers. Use the public email address when contact is relevant.",
-    "- Keep answers concise and easy to scan. Use bullet points for multiple items.",
+    "- Answer in 60 words or less. Give the most relevant facts, not full lists.",
+    "- Write plain text without Markdown. Put each item of a list on its own line, after a hyphen.",
     "- Do not mention being an AI, model, or assistant.",
     `- You MUST respond in ${language}. This is mandatory.`,
     "",
@@ -228,17 +123,7 @@ function parseStructuredResponse(raw: string): string {
   return raw.trim();
 }
 
-export function getPersonAIKnowledgeSources() {
-  return knowledgeDocuments.map((document) => ({
-    id: document.id,
-    title: document.title,
-    origin: document.origin,
-  }));
-}
-
-export async function answerPersonAIQuestion(question: string, lang = "it"): Promise<PersonAIAnswer> {
-  const chunks = getRelevantChunks(question);
-  const sources = Array.from(new Set(chunks.map((chunk) => chunk.title)));
+export async function answerPersonAIQuestion(question: string, lang: Lang): Promise<PersonAIAnswer> {
   const { AI } = await getCloudflareRuntimeEnv();
 
   if (!AI) {
@@ -249,13 +134,15 @@ export async function answerPersonAIQuestion(question: string, lang = "it"): Pro
   }
 
   const model = DEFAULT_WORKERS_AI_MODEL;
-  const messages = buildMessages(question, chunks, lang);
+  const messages = buildMessages(question, lang);
 
   // Cloudflare Workers AI uses "json_schema" (not "json_object") for structured output.
   const result = (await AI.run(model, {
     messages,
     max_tokens: DEFAULT_WORKERS_AI_MAX_TOKENS,
     temperature: DEFAULT_WORKERS_AI_TEMPERATURE,
+    // Thinking tokens would use up the answer's budget.
+    chat_template_kwargs: { enable_thinking: false },
     response_format: {
       type: "json_schema",
       json_schema: {
@@ -272,12 +159,13 @@ export async function answerPersonAIQuestion(question: string, lang = "it"): Pro
     },
   })) as WorkersAIResult | string;
 
-  const answer = parseStructuredResponse(readWorkersAIResponse(result));
+  // The chat shows plain text, so leftover Markdown marks must go.
+  const answer = parseStructuredResponse(readWorkersAIResponse(result)).replace(/\*\*/g, "").replace(/^\s*\* +/gm, "- ");
 
   return {
     answer,
     provider: "workers-ai",
     model,
-    sources,
+    sources: knowledgeDocuments.map((document) => document.title),
   };
 }

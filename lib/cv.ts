@@ -10,10 +10,6 @@ const CV_DOWNLOAD_FILENAMES: Record<Lang, string> = {
   en: "Marco-DAntonio-CV-en.pdf",
 };
 
-export function isLang(value: string): value is Lang {
-  return value === "it" || value === "en";
-}
-
 export function getCvSourceUrl(lang: Lang) {
   return CV_SOURCE_URLS[lang];
 }

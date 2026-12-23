@@ -13,6 +13,13 @@ binding = "ASSETS"
 binding = "AI"
 remote = true
 
+# Visit statistics.
+[[d1_databases]]
+binding = "VISITS"
+database_name = "portfolio-visits"
+database_id = "db82e041-3cae-48b5-a8af-0ba2fb1e10f2"
+migrations_dir = "db/migrations"
+
 [observability]
 enabled = false
 

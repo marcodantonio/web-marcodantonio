@@ -1,3 +1,5 @@
+> History only. The files named here were removed on 2026-12-23. See [DESIGN-SYSTEM.md](./DESIGN-SYSTEM.md).
+
 Design system refactor — changes
 
 What I added

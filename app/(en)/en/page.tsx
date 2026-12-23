@@ -1,16 +1,10 @@
-import SiteContent from "@/components/site-content";
 import SeoJsonLd from "@/components/seo-jsonld";
-import type { Lang } from "@/content/i18n";
-import { getLocaleMetadata } from "@/lib/seo";
-
-export const metadata = getLocaleMetadata("en");
+import SiteContent from "@/components/site-content";
 
 export default function EnglishPage() {
-  const lang: Lang = "en";
-
   return (
     <>
-      <SeoJsonLd lang={lang} />
+      <SeoJsonLd lang="en" />
       <SiteContent />
     </>
   );

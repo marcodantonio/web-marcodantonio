@@ -10,16 +10,20 @@ export async function getCloudflareRuntimeEnv() {
     const e = env as unknown as Record<string, unknown>;
     return {
       AI: e.AI as { run: (...args: unknown[]) => Promise<unknown> } | undefined,
+      VISITS: e.VISITS as D1Database | undefined,
     };
   } catch {
     // Outside CF/OpenNext context (plain next dev without remoteBindings).
-    return { AI: undefined };
+    return { AI: undefined, VISITS: undefined };
   }
 }
 
 export function readWorkersAIResponse(result: WorkersAIResult) {
   if (typeof result === "string") return result;
   const r = result as Record<string, unknown>;
+  // Newer models answer in the OpenAI chat format.
+  const choices = r?.choices as Array<{ message?: { content?: unknown } }> | undefined;
+  if (typeof choices?.[0]?.message?.content === "string") return choices[0].message.content;
   if (r?.response && typeof r.response === "object") {
     return JSON.stringify(r.response);
   }

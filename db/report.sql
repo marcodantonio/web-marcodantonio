@@ -1,0 +1,4 @@
+SELECT date(at / 1000, 'unixepoch') AS day, count(DISTINCT visitor) AS visitors, count(DISTINCT visit) AS visits FROM events WHERE at > (unixepoch() - 2592000) * 1000 GROUP BY day ORDER BY day DESC;
+SELECT iif(source = '', 'direct', source) AS came_from, country, device, lang, count(DISTINCT visit) AS visits FROM events WHERE at > (unixepoch() - 2592000) * 1000 AND kind = 'open' GROUP BY came_from, country, device, lang ORDER BY visits DESC LIMIT 20;
+SELECT name AS seen, count(DISTINCT visit) AS visits, sum(seconds) / count(DISTINCT visit) AS seconds_each FROM events WHERE at > (unixepoch() - 2592000) * 1000 AND kind = 'view' GROUP BY seen ORDER BY visits DESC, seconds_each DESC;
+SELECT name AS clicked, place, count(*) AS clicks, count(DISTINCT visit) AS visits FROM events WHERE at > (unixepoch() - 2592000) * 1000 AND kind = 'click' GROUP BY clicked, place ORDER BY clicks DESC LIMIT 30;

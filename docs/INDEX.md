@@ -2,7 +2,7 @@
 
 ## Getting Started
 
-- [QUICK-START.md](./QUICK-START.md): how to add a section and follow repository conventions
+- [QUICK-START.md](./QUICK-START.md): how to add a section, vibe-coding guide for new contributors
 - [CODEBASE.md](./CODEBASE.md): architecture, file structure, page layout, data flow
 
 ## Building & Designing
@@ -18,8 +18,9 @@
 ## Project Context
 
 - [PERSONAI.md](./PERSONAI.md): product intent and implementation notes for `personAI` backend
-- [WORKLOG.md](./WORKLOG.md): recent changes, cleanup, and optimization notes
-- [OPTIMIZATION.md](./OPTIMIZATION.md): performance tips and known improvements
+- [WORKLOG.md](./WORKLOG.md): recent changes (WOW implementation, cleanup, optimization)
+- [OPTIMIZATION.md](./OPTIMIZATION.md): quality checklist: search engines, sharing, accessibility, speed, safety
+- [STATISTICS.md](./STATISTICS.md): visit statistics, consent, and how to read them
 
 ## AI Documentation
 

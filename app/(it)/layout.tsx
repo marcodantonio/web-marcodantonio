@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import SiteShell from "@/components/site-shell";
+import SiteDocument from "@/components/site-document";
+import { getLocaleMetadata, siteViewport } from "@/lib/seo";
 
-export default function ItalianLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  return <SiteShell initialLang="it">{children}</SiteShell>;
+export const metadata = getLocaleMetadata("it");
+export const viewport = siteViewport;
+
+export default function ItalianLayout({ children }: { children: ReactNode }) {
+  return <SiteDocument lang="it">{children}</SiteDocument>;
 }

@@ -1,20 +1,15 @@
 import type { MetadataRoute } from "next";
-
-const BASE = "https://marcodantonio.it";
+import { absoluteUrl } from "@/content/site";
+import { alternates, privacyAlternates } from "@/lib/seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  const lastModified = new Date();
+
   return [
-    {
-      url: BASE,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 1,
-    },
-    {
-      url: `${BASE}/en`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.9,
-    },
+    { url: alternates.it, lastModified, alternates: { languages: alternates } },
+    { url: alternates.en, lastModified, alternates: { languages: alternates } },
+    { url: privacyAlternates.it, lastModified, alternates: { languages: privacyAlternates } },
+    { url: privacyAlternates.en, lastModified, alternates: { languages: privacyAlternates } },
+    { url: absoluteUrl("/docs/api"), lastModified },
   ];
 }

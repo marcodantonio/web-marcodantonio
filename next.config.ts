@@ -44,9 +44,9 @@ if (isDev) {
 }
 
 const nextConfig: NextConfig = {
-  images: {
-    qualities: [75, 95],
-  },
+  // Without this, the dev server blocks its own scripts on these addresses and the page stays static.
+  allowedDevOrigins: ["127.0.0.1", "192.168.*.*"],
+  poweredByHeader: false,
   async headers() {
     return [
       {

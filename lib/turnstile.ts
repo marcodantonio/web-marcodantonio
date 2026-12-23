@@ -1,3 +1,6 @@
+/** Public Cloudflare test secret: it accepts the tokens of the test site key. Development only. */
+const TEST_SECRET = "1x0000000000000000000000000000000AA";
+
 /**
  * Validates a Cloudflare Turnstile token server-side.
  * Returns true if valid, false otherwise.
@@ -12,7 +15,7 @@ export async function verifyTurnstile(token: unknown): Promise<boolean> {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          secret: process.env.TURNSTILE_SECRET_KEY,
+          secret: process.env.NODE_ENV === "development" ? TEST_SECRET : process.env.TURNSTILE_SECRET_KEY,
           response: token,
         }),
       }

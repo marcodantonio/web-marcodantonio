@@ -1,9 +1,21 @@
-import type { Lang } from "@/content/i18n";
+import { isLang, type Lang } from "../content/i18n/index.ts";
 
-type HeadersLike = Pick<Headers, "get">;
+/** Cookie with the language that the visitor chose. */
+export const LANG_COOKIE = "lang";
 
-export function getPreferredLangFromHeaders(headers: HeadersLike): Lang {
-  const country = headers.get("cf-ipcountry")?.trim().toUpperCase();
-  if (!country) return "it";
-  return country === "IT" ? "it" : "en";
+/**
+ * Language for the first page. A crawler sends no language, so it keeps the page
+ * that it asked for. A redirect by country would hide the Italian page from it.
+ */
+export function preferredLang(chosen: string | undefined, accepted: string | null): Lang {
+  if (isLang(chosen)) {
+    return chosen;
+  }
+
+  const first = accepted?.split(",")[0].trim().toLowerCase();
+
+  return !first || first.startsWith("*") || first.startsWith("it") ? "it" : "en";
 }
+
+export const homePath = (lang: Lang) => (lang === "it" ? "/" : "/en");
+export const privacyPath = (lang: Lang) => (lang === "it" ? "/privacy" : "/en/privacy");

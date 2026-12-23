@@ -1,7 +1,7 @@
 # Marco D'Antonio — Portfolio & personAI (full reference)
 
 > One-page portfolio and AI assistant for Marco D'Antonio, full-stack developer & AI engineer.
-> Stack: Next.js 16, Tailwind v4, Three.js, Lenis, Cloudflare Workers AI.
+> Stack: Next.js 16, Three.js, Lenis, Cloudflare Workers AI.
 > Deployed on Cloudflare Workers via OpenNext.
 > Live at: https://marcodantonio.it
 
@@ -10,9 +10,9 @@
 ## Architecture
 
 Two locale routes: `/` (Italian) and `/en` (English). Sections stacked in `app/(it)/page.tsx` and `app/(en)/en/page.tsx`, anchor-navigated:
-`#about` → `#education` → `#skills` → `#projects` → `#experience` → `#contact`
+`#about` → `#projects` → `#experience` → `#skills` → `#ask` → `#contact`
 
-Only dynamic route: `/api/personai` — RAG chat powered by Cloudflare Workers AI.
+Only dynamic route: `/api/personai` — chat powered by Cloudflare Workers AI.
 
 ---
 
@@ -22,13 +22,13 @@ Only dynamic route: `/api/personai` — RAG chat powered by Cloudflare Workers A
 app/
   (it)/layout.tsx    # Italian root HTML/body shell + lang="it"
   (it)/page.tsx      # Root Italian page: all sections
-  (it)/opengraph-image.tsx  # Italian OG preview generator
+  (it)/opengraph-image.jpg  # Italian social picture
   (it)/twitter-image.tsx     # Italian Twitter preview generator
   (en)/layout.tsx    # English root HTML/body shell + lang="en"
   (en)/en/page.tsx   # English locale page
-  (en)/en/opengraph-image.tsx  # English OG preview generator
+  (en)/en/opengraph-image.jpg  # English social picture
   (en)/en/twitter-image.tsx     # English Twitter preview generator
-  design-system.css  # All global tokens, motion classes, component CSS
+  site.css           # All styles
   api/personai/      # POST handler for AI chat
 
 components/
@@ -46,10 +46,9 @@ components/
     copy.tsx           # Eyebrow text primitive
     spotlight-section.tsx  # Full-width section wrapper with cursor glow
     smooth-scroll.tsx      # Lenis smooth-scroll provider
-  ui/                # shadcn base: button, input, textarea, badge
 
 content/
-  i18n.ts            # Bilingual dictionary (IT + EN) — ALL UI strings
+  i18n/              # it.ts and en.ts: ALL UI strings
   knowledge/         # personAI knowledge base
   site.ts            # Site metadata
 
@@ -57,7 +56,7 @@ lib/
   data.ts            # Projects, skills, experiences (feeds i18n + personAI)
   motion.ts          # Motion tokens + prefersReducedMotion()
   scroll-signal.ts   # Shared single-rAF scroll listener
-  personai.ts        # RAG retrieval + Workers AI prompt/response
+  personai.ts        # knowledge + Workers AI prompt/response
   cloudflare.ts      # getCloudflareContext() wrapper
   utils.ts           # cn(), validateString(), getErrorMessage()
 
@@ -102,11 +101,11 @@ export default function YourSection() {
 ```
 
 Add section ID to `SECTIONS` array in `components/header.tsx` for nav highlighting.
-Add IT + EN strings to `content/i18n.ts`.
+Add IT + EN strings to `content/i18n/`.
 
 ---
 
-## Design tokens (app/design-system.css)
+## Design tokens (app/site.css)
 
 ```css
 /* Colors */
@@ -148,7 +147,7 @@ Never add your own `addEventListener('scroll')`.
 ## i18n pattern
 
 ```ts
-// content/i18n.ts
+// content/i18n/index.ts
 type Copy = {
   mysection: { label: string; title: string; description: string }
 }
@@ -164,18 +163,18 @@ const { t } = useLanguage();
 
 ## personAI
 
-RAG chat widget embedded in the hero. Speaks about Marco in third person to recruiters/visitors.
+Chat in the `ask` chapter. Speaks about Marco in third person to recruiters/visitors.
 
 - **Widget**: `components/hero-mini-chat.tsx`
 - **API**: `app/api/personai/route.ts` — validates input + lang, calls `answerPersonAIQuestion`
-- **Logic**: `lib/personai.ts` — keyword retrieval → messages format → Workers AI → JSON parse
-- **Model**: `@cf/meta/llama-3.1-8b-instruct` (fixed)
+- **Logic**: `lib/personai.ts` — all knowledge → messages format → Workers AI → JSON parse
+- **Model**: `@cf/google/gemma-4-26b-a4b-it` (fixed)
 - **Output**: `response_format: { type: "json_schema" }` → `{ "answer": "..." }`
 - **Language**: passed explicitly as `lang: "it" | "en"` from UI → system message instruction
 
 Knowledge sources:
-- `portfolioDocuments` built at runtime from `lib/data.ts` (profile, projects, skills, experience)
-- `content/knowledge/generated-cv.ts` — CV text
+- `knowledgeDocuments` built from `content/i18n/en.ts` and `content/site.ts`
+- `content/generated-cv.ts` — CV text
 
 ---
 
@@ -185,7 +184,7 @@ Knowledge sources:
 - `/en` is the approved English locale route
 - Do NOT reintroduce: `.surface-card`, `.section-copy`, `.eyebrow`, `ScrambleText`, `react-parallax-tilt`
 - Do NOT add custom scroll listeners — use `lib/scroll-signal`
-- Do NOT hardcode UI strings — use `content/i18n.ts`
+- Do NOT hardcode UI strings — use `content/i18n/`
 - DO run `npm run lint && npm run build` after every change
 
 ---

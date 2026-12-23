@@ -1,55 +1,67 @@
 # Worklog
 
-## 2026-06-29 (portfolio evidence and anti-filler pass)
+## 2026-12-23 (cleanup and quality round)
 
-- Added role/output proof blocks to every project card in IT/EN so Projects carries concrete evidence instead of only descriptions.
-- Added project role/output metadata to `lib/data.ts` and personAI's project context.
-- Sanitized the generated CV knowledge source: phone number redaction, removal of motivational resume summary, generic soft-skill line, privacy boilerplate, and marketing-style phrases.
-- Tightened the personAI prompt so answers prefer concrete facts and avoid motivational/promotional wording.
-- Added an accessible `aria-label` to the hero H1 while keeping the visual split name treatment.
-- Cleaned active README/docs wording away from "WOW/premium/vibe" language and updated docs for project proof cards.
-- Extended `scripts/verify-cinematic-chapters.mjs` to guard against the rejected copy and CV phrases returning.
+- Split the stage engine into modules with one job each. Layout and click effects are the same as before.
+- Moved the texts to one file per language and the facts to `content/site.ts`. The chat now reads the same texts as the page.
+- The server returns error codes, and the page shows them in its language. A message that the email service refuses is no longer shown as sent.
+- Removed Tailwind, the unused UI kit, five images and twelve packages.
+- Each language has its own root layout. The first language follows the browser and not the country.
+- Rebuilt the 404 page on the stage, `/docs/api` in the site style, the social pictures and the icons. Added an error page.
+- Replaced the portrait with a newer photo, in the 3D face and in the fallback without WebGL. The face frame is narrower, because the headphones are gone.
+- Added a simple 2D version of every drawing for browsers without WebGL (`lib/stage/sketch.ts`, `lib/stage/poses.ts`), and removed the three console errors of that case.
+- Drew the eyes of the 3D face by hand, because the sun hides them in the photo, and made the nose lower.
+- Added visit statistics with consent: a cookie question in the site style, `/api/visits`, a D1 database, `npm run stats`, and the pages `/privacy` and `/en/privacy`. See [STATISTICS.md](./STATISTICS.md).
+- Added live reduced motion, high contrast, print, no-script reading, font preload, a sharper canvas and cache headers. See [OPTIMIZATION.md](./OPTIMIZATION.md).
 
-## 2026-06-29 (direct portfolio copy pass)
+## 2026-12-23 (interaction round)
 
-- Replaced the remaining editorial section headings with literal portfolio labels in IT/EN: Profilo, Formazione, Competenze, Progetti, Esperienza, Contatto.
-- Tightened the contact intro copy so it states the actual purpose of the form instead of using slogan-style language.
-- Extended the narrative-flow verification script to fail if the rejected manifesto-style headings return to the visible i18n copy.
+- Replaced experience and education with one timeline. Tracks have their real length, and the page shows everything that runs at the same date.
+- Replaced the palms with five machines that match the skill categories. Hover links the list and the canvas both ways.
+- Each chapter now answers the pointer and the click in its own way. The header, the footer and controls start no effect.
+- A link to a far chapter makes one direct change. A link to a neighbor glides slowly.
+- The language change turns the text into code and back. Lines do not move.
+- Chapter titles keep their final lines during the animation.
+- Rebuilt the relief of the portrait: more depth, shading from the height map, and all blocks on the head.
+- Rebuilt the parachute, and crates now stand on letters, buttons or the body.
+- Every crate now comes under a parachute of blocks. Before, only one crate in four had one, often above the screen.
+- Each broken crate gives a coin. Five coins turn the scene to gold.
+- The timeline follows the pointer. A click fixes the date, a second click frees it, and a drag moves it.
+- Set the start of the MSc to September 2026.
+- Gave Home, About, Ask and Contact four different click effects: turning tiles, a sliced head, a volcano, and a word that falls to the ground.
+- The box around a skill now fits the part that comes forward.
+- Made Contact shorter by the height of the footer, and put the ground of its fallen word above the footer.
+- Revised the texts in both languages: plain Italian instead of mixed terms, clearer skill categories, and Turin in the biography.
+- On phones, crates land on the drawings and not on the titles, because the text sheet cut them in half.
 
-## 2026-06-29 (runtime loop hygiene)
+## 2026-12-22 (tropical and high-tech trial)
 
-- Scoped hero particle pointer tracking to `#hero-section` instead of a global `window` mouse listener.
-- Paused the hero WebGL render loop when the hero is outside the viewport, while preserving the existing hidden-tab pause and StrictMode cleanup.
-- Paused the skill sphere rAF loop outside the viewport and made reduced-motion render a static frame instead of a continuous loop.
-- Removed the unused `SpotlightSection variant="chapter"` path and its `.chapter-section` CSS so the old numbered-chapter system has no active implementation surface left.
-- Renamed the About treatment hook from `.chapter-dossier` to `.profile-dossier` to remove leftover chapter-system naming from active code.
-- Centralized boot overlay timers so SKIP/auto-finish cancel pending line timers and avoid duplicate finish work.
-- Added an active-section ref guard in the header observer to avoid redundant state updates while scrolling.
-- Updated README and optimization/animation docs to remove stale ghost-numeral language and document the visibility-scoped loops.
+- Gave each shape six colors and a tropical style with technology inside: shore ribbon, floating islands on circuits, one palm for each skill, a planet, and data lights in all of them.
+- Rebuilt the portrait with real photo colors and a height map. Before, brightness set the height, so the background stood in front and the nose went in.
+- Text and body now change side at each chapter, at each project, and between experience and education. Text arrives from its own side.
+- Added a crate that breaks, and detection boxes on the face and the crate.
+- Rebuilt the projects chapter. Each project now has its own working world, and the screenshots are gone. The projects come from the CV of 2026-11-03: AI assistant, computer vision for Aptar, self-hosted infrastructure, recommendations with a neural network, and the university rooms platform. The shop and the WordPress sites are out.
+- Removed fixed loops: crates, guests, events and flight paths are random.
+- Updated the fallback CV in `public/`. It was the June version.
+- Replaced the chat model. Cloudflare had retired Llama 3.1 8B on 2026-05-30, so every question failed. It now uses Gemma 4 26B.
+- The chat reads all the knowledge instead of four keyword matches, which missed simple questions. Phone numbers are removed before the text goes to the model.
+- Development uses the public Cloudflare test keys, because the real key refuses `localhost`.
 
-## 2026-06-26 (narrative flow anti-template pass)
+## 2026-12-22 (living stage redesign)
 
-- Replaced the visible numbered chapter grammar with a continuous homepage story flow: `SpotlightSection variant="story"`, `.story-flow`, and `.story-section`.
-- Removed the homepage `CinematicDirector`, `SectionGhostNumber`, ghost numeral CSS, hard section dividers, and visible eyebrow labels from the main sections.
-- Reworked section titles in IT/EN copy so they read as specific editorial statements instead of generic portfolio modules.
-- Removed project card counters and the homepage tech ticker from the body flow; Projects remains the main pinned horizontal case reel.
-- Updated the structural guard so `node scripts/verify-cinematic-chapters.mjs` fails if numbered chapter chrome or `// 01` section labels return.
-
-## 2026-06-19 (cinematic director follow-up)
-
-- Reworked the conservative cinematic chapter pass after design feedback that the site still read like full-height sections instead of an award-style experience.
-- Added `components/cinematic-director.tsx`: an aria-hidden GSAP ScrollTrigger director with a fixed chapter rail, active-section class, and scrubbed heading/visual transforms.
-- Recalibrated the follow-up after style feedback so the new motion layer evolves the existing visual language instead of replacing it with a separate cinematic skin.
-- Kept the homepage tech ticker and Projects card scale aligned with the existing site style while retaining the desktop pinned rail, active-project context, and tilt/scrub motion.
-- Updated the structural guard, design-system docs, component catalog, and animation guide to reflect the new shared director.
-
-## 2026-06-18 (cinematic chapter design)
-
-- Defined the approved direction for the next WOW pass: keep the current one-page section order while upgrading each section into a more cinematic chapter.
-- Chose a shared chapter system plus local GSAP timelines as the technical direction, avoiding both light-only polish and a fragile single global scene director.
-- Scoped Projects as the main expanded/pinned anchor moment, with Hero, About, Education, Skills, Experience, and Contact retaining their current roles but gaining stronger section choreography.
-- Captured the design in `docs/superpowers/specs/2026-06-18-cinematic-chapter-system-design.md` before implementation planning.
-- Implemented the shared chapter wrapper, section treatment hooks, expanded Projects active-state rail, and `scripts/verify-cinematic-chapters.mjs` structural guard on branch `codex/cinematic-chapter-system`.
+- Replaced the particle hero and all separate effects with one persistent WebGL body of blocks. It becomes a ribbon, the portrait, a project frame, five steps, skill towers, a sphere and a localized word.
+- Each chapter has its own light and dark colors. A theme or chapter change spreads through the blocks as a wave.
+- Added the Auto theme, a pre-paint theme script, and a language switch that keeps the stage running.
+- Added variable-width titles, a hover detector, a recommender demo with made-up weights (labeled), and personAI as its own chapter.
+- Moved styles of the one-page site to `app/site.css`, without classes or inline styles.
+- Removed the old section components, boot screen, custom cursor, grain, marquee and skill sphere, plus their unused strings.
+- Added `npm test` for shapes, progress, contrast and theme.
+- Added `motion`, Anybody and Instrument Sans.
+- Added reactions: click wave, portrait that follows the pointer, project burst, one tower for each skill, sphere that stirs while the chat waits, and a thank-you word after an email.
+- Added a full-screen menu below 1120px and the chat to the header links.
+- Allowed `127.0.0.1` and `192.168.*.*` in development. Next.js blocked its scripts there and the page stayed static.
+- Fixed the first chat question and a fast first email: the anti-bot check ran before its script was ready, so they failed after 30 seconds. Both now share `components/guard.tsx`.
+- Lowered the layout shift at load from 0.33 to 0.03 on desktop.
 
 ## 2026-06-14 (GSAP motion upgrade)
 

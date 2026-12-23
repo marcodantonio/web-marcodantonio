@@ -1,34 +1,55 @@
-# Optimization
+# Quality checklist
 
-## Current priorities
+State on 2026-12-23. Measured on the production build in Chrome, unless a line says something else.
 
-1. Keep rAF/WebGL work scoped to visible sections only
-2. Normalize a few remaining bespoke media treatments across pages
-3. Keep reducing UI duplication as new sections evolve
-4. Continue simplifying page-level visual noise where cards are not needed
-5. Refine `personAI` tone further if real recruiter usage suggests it
+## Search engines and sharing
 
-## Known design-system debt
+| Item | State |
+|---|---|
+| Title, description, canonical, `hreflang` | One set for each language |
+| Sitemap | Five pages, with language links |
+| Structured data | `Person`, `WebSite` and `ProfilePage` in one graph |
+| Crawlers | They stay on the page that they ask for. No redirect by country |
+| 404 | Status 404, `noindex`, own title, no canonical |
+| Social picture | Photo of the home page in each language, 1200 x 630 |
+| Icons | SVG, ICO, Apple, 192 and 512 px, manifest |
 
-- Some sections still mix primitives with custom wrappers instead of composing only from system blocks
-- A few page-level compositions still rely on inline visual treatments rather than reusable visual patterns
+## Accessibility
 
-## Known product debt
+| Item | State |
+|---|---|
+| Automatic test (axe, WCAG 2.2 AA) | 0 problems on `/`, `/en`, phone, 404 and `/docs/api`, light and dark |
+| Keyboard | Skip link, visible focus, native menu |
+| Reduced motion | Still stage, no pinning. It also reacts while the page is open |
+| More contrast, forced colors | Edges on surfaces, no soft text |
+| Zoom | No sideways scroll from 320 to 2560 px |
+| Without scripts | All text and the photo are visible |
+| Without WebGL | A simple 2D version of every drawing, without console errors |
 
-- `personAI` can still be refined further in tone and response presentation after more real usage feedback
+## Speed
 
-## Recent under-the-hood improvements
+| Item | State |
+|---|---|
+| Sharp screens | Canvas up to 2x. Icons are SVG |
+| Slow device | Fewer pixels, then no shadows |
+| Hidden tab | The stage stops |
+| Fonts | Self-hosted, two files, preloaded |
+| Slow 4G with a slow processor | Largest text at about 0.8 s, about 630 KB in total |
+| Layout shift | 0 on desktop and phone |
+| Cache | One year for built files, one week for icons and the portrait (`public/_headers`) |
 
-- Hero WebGL now pauses its render loop when `#hero-section` leaves the viewport or the tab is hidden.
-- Hero pointer tracking is scoped to `#hero-section` instead of `window`, so later sections do not pay bounding-box work on every pointer move.
-- Skill sphere rAF now pauses outside the viewport and renders only once under `prefers-reduced-motion`.
+## Safety and care
 
-## What was already removed
+| Item | State |
+|---|---|
+| Headers | Content policy, HSTS, no frames, no sensors |
+| Forms | Anti-bot check, request limit, own-origin check, errors in both languages |
+| Privacy | Statistics only after a yes, own database, no advertising. A later no deletes the rows. See [STATISTICS.md](./STATISTICS.md) |
+| Error page | Same style, without the stage |
+| CV download | The copy on the site answers when GitHub does not |
+| Print | Black on white, only the text |
 
-- Technical `personAI` copy in the page hero and preview
-- Legacy global helper usage in key content sections
-- Navbar horizontal-scroll pattern
-- The old `projects` layout based on heavy absolute positioning and percentage offsets
-- The extra `personAI` source summary footer and some of the heavier conversation chrome
-- Repeated page-level gradient blobs now centralized behind `components/system/ambient.tsx`
-- Much of the generic filler copy in home and secondary pages has been removed or tightened
+## Open
+
+- `public/portrait.jpg` is 730 px wide. It shows only when the stage cannot draw. The 3D face uses the same photo.
+- No test on a real phone or with a real screen reader yet.

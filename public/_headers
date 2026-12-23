@@ -1,0 +1,6 @@
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+/icon-*.png
+  Cache-Control: public, max-age=604800
+/portrait*
+  Cache-Control: public, max-age=604800

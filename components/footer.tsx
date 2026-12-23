@@ -1,20 +1,20 @@
 "use client";
 
-import { Eyebrow } from "@/components/system/copy";
-import { PageShell, SectionDivider } from "@/components/system/shell";
+import { CONSENT_PANEL } from "@/components/consent";
+import { useLanguage } from "@/context/language-context";
+import { privacyPath } from "@/lib/locale";
 
 export default function Footer() {
+  const { lang, t } = useLanguage();
+
   return (
-    <footer className="site-footer-lazy pb-10">
-      <PageShell>
-        <SectionDivider />
-        <div className="flex items-end justify-between gap-4 pt-6">
-          <Eyebrow>Marco D&apos;Antonio</Eyebrow>
-          <small className="font-mono text-xs text-copy-muted">
-            &copy; {new Date().getFullYear()} — built with Next.js & Three.js
-          </small>
-        </div>
-      </PageShell>
+    <footer data-part="site-footer">
+      <p>&copy; {new Date().getFullYear()} Marco D&apos;Antonio<span>, Next.js + Three.js</span></p>
+      <nav aria-label={t.privacy.title}>
+        {/* A full load: the page may have another root layout. */}
+        <a href={privacyPath(lang)}>{t.privacy.link}</a>
+        <button type="button" popoverTarget={CONSENT_PANEL}>{t.consent.settings}</button>
+      </nav>
     </footer>
   );
 }

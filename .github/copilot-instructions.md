@@ -11,20 +11,21 @@
 
 ## Architecture
 
-One-page portfolio (`app/page.tsx`). No multi-page routes. Sections: about, education, skills, projects, experience, contact. One dynamic route: `/api/personai`.
+One-page portfolio (`components/site-content.tsx`). No multi-page routes. Sections: about, education, skills, projects, experience, contact. One dynamic route: `/api/personai`.
 
 ## Rules
 
-- Sections go in `app/page.tsx` inside `<SpotlightSection id="..." className="py-24 sm:py-28"><Container>...</Container></SpotlightSection>`
-- Section titles use `<KineticHeading eyebrow="// N — label" text="Title" />`
-- All UI strings go in `content/i18n.ts` (IT + EN), accessed via `const { t } = useLanguage()`
+- Sections are `components/chapters/*`, ordered in `components/site-content.tsx`
+- Section titles use `ElasticTitle`
+- Styles go in `app/site.css` with `data-part` selectors: no classes, no inline styles
+- All UI strings go in `content/i18n/` (IT + EN), accessed via `const { t } = useLanguage()`
 - Scroll-linked animation: subscribe to `lib/scroll-signal`, never `addEventListener('scroll')`
-- Form inputs: use `components/ui/input` and `components/ui/textarea`
 - Do not reintroduce: `.surface-card`, `.section-copy`, `.eyebrow`, `ScrambleText`
 
 ## Checks
 
 ```bash
+npm test
 npm run lint
 npm run build
 ```

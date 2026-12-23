@@ -1,9 +1,10 @@
-import { getCvDownloadFilename, getCvSourceUrl, isLang } from "@/lib/cv";
+import { isLang } from "@/content/i18n";
+import { getCvDownloadFilename, getCvSourceUrl } from "@/lib/cv";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ lang: string }> }
 ) {
   const { lang } = await params;
@@ -12,12 +13,11 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
-  const upstream = await fetch(getCvSourceUrl(lang), {
-    cache: "no-store",
-  });
+  const upstream = await fetch(getCvSourceUrl(lang), { cache: "no-store" }).catch(() => null);
 
-  if (!upstream.ok || !upstream.body) {
-    return new Response("Unable to fetch the CV PDF.", { status: 502 });
+  // The copy on this site is older, but it is better than an error.
+  if (!upstream?.ok || !upstream.body) {
+    return Response.redirect(new URL("/MarcoDAntonioCV.pdf", request.url), 302);
   }
 
   return new Response(upstream.body, {

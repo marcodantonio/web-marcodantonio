@@ -1,118 +1,53 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { BodyCopy, Eyebrow } from "@/components/system/copy";
-import KineticHeading from "@/components/kinetic-heading";
-import SpotlightSection from "@/components/system/spotlight-section";
-import { SectionDivider } from "@/components/system/shell";
-import { agentCatalog, agentDiscoveryLinks, homepageLinkHeader } from "@/lib/agent-discovery";
+import { absoluteUrl } from "@/content/site";
+import { agentCatalog, agentDiscoveryLinks } from "@/lib/agent-discovery";
 
 export const metadata: Metadata = {
-  title: "API & Agent Resources — Marco D'Antonio",
-  description: "Machine-readable discovery resources, service docs, and agent-facing endpoints.",
+  metadataBase: new URL(absoluteUrl("/")),
+  title: "API for AI agents - Marco D'Antonio",
+  description: "Addresses and browser tools that AI agents can use on the portfolio of Marco D'Antonio.",
+  alternates: { canonical: absoluteUrl("/docs/api") },
 };
 
-function Container({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-[960px] px-6">{children}</div>;
-}
+const FILES = [
+  { href: agentDiscoveryLinks.apiCatalog, text: "This page as JSON, for programs." },
+  { href: agentDiscoveryLinks.sitemap, text: "The pages of the site, for search engines." },
+  { href: agentDiscoveryLinks.robotsTxt, text: "What crawlers may do. Search is welcome, AI training is not." },
+  { href: agentDiscoveryLinks.securityTxt, text: "Where to report a security problem." },
+];
 
-function CodeBlock({ children }: { children: React.ReactNode }) {
+/** One list of names with their meaning. */
+function Facts({ items }: { items: readonly { name: string; href?: string; text: string }[] }) {
   return (
-    <pre className="overflow-x-auto rounded-xl border border-line-subtle bg-panel-strong px-4 py-3 font-mono text-[12px] leading-relaxed text-copy-muted">
-      <code>{children}</code>
-    </pre>
+    <dl>
+      {items.map(({ name, href, text }) => (
+        <div key={name}>
+          <dt>{href ? <a href={href}><code>{name}</code></a> : <code>{name}</code>}</dt>
+          <dd>{text}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 export default function AgentDocsPage() {
   return (
-    <main className="flex flex-col">
-      <SpotlightSection className="py-24 sm:py-28">
-        <Container>
-          <div className="space-y-8">
-            <KineticHeading
-              eyebrow="// agent resources"
-              text="API & Agent Resources"
-            />
-            <BodyCopy className="max-w-2xl text-copy-muted">
-              Discovery endpoints and agent-facing resources.
-            </BodyCopy>
-          </div>
-        </Container>
-      </SpotlightSection>
-
-      <SectionDivider className="mx-auto w-full max-w-[1040px]" />
-
-      <SpotlightSection className="py-24 sm:py-28">
-        <Container>
-          <article className="rounded-xl border border-line-subtle bg-panel px-6 py-5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-[0_16px_40px_rgba(0,0,0,0.25)]">
-            <Eyebrow className="mb-3 text-[0.78rem] tracking-[0.24em]">Discovery</Eyebrow>
-            <div className="mt-4">
-              <CodeBlock>{homepageLinkHeader}</CodeBlock>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[14px] leading-relaxed text-copy-muted">
-              <Link className="text-foreground underline decoration-[var(--accent)] decoration-2 underline-offset-4" href={agentDiscoveryLinks.apiCatalog}>
-                /.well-known/api-catalog
-              </Link>
-              <Link className="text-foreground underline decoration-[var(--accent)] decoration-2 underline-offset-4" href={agentDiscoveryLinks.serviceDoc}>
-                /docs/api
-              </Link>
-            </div>
-          </article>
-        </Container>
-      </SpotlightSection>
-
-      <SectionDivider className="mx-auto w-full max-w-[1040px]" />
-
-      <SpotlightSection className="bg-[var(--surface)] py-24 sm:py-28">
-        <Container>
-          <div className="space-y-5">
-            <article className="rounded-xl border border-line-subtle bg-panel px-6 py-5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-[0_16px_40px_rgba(0,0,0,0.25)]">
-              <Eyebrow className="mb-3 text-[0.78rem] tracking-[0.24em]">Catalog</Eyebrow>
-              <div className="mt-4 space-y-2.5">
-                {agentCatalog.endpoints.map((endpoint) => (
-                  <div key={endpoint.path} className="rounded-xl border border-line-subtle bg-[var(--background)] px-4 py-3">
-                    <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-copy-muted">
-                      {endpoint.method}
-                    </div>
-                    <div className="mt-1 break-words text-foreground">{endpoint.path}</div>
-                  </div>
-                ))}
-              </div>
-            </article>
-
-            <article className="rounded-xl border border-line-subtle bg-panel px-6 py-5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-[0_16px_40px_rgba(0,0,0,0.25)]">
-              <Eyebrow className="mb-3 text-[0.78rem] tracking-[0.24em]">WebMCP</Eyebrow>
-              <ul className="mt-4 space-y-2.5 text-[14px] text-copy-muted">
-                {agentCatalog.webmcp.map((tool) => (
-                  <li key={tool.name} className="rounded-xl border border-line-subtle bg-[var(--background)] px-4 py-3">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-copy-muted">
-                      {tool.name}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </article>
-
-            <article className="rounded-xl border border-line-subtle bg-surface px-6 py-5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-[0_16px_40px_rgba(0,0,0,0.25)]">
-              <Eyebrow className="mb-3 text-[0.78rem] tracking-[0.24em]">Notes</Eyebrow>
-              <ul className="mt-4 space-y-2.5 text-[14px] leading-relaxed text-copy-muted">
-                <li>DNS-AID lives in Cloudflare DNS and DNSSEC.</li>
-                <li>Markdown for Agents is controlled at the zone level.</li>
-                <li>
-                  <Link className="text-foreground underline decoration-[var(--accent)] decoration-2 underline-offset-4" href="/security.txt">
-                    security.txt
-                  </Link>{" "}
-                  and{" "}
-                  <Link className="text-foreground underline decoration-[var(--accent)] decoration-2 underline-offset-4" href="/robots.txt">
-                    robots.txt
-                  </Link>{" "}
-                  are exposed for discovery.
-                </li>
-              </ul>
-            </article>
-          </div>
-        </Container>
-      </SpotlightSection>
+    <main id="content" data-part="page" tabIndex={-1}>
+      <h1 data-part="title">API for AI agents</h1>
+      <p data-part="copy" data-size="large">AI assistants and scripts can read the CV and use the site without guessing. This page lists what is available.</p>
+      <section aria-labelledby="endpoints">
+        <h2 id="endpoints">Addresses</h2>
+        <Facts items={agentCatalog.endpoints.map(({ method, path, description }) => ({ name: `${method} ${new URL(path).pathname}`, href: method === "GET" ? new URL(path).pathname : undefined, text: description }))} />
+      </section>
+      <section aria-labelledby="tools">
+        <h2 id="tools">Tools in the browser</h2>
+        <p data-part="copy">The home page offers these tools through WebMCP. They work only in a browser that supports it.</p>
+        <Facts items={agentCatalog.webmcp.map(({ name, description }) => ({ name, text: description }))} />
+      </section>
+      <section aria-labelledby="files">
+        <h2 id="files">Files</h2>
+        <Facts items={FILES.map(({ href, text }) => ({ name: href, href, text }))} />
+      </section>
     </main>
   );
 }

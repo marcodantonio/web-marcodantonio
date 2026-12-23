@@ -1,62 +1,65 @@
 "use client";
 
-import React, { useEffect, useState, createContext, useContext } from "react";
-
-type Theme = "light" | "dark";
-
-type ThemeContextProviderProps = {
-  children: React.ReactNode;
-};
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { DARK_QUERY, resolveTheme, THEME_KEY, type Theme, type ThemePreference } from "@/lib/theme";
 
 type ThemeContextType = {
+  /** The theme on screen. */
   theme: Theme;
-  toggleTheme: () => void;
-  mounted: boolean;
+  /** What the visitor chose. "auto" follows the system. */
+  preference: ThemePreference;
+  setPreference: (next: ThemePreference) => void;
 };
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
+const CHANGE = "theme:change";
 
-export default function ThemeContextProvider({
-  children,
-}: ThemeContextProviderProps) {
-  // Server and first client render must agree, so start from the static
-  // default ("dark", matching <html className="dark">) and reconcile with the
-  // stored preference only after mount.
-  const [theme, setTheme] = useState<Theme>("dark");
-  const [mounted, setMounted] = useState(false);
+function readPreference(): ThemePreference {
+  try {
+    const stored = window.localStorage.getItem(THEME_KEY);
 
-  const toggleTheme = () => {
-    const newTheme = theme === "light" ? "dark" : "light";
-    setTheme(newTheme);
-    window.localStorage.setItem("theme", newTheme);
-    document.documentElement.classList.toggle("dark", newTheme === "dark");
+    return stored === "light" || stored === "dark" ? stored : "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+function subscribe(onChange: () => void) {
+  const media = window.matchMedia(DARK_QUERY);
+
+  media.addEventListener("change", onChange);
+  window.addEventListener(CHANGE, onChange);
+  window.addEventListener("storage", onChange);
+
+  return () => {
+    media.removeEventListener("change", onChange);
+    window.removeEventListener(CHANGE, onChange);
+    window.removeEventListener("storage", onChange);
   };
+}
+
+const systemDark = () => window.matchMedia(DARK_QUERY).matches;
+
+function setPreference(next: ThemePreference) {
+  try {
+    window.localStorage.setItem(THEME_KEY, next);
+  } catch {
+    // Without storage the choice cannot outlive this call, so "auto" stays.
+  }
+
+  window.dispatchEvent(new Event(CHANGE));
+}
+
+export default function ThemeContextProvider({ children }: { children: ReactNode }) {
+  const preference = useSyncExternalStore(subscribe, readPreference, () => "auto" as const);
+  const dark = useSyncExternalStore(subscribe, systemDark, () => true);
+  const theme = resolveTheme(preference, dark);
 
   useEffect(() => {
-    // Post-mount reconciliation with the stored preference; running this in an
-    // effect is what keeps SSR and first client render identical.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
-    const stored = window.localStorage.getItem("theme") as Theme | null;
-    if (stored === "light" || stored === "dark") setTheme(stored);
-  }, []);
-
-  useEffect(() => {
-    // Keep the document class in sync with the active theme.
     document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
-  return (
-    <ThemeContext.Provider
-      value={{
-        theme,
-        toggleTheme,
-        mounted,
-      }}
-    >
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={{ theme, preference, setPreference }}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

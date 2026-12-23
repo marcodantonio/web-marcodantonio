@@ -16,21 +16,20 @@ The user-facing promise: ask anything about Marco's experience, skills, projects
 
 ## Technical implementation
 
-- **Widget**: `components/hero-mini-chat.tsx` — embedded in the hero section
+- **Widget**: `components/chapters/ask.tsx` — the `#ask` chapter
 - **API route**: `app/api/personai/route.ts` — validates input, calls `answerPersonAIQuestion`
-- **Runtime logic**: `lib/personai.ts` — RAG retrieval + prompt + Workers AI call
+- **Runtime logic**: `lib/personai.ts` — knowledge + prompt + Workers AI call
 - **CF binding helper**: `lib/cloudflare.ts` — `getCloudflareContext()` for AI binding
-- **Knowledge corpus**: `content/knowledge/base.ts`, `content/knowledge/generated-cv.ts`
+- **Knowledge**: `content/i18n/en.ts`, `content/site.ts`, `content/generated-cv.ts`
 
-## RAG architecture (no vectors)
+## How an answer is made
 
-1. Knowledge documents compiled at build-time from `lib/data.ts` + `content/knowledge/`
-2. Documents chunked (780 chars, 120 overlap)
-3. Keyword-based scoring: token overlap between question and chunks
-4. Top-4 chunks selected as context
-5. Prompt built with `messages` format (system + user) + `response_format: { type: "json_schema" }`
-6. Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct`) returns `{ "answer": "..." }`
-7. JSON parsed with fallback to raw text
+1. Knowledge documents come from the English dictionary, `content/site.ts` and the CV text
+2. All of them go into the prompt. They are small, about 10 KB
+3. Phone numbers are removed first
+4. Prompt built with `messages` format (system + user) + `response_format: { type: "json_schema" }`
+5. Cloudflare Workers AI (`@cf/google/gemma-4-26b-a4b-it`) returns `{ "answer": "..." }`
+6. JSON parsed with fallback to raw text
 
 ## Language
 
@@ -38,20 +37,19 @@ Language is passed explicitly from the UI (`lang: "it" | "en"`) to the API, then
 
 ## Knowledge sources
 
-- `content/knowledge/base.ts` — placeholder for additional documents
-- `content/knowledge/generated-cv.ts` — CV text (update when CV changes)
-- `portfolioDocuments` in `lib/personai.ts` — built at runtime from `lib/data.ts` (projects, skills, experiences, profile)
+- `knowledgeDocuments` in `lib/personai.ts`: profile, projects, work and studies, skills, CV
+- `content/generated-cv.ts`: rewritten from the PDF before each build
 
 ## Update flow
 
 When content changes (CV, projects, bio):
 
-1. Update `lib/data.ts` or `content/knowledge/generated-cv.ts`
+1. Update `content/i18n/` or `content/site.ts`
 2. Run: `npm run lint && npm run build`
 3. redeploy: `npm run deploy`
 
 ## Model
 
-Fixed: `@cf/meta/llama-3.1-8b-instruct`
+Fixed: `@cf/google/gemma-4-26b-a4b-it`
 
-The model is intentionally pinned to keep answers stable across deploys.
+The model is pinned to keep answers stable across deploys. Cloudflare retires old models: when the chat fails with error 5028, choose a new one from its catalog.

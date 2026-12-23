@@ -16,8 +16,7 @@ Make the repo easy for coding agents to understand, change, and maintain without
 
 ## If touching UI
 
-- Start from `components/system/*`
-- Reuse `components/ui/*`
+- Start from the `data-part` names in `app/site.css`
 - Keep copy literal and short
 - Avoid reintroducing legacy helpers or card soup
 

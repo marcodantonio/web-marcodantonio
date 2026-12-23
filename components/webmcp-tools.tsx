@@ -2,7 +2,9 @@
 
 import { useEffect } from "react";
 import { useLanguage } from "@/context/language-context";
+import { isLang } from "@/content/i18n";
 import { siteProfile } from "@/content/site";
+import { prefersReducedMotion } from "@/lib/motion";
 
 type ModelContextTool = {
   name: string;
@@ -52,11 +54,11 @@ export default function WebMCPTools() {
     const scrollToSection = async ({ section }: { section?: string }) => {
       const target = section === "top" ? null : document.getElementById(section ?? "");
       if (!target) {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "instant" : "smooth" });
         return "Scrolled to the top of the page.";
       }
 
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      target.scrollIntoView({ behavior: prefersReducedMotion() ? "instant" : "smooth", block: "start" });
       return `Scrolled to section: ${section}.`;
     };
 
@@ -68,7 +70,7 @@ export default function WebMCPTools() {
         properties: {
           section: {
             type: "string",
-            enum: ["top", "about", "education", "skills", "projects", "experience", "contact"],
+            enum: ["top", "about", "skills", "projects", "experience", "ask", "contact"],
           },
         },
         required: ["section"],
@@ -89,7 +91,7 @@ export default function WebMCPTools() {
       },
       execute: async () => {
         const section = document.getElementById("contact");
-        section?.scrollIntoView({ behavior: "smooth", block: "start" });
+        section?.scrollIntoView({ behavior: prefersReducedMotion() ? "instant" : "smooth", block: "start" });
         const input = document.querySelector<HTMLInputElement>('input[name="senderEmail"]');
         input?.focus();
         return "Focused the contact email field.";
@@ -113,7 +115,7 @@ export default function WebMCPTools() {
         },
       },
       execute: async ({ lang: requestedLang }) => {
-        const targetLang = requestedLang === "it" || requestedLang === "en" ? requestedLang : currentLang;
+        const targetLang = isLang(requestedLang) ? requestedLang : currentLang;
         window.open(`/cv/${targetLang}`, "_blank", "noopener,noreferrer");
         return `Opened the ${targetLang.toUpperCase()} CV download.`;
       },

@@ -1,8 +1,4 @@
-const SITE_URL = "https://marcodantonio.it";
-
-function absoluteUrl(path: string) {
-  return new URL(path, SITE_URL).toString();
-}
+import { absoluteUrl, siteProfile } from "../content/site";
 
 export const agentDiscoveryLinks = {
   apiCatalog: "/.well-known/api-catalog",
@@ -23,7 +19,7 @@ export const agentCatalog = {
   description: "Public portfolio, CV, and agent-facing resources for Marco D'Antonio.",
   homepage: absoluteUrl("/"),
   languages: [absoluteUrl("/"), absoluteUrl("/en")],
-  contact: "me@marcodantonio.it",
+  contact: siteProfile.email,
   links: {
     apiCatalog: absoluteUrl(agentDiscoveryLinks.apiCatalog),
     serviceDoc: absoluteUrl(agentDiscoveryLinks.serviceDoc),
@@ -35,7 +31,7 @@ export const agentCatalog = {
     {
       method: "POST",
       path: absoluteUrl(agentDiscoveryLinks.personAI),
-      description: "Recruiter-facing chat endpoint powered by Cloudflare Workers AI.",
+      description: "Chat about Marco. It needs an anti-bot token, so only the chat of the site can call it.",
     },
     {
       method: "GET",
@@ -63,7 +59,7 @@ export const agentCatalog = {
   webmcp: [
     {
       name: "scroll_to_section",
-      description: "Scroll the page to one of the main sections: about, education, skills, projects, experience, or contact.",
+      description: "Scroll the page to one of the main sections: about, skills, projects, experience (work and studies), or contact.",
     },
     {
       name: "focus_contact_form",

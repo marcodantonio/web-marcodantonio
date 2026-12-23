@@ -1,12 +1,12 @@
 # Internationalization Guide
 
-The entire portfolio is bilingual: **Italian (IT)** and **English (EN)**. The source of truth is `content/i18n.ts`, a centralized dictionary with all UI copy.
+The entire portfolio is bilingual: **Italian (IT)** and **English (EN)**. All UI copy is in `content/i18n/`: `it.ts`, `en.ts`, and `index.ts` with the type.
 
 ## How It Works
 
 ### The Dictionary Structure
 
-`content/i18n.ts` exports:
+`content/i18n/index.ts` exports:
 - **`Lang`** type: `"it" | "en"`
 - **`Copy`** type: TypeScript interface for all strings (ensures type safety)
 - **`dictionary`** object: `Record<Lang, Copy>` with IT and EN translations
@@ -33,8 +33,9 @@ interface LanguageContextType {
 
 **Behavior:**
 - Default route language: Italian on `/`, English on `/en`
-- On language toggle (IT ↔ EN), `setLang()` updates React state, localStorage, and the URL
-- The active language is set server-side by the locale-specific root layout and mirrored in the client context
+- On language toggle (IT ↔ EN), `setLang()` updates React state, the cookie `lang`, and the URL
+- The URL changes without a page load, so the 3D stage continues
+- Each language has its own root layout, so the HTML has the right `lang`
 - All consumers get fresh translations immediately
 
 ### Using Translations in Components
@@ -55,9 +56,9 @@ export default function MyComponent() {
 ```
 
 **Accessing translations:**
-- Scalars: `t.nav.about`, `t.hero.badge`
+- Scalars: `t.nav.about`, `t.hero.ctaCV`
 - Arrays: `t.about.bio[0]`, `t.hero.chips[1]`
-- Nested objects: `t.education.items.bsc.degree`
+- Nested objects: `t.path.items.bsc.title`
 
 **Note:** All strings are read-only. No string interpolation or dynamic keys.
 
@@ -66,37 +67,25 @@ export default function MyComponent() {
 ### Top-Level Keys
 
 - **`nav`** — navigation labels (6 section anchors)
-- **`hero`** — hero section (badge, scroll hint, chat copy, CTA buttons)
+- **`hero`** — roles and the two buttons
+- **`ask`** — chat title, placeholder and example questions
+- **`errors`**, **`missing`**, **`crash`** — error messages, 404 page, error page
 - **`about`** — about section (title, bio paragraphs, terminal card title)
-- **`education`** — education section (degree labels, school names, focus areas, tags)
+- **`path`** — timeline of work and studies (dates, titles, places, texts)
 - **`skills`** — skills section (title, category names)
 - **`projects`** — projects section (project titles, descriptions)
-- **`experience`** — experience section (job titles, dates, locations, descriptions)
 - **`contact`** — contact section (form labels, CTA text)
 - **`footer`** — footer line / copyright row
 
-### Example: Education
+### Example: Timeline
 
 ```ts
-education: {
-  label: "// 02 — education",           // Eyebrow text
-  title: "Formazione",                  // KineticHeading text
-  bsc: "Triennale",                     // Bachelor label
-  thesis: "Tesi Triennale",             // Thesis label
-  msc: "Magistrale in corso",           // MSc label
-  ongoing: "In corso",                  // Status label
-  done: "Completata",                   // Status label
-  distance: "~ 120 km",                 // Distance label
+path: {
+  title: "Percorso",
   items: {
-    bsc: {
-      degree: "Laurea Triennale in Informatica",  // Degree name
-      school: "Università degli Studi dell'Aquila — L'Aquila",  // School + city
-      focus: "AI & Machine Learning, Web Technology, Web Engineering",  // Focus area
-      tags: ["AI/ML", "Web Tech", "Web Engineering", "Java", "Python"]  // Tag array
-    },
-    thesis: { /* ... */ },
-    msc: { /* ... */ }
-  }
+    bsc: { when: "Fino a marzo 2025", title: "Laurea triennale in Informatica", where: "Università degli Studi dell'Aquila, 100/110", text: "..." },
+    // aptar, thesis, netsons, msc
+  },
 }
 ```
 
@@ -108,7 +97,7 @@ Decide which section (hero, about, skills, etc.) the string belongs to.
 
 ### Step 2: Add to Type Definition
 
-Update the `Copy` interface at the top of `content/i18n.ts`:
+Update the `Copy` interface in `content/i18n/index.ts`:
 
 ```ts
 type Copy = {
@@ -159,7 +148,7 @@ return <p>{t.hero.newField}</p>;
 
 ## Modifying Existing Strings
 
-1. Locate the key in `content/i18n.ts`
+1. Locate the key in `content/i18n/`
 2. Update both `dictionary.it[key]` and `dictionary.en[key]`
 3. Component automatically re-renders when language context updates
 
@@ -172,18 +161,19 @@ it: {
   }
 },
 en: {
-  education: {
-    title: "Education"  // <-- ensure parity
+  path: {
+    title: "Timeline"  // <-- ensure parity
   }
 }
 ```
 
 ## Theme + Language Persistence
 
-Both are persisted to localStorage:
+Both stay for the next visit:
 
-- **Theme:** `html.dark` class + `theme-context.tsx` saves to `localStorage.theme`
-- **Language:** `localStorage.lang` persists selected language
+- **Theme:** auto, light or dark in `localStorage.theme`; `theme-context.tsx` applies the `html.dark` class
+- **Language:** cookie `lang`. `lib/locale.ts` reads it on `/`
+- **Consent:** cookie `consent`, `yes` or `no`, for six months
 
 On page reload, both preferences hydrate from storage.
 
@@ -209,7 +199,7 @@ return (
 ```
 
 **Security:** This is safe because:
-- Strings come from the trusted, version-controlled `i18n.ts` file
+- Strings come from the trusted, version-controlled files
 - No user input is ever placed in i18n values
 - All HTML must be explicitly written by developers
 - **Critical:** Never interpolate user-supplied data into i18n strings
@@ -247,7 +237,7 @@ t.nonexistent.key;  // ❌ TS Error: Property 'nonexistent' does not exist
 
 ✗ **Don't use string concatenation** — avoid `t.first + " " + t.last` (breaks i18n tooling)
 
-✗ **Don't hardcode text** — every UI string goes in i18n.ts
+✗ **Don't hardcode text** — every UI string goes in `content/i18n/`
 
 ✗ **Don't use `React.createElement` in strings** — use HTML markup instead
 
@@ -266,7 +256,6 @@ To add a new language (e.g., Spanish):
 **String not updating when language toggles?**
 - Check `useLanguage()` is being called in the component
 - Verify the key path is correct in `t.section.field`
-- Check localStorage (might be stale): `localStorage.removeItem('lang')`
 
 **Type error for missing translation?**
 - Verify the key exists in BOTH `dictionary.it` and `dictionary.en`

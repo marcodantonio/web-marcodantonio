@@ -1,30 +1,27 @@
-/**
- * Central motion tokens and helpers — one source of truth for timing/easing so
- * every animated surface feels part of the same system.
- */
+import { useEffect, useState } from "react";
 
-/** Easing curves (cubic-bezier args) shared across JS-driven animation. */
-export const EASE = {
-  /** Expo-out — decisive entrances. */
-  out: [0.16, 1, 0.3, 1] as const,
-  /** Smooth in-out for parallax/loops. */
-  inOut: [0.65, 0, 0.35, 1] as const,
-};
+const REDUCED = "(prefers-reduced-motion: reduce)";
 
-export const DURATION = {
-  fast: 0.35,
-  base: 0.6,
-  slow: 0.85,
-};
+const matches = (query: string) => typeof window !== "undefined" && window.matchMedia(query).matches;
 
-/** True when the user asked for reduced motion (SSR-safe → false on server). */
-export function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+/** True when the visitor asked the system for less motion. */
+export const prefersReducedMotion = () => matches(REDUCED);
 
-/** True for fine pointer devices (desktop). Smooth-scroll/heavy motion target. */
-export function isFinePointer(): boolean {
-  if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+/** True with a mouse or a trackpad. */
+export const isFinePointer = () => matches("(hover: hover) and (pointer: fine)");
+
+/** A number that changes with the motion setting of the system. An effect that depends on it starts again. */
+export function useMotionSetting(): number {
+  const [changes, setChanges] = useState(0);
+
+  useEffect(() => {
+    const query = window.matchMedia(REDUCED);
+    const onChange = () => setChanges((now) => now + 1);
+
+    query.addEventListener("change", onChange);
+
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  return changes;
 }

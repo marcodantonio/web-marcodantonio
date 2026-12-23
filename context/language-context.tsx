@@ -1,8 +1,10 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { flushSync } from "react-dom";
 import { dictionary, type Lang } from "@/content/i18n";
+import { decodeChange } from "@/lib/decode";
+import { homePath, LANG_COOKIE, privacyPath } from "@/lib/locale";
 
 type LanguageContextType = {
   lang: Lang;
@@ -18,27 +20,28 @@ type LanguageProviderProps = {
 };
 
 export default function LanguageProvider({ children, initialLang }: LanguageProviderProps) {
-  const router = useRouter();
-  // Route-driven default: the server decides the active locale, and the
-  // client keeps it in sync with the URL after mount.
+  // The address decides the first language. After that, the switch in the header does.
   const [lang, setLangState] = useState<Lang>(initialLang);
 
-  useEffect(() => {
-    const initial = document.documentElement.lang === "en" ? "en" : initialLang;
-    // Keep the context aligned with the SSR locale and persist it for future
-    // visits. The document lang is already set server-side by the layout.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLangState(initial);
-    window.localStorage.setItem("lang", initial);
-  }, [initialLang]);
-
   const setLang = (next: Lang) => {
-    setLangState(next);
-    window.localStorage.setItem("lang", next);
+    if (next === lang) {
+      return;
+    }
 
-    const suffix = `${window.location.search}${window.location.hash}`;
-    const target = next === "it" ? `/${suffix}` : `/en${suffix}`;
-    router.replace(target, { scroll: false });
+    decodeChange(() => flushSync(() => setLangState(next)), JSON.stringify(dictionary[lang]), JSON.stringify(dictionary[next]));
+    document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+
+    const { pathname, search, hash } = window.location;
+
+    const path = [homePath, privacyPath].find((pathOf) => pathOf(lang) === pathname);
+
+    if (!path) {
+      return;
+    }
+
+    // Both locales render the same page, so only the address changes. A route
+    // change would remount the 3D stage and lose the scroll position.
+    window.history.replaceState(null, "", `${path(next)}${search}${hash}`);
   };
 
   useEffect(() => {
@@ -54,8 +57,10 @@ export default function LanguageProvider({ children, initialLang }: LanguageProv
 
 export function useLanguage() {
   const ctx = useContext(LanguageContext);
+
   if (ctx === null) {
     throw new Error("useLanguage must be used within a LanguageProvider");
   }
+
   return ctx;
 }
