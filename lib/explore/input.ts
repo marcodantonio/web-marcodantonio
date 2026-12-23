@@ -3,7 +3,7 @@ const WALK: Record<string, [x: number, z: number]> = { KeyW: [0, -1], KeyS: [0, 
 const LOOK: Record<string, [side: number, up: number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 const RUN = ["ShiftLeft", "ShiftRight"];
 /** Keys that do one thing. */
-const ONCE = ["KeyE", "Enter", "Space", "KeyM", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9"];
+const ONCE = ["KeyE", "KeyP", "Enter", "Space", "KeyM", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9"];
 /** Pixels that a finger can move during a tap. */
 const TAP = 6;
 

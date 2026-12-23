@@ -1,6 +1,7 @@
 import type { TrackId } from "../../lib/stage/timeline.ts";
 import type { Tint } from "../../lib/explore/dance.ts";
 import type { Action } from "../../lib/explore/engine.ts";
+import type { MissionId } from "../../lib/explore/missions.ts";
 import type { Game } from "../../lib/explore/scores.ts";
 import type { PlaceId } from "../../lib/explore/world.ts";
 import { en } from "./en.ts";
@@ -63,6 +64,11 @@ export type Copy = {
     hints: Record<"keys" | "touch" | "boat" | "car", string>;
     race: Record<"lap" | "best" | "go" | "title", string>;
     dance: Record<"round" | "ready" | "stand" | "well" | "title", string> & { tints: Record<Tint, string> };
+    /** One text for each step, in the order of the map. The missions have the order of the projects. */
+    missions: { title: string; intro: string; stop: string; again: string; done: string; end: string; more: string; items: Record<MissionId, { name: string; steps: string[] }> };
+    photo: Record<"title" | "hint" | "take" | "leave" | "ready" | "save" | "share" | "again" | "picture", string>;
+    sound: string;
+    crowd: string;
     scores: Record<Game | "rounds" | "empty" | "off" | "name" | "save" | "saved" | "refused" | "again", string>;
     places: Record<PlaceId, { name: string; spot: string; text: string }>;
   };

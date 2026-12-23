@@ -9,6 +9,7 @@ declare namespace Cloudflare {
 		AI: Ai;
 		ASSETS: Fetcher;
 		VISITS: D1Database;
+		CROWD: DurableObjectNamespace<import("./worker/index").Crowd>;
 		RESEND_API_KEY: string;
 		OLLAMA_MODEL: string;
 		OLLAMA_NUM_CTX: string;

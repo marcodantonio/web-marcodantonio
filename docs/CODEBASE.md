@@ -113,6 +113,9 @@ A map of small blocks where a small Marco walks between nine places. Each place 
   - `parts.py`: the things that move.
   - `light.py`, `rows.py`, `world_file.py`: the faces that a visitor can see, the baked sun, shade and lamp light, and the file.
 - `lib/explore/world.ts` reads the file: the faces, the plan, where to walk, where to sail, the tops for the camera, and the small map. It also finds the way for the walker. It has no Three.js, so the tests can use it.
+  - The walker climbs two blocks (40 cm) and slopes up to about 37 degrees. On steeper ground he slides down, and over an edge he falls (`canStep`, `slopeAt`, `fallFrom`). `UP`, `DOWN` and `STEEP` are also in `build_world.py`: change both.
+  - The build stops when a road is too steep, too narrow or not free. A test looks for places without a way back.
+  - Sizes: the walker is 2.3 m tall and 1.4 m wide. A rail is about 1 m high, and leaves start above his head. The small gangway uses his blocks of 10 cm.
 - `lib/explore/engine.ts` connects the parts and draws each frame:
   - `scene.ts`: the renderer, the map, the sea, and the copies of things that move. `shader.ts`: one square for each visible face, and the sea as one flat square.
   - `walker.ts`: the small Marco: walk, run, jump and board. `view.ts`: the camera and the signs. `input.ts`: tap, drag, pinch, wheel, keys and the stick.
@@ -120,6 +123,10 @@ A map of small blocks where a small Marco walks between nine places. Each place 
   - `race.ts` and `track.ts`: laps, clock and the ghost of the best race. `dance.ts`: the game of the dance floor. `coins.ts`: the golden blocks.
   - `puffs.ts`: smoke, foam and confetti. `life.ts`: boats, cars, drones and the others. `whirl.ts`: the funnel in the sea below the flying island, its current, and the way of a boat that falls in. `funnel.ts` draws it, and `updraft.ts` is the wind that comes out of it.
   - `store.ts`: what the browser remembers: golden blocks, best race and the three letters.
+  - `atmosphere.ts` moves the sky with the clocks of `sky.ts`: day, evening, night, rain and the volcano. `weather.ts` draws the rain and the lightning, `eruption.ts` the fire and the stones.
+  - `sound.ts` makes every sound with Web Audio, without files. `quest.ts` shows the light of the mission that runs, and `missions.ts` holds its places. `photo.ts` makes the picture with the line of the name.
+  - `figure.ts` is the body of a small person, for the walker and for the other visitors. `crowd.ts` draws the others and talks to the server with the messages of `steps.ts`.
+- `worker/index.ts` is the entry of the Worker. It serves the site of OpenNext, and `/api/crowd`, the live connection of the map. `worker/crowd.ts` is the Durable Object behind it: it passes the place of each visitor to the others and saves nothing. One map shows 16 visitors. The development server has no live connection, so use a deployed preview to see two visitors.
 - `lib/explore/scores.ts` has the rules of the shared lists, for the page and for `app/api/scores/route.ts`. The table is in `db/migrations/0002_scores.sql`, in the database of the visits. The server refuses impossible results, but a skilled visitor can still send a false one.
 - `lib/descent/` is the way between the site and the map. `pull.ts` feels the pull on the lower edge of the page. `director.ts` holds the acts and their times. `painter.ts` draws them on a 2D canvas, so they run while the 3D of the next page loads. `components/descent.tsx` is in the shell, above both pages, and it changes the route behind the paint.
 - `lib/stage/device.ts` is shared with the home page: the check for 3D, and fewer pixels on slow devices.

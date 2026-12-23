@@ -1,13 +1,17 @@
-import { canSail, COLUMN, heightAt, type Point, type World } from "./world.ts";
+import { canSail, canStep, COLUMN, heightAt, isSteep, type Point, type World } from "./world.ts";
 
 /** Blocks: from the boat nobody climbs higher than this. */
-const LOW = 14;
+const LOW = 8;
 /** Meters from the middle of the boat to its side. */
-const SIDE = 1.6;
+export const SIDE = 1.6;
+/** Meters from the sea to the gangway at the boat. */
+export const GANGWAY = 0.7;
 /** Meters that the boat moves to its place, and the longest way over the gangway. */
 const [NEAR, GAP] = [7, 5.5];
 /** Turns that the search tries. */
 const TURNS = 16;
+/** Meters: the gangway goes this far over the land, so nobody steps into the waves. */
+const DRY = 2;
 
 /** A place beside the land: where the boat lies, where the gangway starts, and where it ends. */
 export type Berth = { at: Point; angle: number; edge: Point; land: Point };
@@ -26,7 +30,7 @@ export function landNear(world: World, [x, z]: Point, reach: number): Point | nu
       if (far < least) {
         const height = heightAt(world, x + a, z + b);
 
-        if (height >= 0 && height <= LOW) {
+        if (height >= 0 && height <= LOW && !isSteep(world, x + a, z + b)) {
           [least, best] = [far, [x + a, z + b]];
         }
       }
@@ -34,6 +38,24 @@ export function landNear(world: World, [x, z]: Point, reach: number): Point | nu
   }
 
   return best;
+}
+
+/** The dry end of the gangway: from the shore straight on, as far as the ground is low and flat enough. */
+function dryEnd(world: World, { edge, land }: Berth): Point {
+  const far = Math.max(0.1, Math.hypot(land[0] - edge[0], land[1] - edge[1]));
+  let end = land;
+
+  for (let more = COLUMN; more <= DRY; more += COLUMN) {
+    const next: Point = [land[0] + ((land[0] - edge[0]) / far) * more, land[1] + ((land[1] - edge[1]) / far) * more];
+
+    if (!canStep(world, end, next) || heightAt(world, ...next) > LOW) {
+      break;
+    }
+
+    end = next;
+  }
+
+  return end;
 }
 
 /** Finds the best place beside the land. `fits` tells if the boat has space at a point with a turn. */
@@ -71,5 +93,5 @@ export function findBerth(world: World, from: Point, angle: number, fits: (x: nu
     }
   }
 
-  return best;
+  return best && { ...best, land: dryEnd(world, best) };
 }

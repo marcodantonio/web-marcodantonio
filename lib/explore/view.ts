@@ -4,6 +4,8 @@ import { CELL, heightAt, MIDDLE, nearestFree, PLACES, topAt, type Point, type Wo
 
 /** Meters between the camera and what it looks at. FAR shows the whole map. */
 const [CLOSE, NORMAL, DISTANT, FAR] = [12, 34, 110, 700];
+/** For a photo the camera can come nearer. */
+const PORTRAIT = 5;
 /** From the clouds the camera looks almost straight down, this many times farther than for the whole map. */
 const [CLOUDS, DOWN] = [2.1, 1.45];
 /** The camera looks down with these angles: on the map, on a walk, behind a vehicle, and the lowest and the highest one. */
@@ -44,6 +46,7 @@ export function createView({ world, scene, labels, still, onOverview }: ViewOpti
   const wholeMap = () => Math.max(FAR, 1040 / camera.aspect);
   let far = wholeMap();
   let rises = false;
+  let nearest = CLOSE;
 
   function setOverview(on: boolean) {
     if (on !== overview) {
@@ -89,6 +92,16 @@ export function createView({ world, scene, labels, still, onOverview }: ViewOpti
         rises = true;
       }
     },
+    /** For a photo: the camera comes near, and the labels are away. */
+    setPhoto(on: boolean) {
+      nearest = on ? PORTRAIT : CLOSE;
+      goal.far = on ? 14 : NORMAL;
+      goal.tilt = on ? 0.22 : WALK;
+    },
+    /** Meters between the camera and its subject. */
+    get far() {
+      return far;
+    },
     setOverview,
     get overview() {
       return overview;
@@ -112,7 +125,7 @@ export function createView({ world, scene, labels, still, onOverview }: ViewOpti
       } else if (by > 1 && goal.far >= DISTANT - 2) {
         setOverview(true);
       } else {
-        goal.far = THREE.MathUtils.clamp(goal.far * by, CLOSE, DISTANT);
+        goal.far = THREE.MathUtils.clamp(goal.far * by, nearest, DISTANT);
       }
     },
     setShift(x: number, y: number) {

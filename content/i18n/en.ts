@@ -142,7 +142,7 @@ export const en: Copy = {
     coins: "Golden blocks",
     help: {
       title: "Controls",
-      keys: [["WASD", "walk or drive"], ["Shift", "run"], ["Arrows", "turn the camera"], ["Space", "jump"], ["E", "use what is near you"], ["M", "open the map"], ["1 - 9", "quick trip"]],
+      keys: [["WASD", "walk or drive"], ["Shift", "run"], ["Arrows", "turn the camera"], ["Space", "jump"], ["E", "use what is near you"], ["M", "open the map"], ["P", "take a photo"], ["1 - 9", "quick trip"]],
       touch: "By touch: use the stick to move, push it to the edge to run. Drag to turn the camera, pinch to zoom, tap a point to go there.",
       goals: "Find the 50 golden blocks: with all of them, you turn to gold too.",
     },
@@ -155,6 +155,21 @@ export const en: Copy = {
     },
     race: { lap: "Lap", best: "Best", go: "Go!", title: "Finish!" },
     dance: { round: "Round", ready: "Ready...", stand: "Stand on", well: "Well done!", title: "Off the beat!", tints: { pink: "pink", yellow: "yellow", blue: "blue", white: "white" } },
+    missions: {
+      title: "Missions", intro: "Five small missions, one for each project. Follow the yellow light.", stop: "Leave the mission", again: "Play again", done: "Done", end: "Mission complete!", more: "See the project",
+      items: {
+        agents: { name: "A call for the agent", steps: ["The phone rings near the home studio: answer it", "The request is for the lighthouse: take it there", "The result is ready: bring it back to the harbor"] },
+        vision: { name: "Teach it to see", steps: ["Find the first product for the dataset, on the road to the home studio", "The second one is near the stage", "Now test the model at the foot of the volcano"] },
+        network: { name: "Bring the network back", steps: ["The first server is down: it is near the lab", "Now the second one, on the other side of the volcano", "Only the link to the observatory is missing"] },
+        taste: { name: "Guess the taste", steps: ["Take the boat: the first tip is at sea, south of the harbor", "Did you like the sea? Then I suggest the dance", "Movement and heat: the last tip is near the volcano"] },
+        rooms: { name: "Find a free room", steps: ["Start at the observatory: that room is taken", "Try near the stepped hill: taken too", "There is a free one at the harbor: book it"] },
+      },
+    },
+    photo: {
+      title: "Photo", hint: "Drag to turn, wheel or two fingers to zoom", take: "Take it", leave: "Leave", ready: "Your photo", save: "Download", share: "Share", again: "One more", picture: "The photo of the map that you just took",
+    },
+    sound: "Sounds",
+    crowd: "On the map",
     scores: {
       race: "Best races", dance: "Best dancers", rounds: "rounds", empty: "Nobody yet. First place is free.", off: "The list does not answer. Try again later.",
       name: "Your three letters", save: "Save", saved: "Saved in the list.", refused: "Not saved. Try other letters, or try later.", again: "Try again",
@@ -217,7 +232,8 @@ export const en: Copy = {
         title: "The game on the Explore page",
         lines: [
           "If you save a result in the list, I keep the three letters that you choose, the result and the date. Everybody can see them. They stay while they are in the best 100.",
-          "The golden blocks that you found, your best race and your three letters stay only in your browser.",
+          "The golden blocks that you found, the missions, your best race, your three letters and your choice for the sounds stay only in your browser.",
+          "While you are on the map, the other visitors see a small person at the point where you are. The server passes your position to them with a random code, without a name, and does not save it. The photos stay on your device.",
         ],
       },
       {

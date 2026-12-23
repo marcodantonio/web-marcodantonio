@@ -130,10 +130,18 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 - A quick trip takes the walker apart block by block and builds him again at the other place.
 - The boat waits at the pier. It can go 110 meters out of the map in each direction. On the beach of the race island it becomes a Tesla, and at the water the car becomes a boat again. Behind a vehicle the camera follows by itself. After three seconds without a way out, the car goes back to the track and the boat to the pier.
 - A hard hit makes the car explode, and small hits add up until it does. Its blocks come together again on the track. Two boats push each other away.
-- A slow boat with its bow at an island comes alongside, and a gangway opens. E does it too. The visitor walks ashore and can go aboard again.
+- A slow boat with its bow at an island comes alongside, and a gangway opens. E does it too. The visitor walks ashore and can go aboard again. The gangway comes out of the boat piece by piece.
+- Where it is too steep to stand, the walker slides down. Over an edge he falls faster and faster, and a hard landing makes dust.
 - The flying island is a cone of rock. Under it there is no land: the open sea goes down in a funnel with a whirl in the middle. Streaks of wind come out of the throat, and loose rocks turn around the cone. The current pulls a boat that comes near. In the funnel the boat turns down to the middle, and the wind throws it back to calm water.
 - The cannon shoots the walker to the flying island, and another one shoots him back.
 - The checkered line starts the race: two laps of 716 meters with hills, blue arrows for speed, and the ghost of your best race. The dance floor starts with E: stand on the color before the time ends. Each round is shorter.
 - With all 50 golden blocks the walker turns to gold.
 - With reduced motion trips end at once, there is no smoke and no shake, and nothing moves by itself.
 - The dark theme is the night: lamps, screens and the lighthouse turn on.
+- With the automatic theme the time goes on during the game: 200 seconds of day, 36 of evening, 130 of night and 30 of dawn. The page takes the theme and the color of the sky. A visitor who picks a theme keeps that light.
+- After 100 seconds it rains for 55 seconds, and again every 260 seconds. Every second rain is a storm with lightning. The sea gets white tops and the boats rock more.
+- After 45 seconds the volcano throws fire and stones for 16 seconds, and again every 170 seconds. The sky turns red, and near the volcano the ground shakes. The stones fall only in the sea.
+- Sounds start after the first touch or key. The button turns them off, and the browser remembers it.
+- Five missions, one for each project. A column of light and the small map show the next point. At the end a card tells about the project.
+- The camera button (or P) clears the page: drag, zoom and take a picture. The visitor can download it or share it.
+- Other visitors on the map are small people in other colors. They walk, ride, sail and drive.

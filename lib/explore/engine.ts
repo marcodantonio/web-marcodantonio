@@ -1,17 +1,25 @@
+import { createAtmosphere, type Sky } from "@/lib/explore/atmosphere";
 import { createCoins } from "@/lib/explore/coins";
+import { createCrowd, type Me } from "@/lib/explore/crowd";
 import { createDance, type DanceHud } from "@/lib/explore/dance";
+import { GANGWAY, SIDE } from "@/lib/explore/dock";
 import { createFlight } from "@/lib/explore/flight";
 import { createInput } from "@/lib/explore/input";
 import { createLife } from "@/lib/explore/life";
+import type { MissionId } from "@/lib/explore/missions";
+import { takePhoto } from "@/lib/explore/photo";
 import { createPuffs } from "@/lib/explore/puffs";
+import { createQuest, type QuestHud } from "@/lib/explore/quest";
 import { createRace, type RaceHud } from "@/lib/explore/race";
 import { createScene } from "@/lib/explore/scene";
 import type { Game } from "@/lib/explore/scores";
+import { createSound } from "@/lib/explore/sound";
 import { createVehicle } from "@/lib/explore/vehicle";
 import { createView } from "@/lib/explore/view";
 import { createWalker } from "@/lib/explore/walker";
 import { CELL, COLUMN, heightAt, PLACES, type PlaceId, type Point, readWorld, type Spot, type World } from "@/lib/explore/world";
 import { has3d } from "@/lib/stage/device";
+import type { Theme, ThemePreference } from "@/lib/theme";
 
 const FILE = "/explore/world.bin";
 /** Meters. A place counts as reached inside this circle. */
@@ -24,6 +32,8 @@ const [HELLO, FADE] = [0.25, 0.75];
 const [CROSS, DECK] = [0.9, 0.5];
 /** The camera flies this long between both halves. */
 const PASSAGE = 0.8;
+/** Meters between two sounds of a foot. */
+const PACE = 2.4;
 const CUBES = ["#7ff6ff", "#ffffff", "#9db4ff"];
 const PARTY = ["#ffc21a", "#ff3f7f", "#7ff6ff", "#7a3ff2"];
 
@@ -32,7 +42,7 @@ export type Action = "boat" | "car" | "dock" | "leave" | "fire" | "dance";
 const inMap = (part: number) => Math.min(1, Math.max(0, part)) * 100;
 
 /** What the page shows above the drawing. */
-export type Hud = { action: Action | null; ride: "foot" | "boat" | "car" | "air"; /** False until the visitor does something. */ moved: boolean; coins: number; whole: number; game: RaceHud | DanceHud | null };
+export type Hud = { action: Action | null; ride: "foot" | "boat" | "car" | "air"; /** False until the visitor does something. */ moved: boolean; coins: number; whole: number; game: RaceHud | DanceHud | null; quest: QuestHud | null; done: MissionId[]; /** Visitors on the map now, with this one. */ crowd: number };
 type Options = {
   canvas: HTMLCanvasElement;
   /** One element for each place. The engine keeps it above its place. */
@@ -41,6 +51,8 @@ type Options = {
   /** The small map, and the arrow on it. */
   chart: HTMLCanvasElement;
   arrow: HTMLElement;
+  /** The mark of a mission on the small map. */
+  flag: HTMLElement;
   still: boolean;
   /** From 0 to 1. */
   onLoad: (part: number) => void;
@@ -50,6 +62,11 @@ type Options = {
   onOverview: (on: boolean) => void;
   onHud: (hud: Hud) => void;
   onEnd: (game: Game, value: number) => void;
+  /** The end of a mission. */
+  onDone: (id: MissionId) => void;
+  onSky: (sky: Sky) => void;
+  /** The visitor pressed the key for a photo. */
+  onPhoto: () => void;
 };
 export type Explorer = Awaited<ReturnType<typeof createExplorer>>;
 
@@ -94,7 +111,7 @@ function drawChart(canvas: HTMLCanvasElement, { chart: { wide, deep, colors: squ
 }
 
 /** Loads the map, connects the parts of the game, and draws them in each frame. */
-export async function createExplorer({ canvas, labels, stick, chart, arrow, still, onLoad, quiet, onPlace, onOverview, onHud, onEnd }: Options) {
+export async function createExplorer({ canvas, labels, stick, chart, arrow, flag, still, onLoad, quiet, onPlace, onOverview, onHud, onEnd, onDone, onSky, onPhoto }: Options) {
   if (!has3d()) {
     throw new Error("This browser cannot draw in 3D");
   }
@@ -108,13 +125,29 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
   drawChart(chart, world);
   const life = createLife(world, scene, track);
   const puffs = createPuffs(scene, still);
+  const sound = createSound();
   const walker = createWalker({ world, scene, puffs, still });
   const view = createView({ world, scene, labels, still, onOverview });
-  const vehicle = createVehicle({ world, scene, puffs, track, others: life.fleet, still, onHit: view.hit });
-  const flight = createFlight({ world, walker, puffs, still, onShot: view.hit });
-  const race = createRace({ world, track, scene, puffs, vehicle, onEnd: (ms) => onEnd("race", ms) });
-  const dance = createDance({ world, scene, puffs, onEnd: (rounds) => onEnd("dance", rounds) });
+  const vehicle = createVehicle({ world, scene, puffs, track, others: life.fleet, still, onHit });
+  const flight = createFlight({ world, walker, puffs, still, onShot(force) {
+    view.hit(force);
+    sound.play(force > 2 ? "boom" : "hit", force > 2 ? 0.7 : 1);
+  } });
+  const race = createRace({ world, track, scene, puffs, vehicle, onEnd(ms) {
+    sound.play("win");
+    onEnd("race", ms);
+  } });
+  const dance = createDance({ world, scene, puffs, onEnd(rounds) {
+    sound.play("lose");
+    onEnd("dance", rounds);
+  } });
   const coins = createCoins(world, scene, puffs);
+  const quest = createQuest({ world, scene, puffs, onStep: () => sound.play("coin"), onDone(id) {
+    sound.play("win");
+    onDone(id);
+  } });
+  const crowd = createCrowd(scene);
+  const atmosphere = createAtmosphere({ world, scene, puffs, sound, still, onShake: view.hit, onSky });
   /** True while the visitor sits in the boat or in the car. */
   let rides = false;
   /** The way between the boat and the land. */
@@ -123,13 +156,17 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
   let trip: { to: PlaceId; seconds: number; left: boolean } | null = null;
   /** Number of the place where the walker is, or -1. */
   let here = -1;
-  let night = 0;
   let last = performance.now();
   let frame = 0;
   let greeting = still ? 0 : HELLO;
   let told = "";
   let moved = false;
   let gone = false;
+  /** True while the visitor makes a photo: he stands, and only the camera moves. */
+  let photo = false;
+  /** Meters since the last sound of a foot, and what the last sign was for. */
+  let walked = 0;
+  let heard = "";
   /** The whole map in meters. */
   const [width, depth] = [world.wide * COLUMN, world.deep * COLUMN];
 
@@ -155,8 +192,11 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
     onKey(code) {
       if (code === "KeyM") {
         view.setOverview(!view.overview);
+      } else if (code === "KeyP") {
+        onPhoto();
       } else if (code === "Space") {
         if (free() && !rides) {
+          sound.play("jump");
           walker.jump();
         }
       } else if (code.startsWith("Digit")) {
@@ -167,9 +207,21 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
     },
   });
 
+  /** The boat or the car hits something. The visitor feels it and hears it. */
+  function onHit(force: number) {
+    view.hit(force);
+
+    if (vehicle.kind === "car") {
+      sound.play(vehicle.busy ? "boom" : "hit", vehicle.busy ? force / 3 : force);
+    } else {
+      sound.play("splash", 0.4 + force * 0.4);
+      sound.play("hit", force * 0.5);
+    }
+  }
+
   /** True when the visitor can decide what comes next. */
   function free() {
-    return !gone && !trip && !crossing && !flight.on && !vehicle.busy;
+    return !gone && !photo && !trip && !crossing && !flight.on && !vehicle.busy;
   }
 
   /** What the key E does here. */
@@ -247,10 +299,13 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
     crossing.seconds += still ? CROSS : seconds;
     const { from, to, aboard } = crossing;
     const part = Math.min(1, crossing.seconds / CROSS);
-    const [x, y, z] = from.map((start, i) => start + (to[i] - start) * part);
+    const [x, , z] = from.map((start, i) => start + (to[i] - start) * part);
+    const [boat, shore] = aboard ? [to, from] : [from, to];
+    // First he goes to the side of the boat, then he walks down the gangway.
+    const far = Math.hypot(x - boat[0], z - boat[2]);
+    const way = Math.max(0, far - SIDE) / Math.max(0.1, Math.hypot(shore[0] - boat[0], shore[2] - boat[2]) - SIDE);
 
-    // He walks over the gangway, and ends with a small jump.
-    walker.cross(seconds, time, [x, y + Math.sin(part * Math.PI) * 0.7, z]);
+    walker.cross(seconds, time, [x, GANGWAY + (shore[1] - GANGWAY) * Math.min(1, way), z]);
 
     if (part >= 1) {
       crossing = null;
@@ -290,6 +345,7 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
     }
 
     trip = { to, seconds: still ? FADE : 0, left: false };
+    sound.play("whoosh");
     puffs.burst({ ...walker.at, colors: CUBES, count: 26, speed: 3, up: 11, size: 0.22, seconds: 1.2 });
     view.setOverview(false);
   }
@@ -330,7 +386,7 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
 
   function moveVisitor(seconds: number, time: number) {
     const { move, runs } = input;
-    const wants = !gone && (move.x !== 0 || move.z !== 0);
+    const wants = !gone && !photo && (move.x !== 0 || move.z !== 0);
 
     if (wants) {
       moved = true;
@@ -351,7 +407,12 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
 
       walker.carry(seconds, time, x, vehicle.kind === "boat" ? y + 0.5 : y, z, vehicle.angle);
     } else {
-      walker.update(seconds, time, wants ? Math.atan2(move.x, move.z) + view.turn : null, runs, view.turn);
+      walked += walker.update(seconds, time, wants ? Math.atan2(move.x, move.z) + view.turn : null, runs, view.turn);
+
+      if (walked > PACE) {
+        walked = 0;
+        sound.play("step", walker.ride > 0.5 || walker.hops ? 0 : 1);
+      }
     }
 
     if (rides && vehicle.berth) {
@@ -361,16 +422,46 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
     // The car has a roof, so its driver is not in the drawing.
     walker.look.uGone.value = trip ? walker.look.uGone.value : rides && (vehicle.kind === "car" || vehicle.changes) ? 1 : 0;
     scene.shade.visible = !rides && !trip && !crossing;
-    vehicle.update(seconds, time, rides && !race.holds ? { throttle: -move.z, steer: move.x, boost: runs } : null);
+    vehicle.update(seconds, time, rides && !photo && !race.holds ? { throttle: -move.z, steer: move.x, boost: runs } : null);
     race.update(seconds, rides && vehicle.kind === "car");
     dance.update(seconds, time, walker.at.x, walker.at.z);
 
-    if (coins.update(time, walker.at.x, walker.at.y, walker.at.z) && coins.found === coins.whole) {
-      walker.look.uGold.value = 1;
-      puffs.burst({ ...walker.at, colors: PARTY, count: 160, speed: 14, up: 18, size: 0.45, seconds: 2.4 });
+    if (coins.update(time, walker.at.x, walker.at.y, walker.at.z)) {
+      sound.play("coin");
+
+      if (coins.found === coins.whole) {
+        walker.look.uGold.value = 1;
+        sound.play("win");
+        puffs.burst({ ...walker.at, colors: PARTY, count: 160, speed: 14, up: 18, size: 0.45, seconds: 2.4 });
+      }
     }
 
+    quest.update(time, walker.at.x, walker.at.z, !trip && !flight.on);
     arrive();
+  }
+
+  /** A sign for each number before the start, and for each good round of the dance. */
+  function sign() {
+    const game = race.hud ?? dance.hud;
+    const now = game?.kind === "race" ? `race ${game.count}` : game ? `dance ${game.round}` : "";
+
+    if (now !== heard) {
+      heard = now;
+
+      if (game?.kind === "race") {
+        sound.play(game.count ? "beep" : "go");
+      } else if (game?.round) {
+        sound.play("coin");
+      }
+    }
+  }
+
+  /** What the other visitors see. */
+  function me(): Me {
+    const { x, y, z } = walker.at;
+    const kind = gone || trip ? "away" : flight.on ? "air" : rides ? vehicle.kind : walker.ride > 0.5 ? "board" : "foot";
+
+    return { x, y, z, turn: rides ? vehicle.angle : walker.facing, kind, waves: walker.waves };
   }
 
   /** Tells the page only what changed. A clock changes ten times in one second. */
@@ -378,6 +469,7 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
     const game = race.hud ?? dance.hud;
     const hud: Hud = {
       action: actionHere(), ride: flight.on ? "air" : rides ? vehicle.kind : "foot", moved, coins: coins.found, whole: coins.whole,
+      quest: quest.hud, done: quest.done, crowd: crowd.size,
       game: game?.kind === "race" ? { ...game, ms: Math.floor(game.ms / 100) * 100 } : game && { ...game, left: Math.round(game.left * 20) / 20 },
     };
     const text = JSON.stringify(hud);
@@ -388,6 +480,14 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
     }
 
     arrow.style.translate = `${inMap(walker.at.x / width)}cqw ${inMap(walker.at.z / depth)}cqh`;
+    const { goal } = quest;
+
+    flag.hidden = !goal;
+
+    if (goal) {
+      flag.style.translate = `${inMap(goal.x / width)}cqw ${inMap(goal.z / depth)}cqh`;
+    }
+
     arrow.style.rotate = `${-(rides ? vehicle.angle : view.turn + Math.PI)}rad`;
   }
 
@@ -396,11 +496,9 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
     const elapsed = now - last;
     const seconds = Math.min(elapsed / 1000, 0.05);
     const time = still ? 20 : now / 1000;
-    const { uTime, uNight } = scene.uniforms;
 
     last = now;
-    uTime.value = time;
-    uNight.value += (night - uNight.value) * (still ? 1 : Math.min(1, seconds * 4));
+    scene.uniforms.uTime.value = time;
 
     if (greeting > 0 && (greeting -= seconds) <= 0) {
       view.setOverview(false);
@@ -408,11 +506,14 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
 
     life.update(time, !(rides && vehicle.kind === "car"));
     moveVisitor(seconds, time);
+    atmosphere.update(seconds, time, { x: walker.at.x, z: walker.at.z, far: view.far, motor: rides ? { kind: vehicle.kind, speed: Math.abs(vehicle.speed) } : null });
+    crowd.update(seconds, time, me());
     puffs.update(seconds);
     view.update(seconds, {
-      ...walker.at, chase: rides ? vehicle.angle : null, place: walker.onWay || input.move.x || input.move.z || dance.on ? -1 : here,
+      ...walker.at, chase: rides ? vehicle.angle : null, place: photo || walker.onWay || input.move.x || input.move.z || dance.on ? -1 : here,
       stretch: rides ? Math.abs(vehicle.speed) / 70 : flight.on ? 0.7 : walker.ride * 0.45,
     }, input.spin);
+    sign();
     tell();
     scene.draw(elapsed);
   }
@@ -443,8 +544,36 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
       view.rise(false);
     },
     setOverview: view.setOverview,
-    setNight(on: boolean) {
-      night = Number(on);
+    setLight: (preference: ThemePreference, theme: Theme) => atmosphere.setLight(preference, theme),
+    /** Starts a mission, or stops the one that runs. */
+    setMission(id: MissionId | null) {
+      moved = true;
+      greeting = 0;
+      view.setOverview(false);
+
+      if (id) {
+        quest.start(id);
+      } else {
+        quest.stop();
+      }
+    },
+    get sounds() {
+      return sound.on;
+    },
+    toggleSound: sound.toggle,
+    /** For a photo the walker stands and waves, and the camera is free. */
+    setPhoto(on: boolean) {
+      photo = on;
+      greeting = 0;
+      walker.waves = on;
+      view.setOverview(false);
+      view.setPhoto(on);
+    },
+    /** A picture of this moment. */
+    photograph() {
+      sound.play("shutter");
+
+      return takePhoto(scene, canvas);
     },
     /** Moves the middle of the drawing out of the way of the text. */
     setShift: view.setShift,
@@ -454,6 +583,10 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, stil
       input.dispose();
       puffs.dispose();
       dance.dispose();
+      quest.dispose();
+      crowd.dispose();
+      atmosphere.dispose();
+      sound.dispose();
       life.dispose();
       scene.dispose();
     },

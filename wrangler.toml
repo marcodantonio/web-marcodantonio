@@ -1,5 +1,5 @@
 name = "web-portfolio"
-main = ".open-next/worker.js"
+main = "worker/index.ts"
 compatibility_date = "2026-04-19"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = false
@@ -19,6 +19,15 @@ binding = "VISITS"
 database_name = "portfolio-visits"
 database_id = "db82e041-3cae-48b5-a8af-0ba2fb1e10f2"
 migrations_dir = "db/migrations"
+
+# The visitors who are on the map now. It saves nothing.
+[[durable_objects.bindings]]
+name = "CROWD"
+class_name = "Crowd"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Crowd"]
 
 [observability]
 enabled = false

@@ -142,7 +142,7 @@ export const it: Copy = {
     coins: "Cubetti d'oro",
     help: {
       title: "Comandi",
-      keys: [["WASD", "cammina o guida"], ["Shift", "corri"], ["Frecce", "gira la camera"], ["Spazio", "salta"], ["E", "usa quello che hai vicino"], ["M", "apri la mappa"], ["1 - 9", "viaggio rapido"]],
+      keys: [["WASD", "cammina o guida"], ["Shift", "corri"], ["Frecce", "gira la camera"], ["Spazio", "salta"], ["E", "usa quello che hai vicino"], ["M", "apri la mappa"], ["P", "fai una foto"], ["1 - 9", "viaggio rapido"]],
       touch: "Con il dito: leva per muoverti, fino al bordo per correre. Trascina per girare la camera, pizzica per lo zoom, tocca un punto per andarci.",
       goals: "Trova i 50 cubetti d'oro: con tutti diventi d'oro anche tu.",
     },
@@ -155,6 +155,21 @@ export const it: Copy = {
     },
     race: { lap: "Giro", best: "Migliore", go: "Via!", title: "Traguardo!" },
     dance: { round: "Turno", ready: "Pronti...", stand: "Vai sul", well: "Bravo!", title: "Fuori ritmo!", tints: { pink: "rosa", yellow: "giallo", blue: "blu", white: "bianco" } },
+    missions: {
+      title: "Missioni", intro: "Cinque piccole missioni, una per progetto. Segui la luce gialla.", stop: "Lascia la missione", again: "Rifai", done: "Fatta", end: "Missione compiuta!", more: "Vedi il progetto",
+      items: {
+        agents: { name: "Una chiamata per l'agente", steps: ["Il telefono squilla vicino alla casa-studio: rispondi", "La richiesta è per il faro: portala lì", "Risultato pronto: riportalo al porto"] },
+        vision: { name: "Insegna a vedere", steps: ["Trova il primo prodotto per il dataset, sulla strada per la casa-studio", "Il secondo è vicino al palco", "Ora prova il modello ai piedi del vulcano"] },
+        network: { name: "Riaccendi la rete", steps: ["Il primo server è spento: è vicino al laboratorio", "Ora il secondo, dall'altro lato del vulcano", "Manca solo il collegamento con l'osservatorio"] },
+        taste: { name: "Indovina i gusti", steps: ["Prendi la barca: il primo consiglio è in mare, a sud del porto", "Ti è piaciuto il mare? Allora ti consiglio il ballo", "Movimento e calore: l'ultimo consiglio è vicino al vulcano"] },
+        rooms: { name: "Cerca un'aula libera", steps: ["Inizia dall'osservatorio: l'aula è occupata", "Prova verso la collina a gradini: occupata anche questa", "Ce n'è una libera al porto: prenotala"] },
+      },
+    },
+    photo: {
+      title: "Foto", hint: "Trascina per girare, rotella o due dita per lo zoom", take: "Scatta", leave: "Esci", ready: "La tua foto", save: "Scarica", share: "Condividi", again: "Un'altra", picture: "La foto della mappa che hai appena scattato",
+    },
+    sound: "Suoni",
+    crowd: "Sulla mappa",
     scores: {
       race: "Classifica della gara", dance: "Classifica del ballo", rounds: "turni", empty: "Ancora nessuno. Il primo posto è libero.", off: "La classifica non risponde. Riprova più tardi.",
       name: "Le tue tre lettere", save: "Salva", saved: "Salvato in classifica.", refused: "Non salvato. Prova con altre lettere, o più tardi.", again: "Riprova",
@@ -217,7 +232,8 @@ export const it: Copy = {
         title: "Il gioco della pagina Esplora",
         lines: [
           "Se salvi un risultato in classifica, tengo le tre lettere che scegli, il risultato e la data. Tutti li possono vedere. Restano finché sono tra i primi 100.",
-          "I cubetti d'oro trovati, la tua gara migliore e le tue tre lettere restano solo nel tuo browser.",
+          "I cubetti d'oro trovati, le missioni, la tua gara migliore, le tue tre lettere e la scelta dei suoni restano solo nel tuo browser.",
+          "Mentre sei sulla mappa, gli altri visitatori vedono un omino nel punto in cui sei. Il server passa la posizione agli altri con un codice casuale, senza nome, e non la salva. Le foto restano sul tuo dispositivo.",
         ],
       },
       {

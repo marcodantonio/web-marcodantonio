@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from blocks import COLUMN, INK, UNDER, box, cell, column, noise, put, rng, solid
+from blocks import COLUMN, INK, UNDER, box, cell, column, full, noise, put, rng
 from models import place
 from plan import DEEP, LANDS, LANE, PARKING, PLACES, ROADS, ROCKS, WIDE, YEARS
 from terrain import busy, curb, decks, edges, ground_at, heat, lands, lane, road, rocks, shore, steep
@@ -13,6 +13,9 @@ from terrain import busy, curb, decks, edges, ground_at, heat, lands, lane, road
 def lamp(x, z):
     base = ground_at(x, z)
     i, k = cell(x), cell(z)
+    # Not into a bridge.
+    if full[i - 2:i + 3, base + UNDER:base + UNDER + 17, k - 2:k + 3].any():
+        return
     box(i - 1, base, k - 1, 3, 1, 3, "slate")
     box(i, base + 1, k, 1, 12, 1, "chassis")
     box(i - 1, base + 13, k - 1, 3, 3, 3, "lamp", True)
@@ -65,9 +68,10 @@ def crown(x, y, z, radius, high, tints, seed):
 
 def tree(x, z, tints, trunk="bark", size=1.0):
     base, i, k = ground_at(x, z), cell(x), cell(z)
-    high = int((9 + rng.integers(6)) * size)
+    # A person can stand below the leaves.
+    high = max(15, int((14 + rng.integers(6)) * size))
     box(i - 1, base, k - 1, 2, high + 3, 2, trunk)
-    crown(i, base + high - 2, k, int((8 + rng.integers(3)) * size), int((10 + rng.integers(4)) * size), tints, int(x))
+    crown(i, base + high - 2, k, int((9 + rng.integers(3)) * size), int((12 + rng.integers(4)) * size), tints, int(x))
 
 
 def crystal(x, z, color, size):
@@ -91,8 +95,10 @@ def cactus(x, z):
 
 def palm(x, z):
     base = ground_at(x, z)
-    place("palm", x, base, z, int(rng.integers(4)), soft=True)
-    box(cell(x) - 1, base, cell(z) - 1, 3, 9, 3, "bark")
+    turns = int(rng.integers(4))
+    # The trunk is not straight. It stops the walker, the leaves do not.
+    place("palm", x, base, z, turns, keep=lambda cells: cells[:, 1] < 16)
+    place("palm", x, base, z, turns, soft=True, keep=lambda cells: cells[:, 1] >= 16)
 
 
 WOODS = {
@@ -117,7 +123,8 @@ def put_trees():
             # A fast car needs free ground beside the track.
             if left and lane[i, k] > LANE + 5 and lands[name][i, k] and shore[i, k] > (3.4 if count > 1 else 1.6) and not hot and clear(x, z) and all(math.hypot(x - a, z - b) > space for a, b in grown):
                 a, b, base = int(x * 5), int(z * 5), ground_at(x, z) + UNDER + 1
-                if not solid[a - 6:a + 7, base:base + 24, b - 6:b + 7].any():
+                # The trunk has free ground, and the leaves touch no other tree and no building.
+                if not full[a - 5:a + 6, base + 1:base + 12, b - 5:b + 6].any() and not full[a - 13:a + 14, base + 12:base + 38, b - 13:b + 14].any():
                     grown.append((x, z))
                     grow(x, z)
                     left -= 1
@@ -143,7 +150,7 @@ def put_flowers():
         a, b, base = cell(x), cell(z), ground_at(x, z)
         pick = rng.random()
         if pick < 0.03 and (lands["home"][i, k] or lands["volcano"][i, k] or lands["harbor"][i, k]):
-            place("hibiscus", x, base, z, int(rng.integers(4)), soft=True)
+            place("hibiscus", x, base, z, int(rng.integers(4)), soft=True, size=0.6)
         elif pick < 0.4:
             tint = list(INK)[edges[i, k]]
             for _ in range(int(rng.integers(3, 7))):

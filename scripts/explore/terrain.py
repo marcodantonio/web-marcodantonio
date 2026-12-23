@@ -30,12 +30,16 @@ def shore_of(land, x=mx, z=mz):
 
 
 def near_line(points):
-    best = np.full(mx.shape, 99.0)
+    """Meters from each column to a line, and the column of the nearest point on it."""
+    best, at = np.full(mx.shape, 99.0), np.zeros((2, *mx.shape), int)
     for (ax, az), (bx, bz) in zip(points, points[1:]):
         t = np.clip(((mx - ax) * (bx - ax) + (mz - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1)
-        best = np.minimum(best, np.hypot(ax + (bx - ax) * t - mx, az + (bz - az) * t - mz))
+        x, z = ax + (bx - ax) * t, az + (bz - az) * t
+        far = np.hypot(x - mx, z - mz)
+        at = np.where(far < best, (np.stack([x, z]) / COLUMN).astype(int), at)
+        best = np.minimum(best, far)
 
-    return best
+    return best, at
 
 
 def along_track():
@@ -57,7 +61,9 @@ def along_track():
 
 
 # What each column is. All of them are grids of the whole map.
-road = np.min([near_line(points) for points, _ in ROADS], axis=0) + wander(mx, mz, 2) * 0.35  # meters to a road
+ways = [near_line(points) for points, _ in ROADS]
+road = np.min([far for far, _ in ways], axis=0) + wander(mx, mz, 2) * 0.35  # meters to a road
+middle = tuple(np.take_along_axis(np.stack([at for _, at in ways]), np.argmin([far for far, _ in ways], axis=0)[None, None], 0)[0])  # the nearest column of a road
 shores = np.stack([shore_of(name) for name in NAMES])
 shore = shores.max(0)  # meters to the sea
 land = shore > 0
@@ -145,11 +151,12 @@ def relief():
         blend = np.clip(1 - out / 3, 0, 1)
         ground = np.where((shore > 0.6) & (out < 3), np.round(ground + (high - ground) * blend).astype(int), ground)
         flat |= (out < 0.4) & land
-    # A road is a smooth way, also on rough ground.
+    # A road is a smooth way, also on rough ground. From side to side it is level.
     even = np.maximum(ground, 2).astype(float)
-    for axis in (0, 1, 0, 1):
-        even = np.mean([np.roll(even, step, axis) for step in range(-3, 4)], axis=0)
-    ground = np.where((shore > 0.6) & ~flat, np.round(ground + (even - ground) * np.clip((3.4 - road) / 1.4, 0, 1)).astype(int), ground)
+    for axis in (0, 1) * 5:
+        even = np.mean([np.roll(even, step, axis) for step in range(-4, 5)], axis=0)
+    even = even[middle]
+    ground = np.where((shore > 0.6) & ~flat, np.round(ground + (even - ground) * np.clip((4.4 - road) / 1.6, 0, 1)).astype(int), ground)
     # The race track, and soft banks at its sides.
     bank = np.clip(1 - (lane - LANE - 1.6) / 6, 0, 1)
     ground = np.where((bank > 0) & (shore > 0.5), np.round(ground + (road_heights() - ground) * bank * bank * (3 - 2 * bank)).astype(int), ground)

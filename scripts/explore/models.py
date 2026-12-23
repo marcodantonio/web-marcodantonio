@@ -25,14 +25,17 @@ def model(name):
     return data["cells"].astype(int), lively(data["colors"]), data["glow"], data["parts"]
 
 
-def place(name, x, y, z, turns=0, soft=False, keep=None, change=None):
-    """Puts a model at a point in meters. y is in cells. Each turn is a quarter."""
+def place(name, x, y, z, turns=0, soft=False, keep=None, change=None, size=1.0):
+    """Puts a model at a point in meters. y is in cells. Each turn is a quarter. A `size` below 1 makes it smaller."""
     cells, colors, glow, _ = model(name)
     if keep is not None:
         chosen = keep(cells)
         cells, colors, glow = cells[chosen], colors[chosen], glow[chosen]
     if change:
         colors = change(colors, cells)
+    if size < 1:
+        cells, first = np.unique(np.floor(cells * size).astype(int), axis=0, return_index=True)
+        colors, glow = colors[first], glow[first]
     a, b, c = cells.T
     for _ in range(turns % 4):
         a, c = c, -a - 1

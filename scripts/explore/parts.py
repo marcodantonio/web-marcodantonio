@@ -86,9 +86,9 @@ def board():
 
 
 def gangway():
-    """The way from the boat to the land. It starts at the boat and goes to the front."""
-    boards = [(-3, 0, n * 2, 6, 1, 2, ("wood", "plank", "clay")[n % 3], False) for n in range(10)]
-    rails = [(side, 1, z, 1, 3, 1, "bark", False) for side in (-3, 2) for z in (0, 6, 12, 19)] + [(side, 4, 0, 1, 1, 20, "rope", False) for side in (-3, 2)]
+    """Half a meter of the way from the boat to the land. The page puts many of them in a line. Its blocks are the small ones of the walker."""
+    boards = [(-9, -1, 0, 18, 1, 3, "wood", False), (-9, -1, 3, 18, 1, 2, "clay", False), (-8, -2, 0, 2, 1, 5, "bark", False), (6, -2, 0, 2, 1, 5, "bark", False)]
+    rails = [(side, 0, 2, 1, 9, 1, "bark", False) for side in (-9, 8)] + [(side, 9, 0, 1, 1, 5, "rope", False) for side in (-9, 8)]
 
     return draw("gangway", boards + rails)
 

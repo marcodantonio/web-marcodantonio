@@ -3,10 +3,13 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { findBerth } from "../lib/explore/dock.ts";
+import { MISSIONS, STEPS } from "../lib/explore/missions.ts";
+import { DAY, ERUPTION, eruptionAt, RAIN, rainAt, skyAt, START } from "../lib/explore/sky.ts";
+import { readStep } from "../lib/explore/steps.ts";
 import { NAME, readScore, timeOf } from "../lib/explore/scores.ts";
 import { calmWater, waterAt } from "../lib/explore/whirl.ts";
 import { createLaps, trackAt } from "../lib/explore/track.ts";
-import { canSail, findWay, FIRST_PART, heightAt, nearestFree, PARTS, PLACES, readWorld } from "../lib/explore/world.ts";
+import { canSail, canStep, COLUMN, fallFrom, findWay, FIRST_PART, heightAt, isSteep, nearestFree, PARTS, PLACES, readWorld } from "../lib/explore/world.ts";
 
 const file = readFileSync(new URL("../public/explore/world.bin", import.meta.url));
 const world = readWorld(new Uint8Array(gunzipSync(file)).buffer);
@@ -29,6 +32,78 @@ test("bridges join every place, but not the flying island and the race island", 
   assert.deepEqual(apart, ["projects", "tesla"]);
 });
 
+test("the cliff around the contact island is a fall on the way down and a wall on the way up", () => {
+  const [x, z] = places.contact.stand;
+  let falls = 0;
+
+  for (let side = 0; side < 64; side++) {
+    const angle = (side / 64) * Math.PI * 2;
+    const [aheadX, aheadZ] = [Math.sin(angle) * COLUMN, Math.cos(angle) * COLUMN];
+
+    for (let far = 0; far < 120; far++) {
+      const at = [x + aheadX * far, z + aheadZ * far];
+      const land = heightAt(world, ...at) < 0 ? null : fallFrom(world, at, angle);
+
+      if (land) {
+        falls += 1;
+        assert.ok(!canStep(world, land, at), `${land} goes up to ${at}`);
+      }
+    }
+  }
+
+  assert.ok(falls > 0);
+  // No step is as high as a knee, also on a long slope: half a meter up in one meter is already a lot.
+  const way = findWay(world, standOf("welcome"), standOf("contact")).map((at) => heightAt(world, ...at));
+
+  assert.ok(way.every((high, i) => i === 0 || high - way[i - 1] <= 2));
+});
+
+test("the walker always finds a way back from below a cliff", () => {
+  const { wide, deep, walk } = world;
+  const middle = (n) => [((n % wide) + 0.5) * COLUMN, (Math.floor(n / wide) + 0.5) * COLUMN];
+  const columnAt = ([x, z]) => Math.floor(z / COLUMN) * wide + Math.floor(x / COLUMN);
+  const starts = PLACES.map((id) => columnAt(standOf(id)));
+  const [there, back] = [new Set(starts), new Set(starts)];
+  const before = new Map();
+  const open = [...starts];
+
+  while (open.length) {
+    const now = open.pop();
+    const from = middle(now);
+
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const to = [from[0] + a * COLUMN, from[1] + b * COLUMN];
+      const end = canStep(world, from, to) ? to : fallFrom(world, from, Math.atan2(a, b));
+
+      if (end) {
+        const next = columnAt(end);
+
+        before.set(next, [...(before.get(next) ?? []), now]);
+
+        if (!there.has(next)) {
+          there.add(next);
+          open.push(next);
+        }
+      }
+    }
+  }
+
+  open.push(...starts);
+
+  while (open.length) {
+    for (const now of before.get(open.pop()) ?? []) {
+      if (!back.has(now)) {
+        back.add(now);
+        open.push(now);
+      }
+    }
+  }
+
+  // A few single columns on top of stones are left. From there he slides down.
+  assert.ok(there.size > 100_000 && walk.length === wide * deep);
+  assert.ok(there.size - back.size < 120, `${there.size - back.size} columns without a way back`);
+});
+
 test("each cannon stands on a way and shoots to free ground on the other side", () => {
   const [up, down] = cannons;
   // Free ground beside the wheels
@@ -41,7 +116,7 @@ test("each cannon stands on a way and shoots to free ground on the other side", 
 });
 
 test("the boat finds a place beside each island, and the gangway reaches the land", () => {
-  const PROBES = [[0, 3.8], [-1.3, 2.4], [1.3, 2.4], [-1.3, -3.4], [1.3, -3.4]];
+  const PROBES = [[0, 4], [-1.5, 2.4], [1.5, 2.4], [-1.5, -3.8], [1.5, -3.8]];
   const fits = (x, z, turn) => PROBES.every(([side, far]) => canSail(world, x + Math.sin(turn) * far + Math.cos(turn) * side, z + Math.cos(turn) * far - Math.sin(turn) * side));
 
   for (const id of PLACES.filter((name) => !["projects", "tesla"].includes(name))) {
@@ -64,7 +139,7 @@ test("the boat finds a place beside each island, and the gangway reaches the lan
     }).filter(Boolean);
 
     assert.ok(berths.length >= 4, `${id}: ${berths.length}`);
-    assert.ok(berths.every(({ at, angle, edge, land }) => fits(...at, angle) && heightAt(world, ...land) >= 0 && Math.hypot(edge[0] - land[0], edge[1] - land[1]) < 5.5));
+    assert.ok(berths.every(({ at, angle, edge, land }) => fits(...at, angle) && heightAt(world, ...land) >= 0 && Math.hypot(edge[0] - land[0], edge[1] - land[1]) <= 7.5 && !isSteep(world, ...land)));
   }
 
   assert.equal(findBerth(world, [-50, 200], 0, fits), null);
@@ -176,4 +251,41 @@ test("the server takes only possible scores with three letters", () => {
   assert.equal(readScore("{"), null);
   assert.ok(!NAME.test("AB\n"));
   assert.equal(timeOf(83_456), "1:23.45");
+});
+
+test("the light of each mission stands on ground that the visitor can reach, or on the sea", () => {
+  assert.deepEqual(Object.keys(STEPS), [...MISSIONS]);
+
+  for (const [x, z] of Object.values(STEPS).flat()) {
+    const ground = nearestFree(world, x, z);
+
+    assert.ok(heightAt(world, x, z) < 0 ? canSail(world, x, z) : joined(standOf("welcome"), ground), `${x},${z}`);
+  }
+});
+
+test("a day has one night, and the change is soft", () => {
+  const whole = Object.values(DAY).reduce((sum, part) => sum + part, 0);
+  const days = Array.from({ length: whole * 2 }, (_, second) => skyAt(second));
+
+  assert.equal(skyAt(START.light).night, 0);
+  assert.equal(skyAt(START.dark).night, 1);
+  assert.ok(days.every(({ night, dusk }) => night >= 0 && night <= 1 && dusk >= 0 && dusk <= 1));
+  assert.ok(days.every(({ night }, i) => !i || Math.abs(night - days[i - 1].night) < 0.15));
+});
+
+test("the rain and the volcano come again and again, and they end", () => {
+  assert.equal(rainAt(RAIN.first - 1).rain, 0);
+  assert.deepEqual([0, 1, 2].map((n) => rainAt(RAIN.first + RAIN.every * n + 20)), [{ rain: 1, storm: true }, { rain: 1, storm: false }, { rain: 1, storm: true }]);
+  assert.equal(rainAt(RAIN.first + RAIN.lasts).rain, 0);
+  assert.equal(eruptionAt(ERUPTION.first - 1), null);
+  assert.equal(eruptionAt(ERUPTION.first + ERUPTION.every + 3), 3);
+  assert.equal(eruptionAt(ERUPTION.first + ERUPTION.lasts), null);
+});
+
+test("the server passes only possible steps to the other visitors", () => {
+  assert.deepEqual(readStep("[235,2.4,366,3.1,0,1]"), [235, 2.4, 366, 3.1, 0, 1]);
+
+  for (const wrong of ["", "{}", "[1,2,3]", "[9999,0,0,0,0,0]", "[1,1,1,1,9,0]", "[1,1,1,1,0.5,0]", '["1",1,1,1,0,0]', "[1,1,1,1,0,null]", `[1,1,1,1,0,0${" ".repeat(90)}]`, null, new ArrayBuffer(2)]) {
+    assert.equal(readStep(wrong), null, String(wrong));
+  }
 });

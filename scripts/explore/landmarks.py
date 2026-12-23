@@ -93,7 +93,7 @@ def put_race():
     for n in range(12):
         x, z, _ = on_track(0.1 + n * 0.17, LANE + 3.2)
         a, b, floor = cell(x), cell(z), ground_at(x, z)
-        box(a, floor, b, 1, 22, 1, "white", soft=True)
+        box(a, floor, b, 1, 22, 1, "white")
         box(a + 1, floor + 14, b, 5, 8, 1, CROWD[n % 7], soft=True)
 
 

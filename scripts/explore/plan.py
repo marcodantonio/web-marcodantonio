@@ -60,7 +60,7 @@ PLACES = {
 }
 # Roads. Each corner is at least four meters from the sea, so a bridge is one straight line and roads never cross in the water.
 ROADS = [
-    ([(235, 350), (235, 234)], "wood"),
+    ([(235, 357), (235, 234)], "wood"),
     ([(235, 330), (207, 328), (142, 302), (115, 305)], "wood"),
     ([(115, 305), (93, 300), (90, 284), (84, 204), (82, 202)], "light"),
     ([(82, 202), (106, 194), (112, 183), (149, 141), (158, 141)], "light"),
@@ -97,12 +97,12 @@ PARKING = (542, 367, 0)  # where the car waits
 CANNONS = [{"at": (158, 132), "to": (165, 86)}, {"at": (188, 78), "to": (158, 141)}]
 # Rocks with a gate in the open sea: x, z, direction of the way through, and its half width in meters.
 SEA_GATES = ((366, 332, math.pi / 2, 9), (168, 352, 0.6, 7), (182, 258, 1.1, 7), (356, 262, 0.3, 8))
-BUOYS = [(264 + n * 21, 372 - n * 8) for n in range(5)]  # pairs that show the way to the race island
+BUOYS = [(264, 372), (306, 356), (327, 348), (348, 340)]  # pairs that show the way to the race island
 LANTERN = (324, 21.7, 395)
 
 # Ways of the things that live here.
 LIFE = {
-    "boats": [(180, 330, 14, 12), (330, 340, 9, 26), (290, 160, 22, 14), (45, 330, 14, 40)],  # middle and size
+    "boats": [(176, 342, 12, 18), (330, 336, 14, 28), (294, 140, 18, 24), (45, 330, 14, 40)],  # middle and size
     "drones": [(82, 19, 175), (165, 49, 66), (318, 21, 78), (235, 36, 215)],
     "clouds": [30, 120, 8, 250, 90, 180, 330],  # z of each way
     "balloons": [(330, 34, 230), (30, 30, 210), (450, 38, 120), (560, 44, 236)],

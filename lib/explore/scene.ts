@@ -14,11 +14,11 @@ const FOV = 35;
 
 /** Where a thing that moves is. `cell` is the size of its blocks in meters. */
 export type Pose = { x: number; y: number; z: number; turn?: number; lean?: number; roll?: number; cell?: number };
-/** What makes one thing look different: 1 is gone, golden or a ghost. */
-export type Look = { uGone: { value: number }; uGold: { value: number }; uGhost: { value: number } };
+/** What makes one thing look different: 1 is gone, golden or a ghost. `uHue` turns its colors, in radians. */
+export type Look = Record<"uGone" | "uGold" | "uGhost" | "uHue", { value: number }>;
 export type Scene = ReturnType<typeof createScene>;
 
-export const newLook = (): Look => ({ uGone: { value: 0 }, uGold: { value: 0 }, uGhost: { value: 0 } });
+export const newLook = (): Look => ({ uGone: { value: 0 }, uGold: { value: 0 }, uGhost: { value: 0 }, uHue: { value: 0 } });
 
 /** The drawing: the map, the sea and the things that move. It knows nothing about the walker or the visitor. */
 export function createScene(canvas: HTMLCanvasElement, world: World) {
@@ -27,7 +27,7 @@ export function createScene(canvas: HTMLCanvasElement, world: World) {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 3000);
   const size = { width: 1, height: 1 };
   const uniforms = {
-    uTime: { value: 0 }, uWhirl: { value: new THREE.Vector4(...world.plan.whirl) }, uNight: { value: 0 }, uMist: { value: new THREE.Vector2(900, 1600) },
+    uTime: { value: 0 }, uWhirl: { value: new THREE.Vector4(...world.plan.whirl) }, uNight: { value: 0 }, uDusk: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 }, uEmber: { value: 0 }, uMist: { value: new THREE.Vector2(900, 1600) },
     // The colors go to the screen as they are, like the CSS colors of the page.
     uPaints: { value: Array.from({ length: world.colors.length / 3 }, (_, i) => new THREE.Vector3().fromArray(world.colors, i * 3).divideScalar(255)) },
   };
@@ -155,6 +155,11 @@ export function createScene(canvas: HTMLCanvasElement, world: World) {
     draw(elapsed: number) {
       renderer.render(scene, camera);
       sharpness.watch(elapsed);
+    },
+    /** Draws once more and copies it at once, because the browser keeps no old drawing. */
+    copyTo(paper: CanvasRenderingContext2D) {
+      renderer.render(scene, camera);
+      paper.drawImage(canvas, 0, 0, paper.canvas.width, paper.canvas.height);
     },
     dispose() {
       geometries.forEach((geometry) => geometry.dispose());

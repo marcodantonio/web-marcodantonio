@@ -48,7 +48,7 @@ export function createLife(world: World, scene: Scene, track: Track) {
       const [nowX, nowZ] = [x + Math.cos(at) * wide + drift.x, z + Math.sin(at) * deep + drift.z];
 
       Object.assign(fleet[i], { x: nowX, z: nowZ });
-      setBoat({ x: nowX, z: nowZ, y: Math.sin(time * 1.3 + i) * 0.08, turn: Math.atan2(-Math.sin(at) * wide, Math.cos(at) * deep), roll: Math.sin(time + i) * 0.05 + Math.sin(time * 8) * Math.min(0.3, Math.hypot(push.x, push.z) * 0.04) }, i);
+      setBoat({ x: nowX, z: nowZ, y: Math.sin(time * 1.3 + i) * (0.08 + uniforms.uRain.value * 0.3), turn: Math.atan2(-Math.sin(at) * wide, Math.cos(at) * deep), roll: Math.sin(time + i) * (0.05 + uniforms.uRain.value * 0.16) + Math.sin(time * 8) * Math.min(0.3, Math.hypot(push.x, push.z) * 0.04) }, i);
     });
   }
 
@@ -82,7 +82,7 @@ export function createLife(world: World, scene: Scene, track: Track) {
       const at = time * (0.24 + (i % 3) * 0.05) + i * 0.7;
       const [x, z, far] = gulls[i % 3];
 
-      setGull({ x: x + Math.cos(-at) * (far + i), y: 15 + (i % 4) * 1.5 + Math.sin(time * 0.9 + i), z: z + Math.sin(-at) * (far + i) * 0.8, turn: at + Math.PI, roll: Math.sin(time * 6 + i) * 0.3, cell: 0.17 }, i);
+      setGull({ x: x + Math.cos(-at) * (far + i), y: 22 + (i % 4) * 1.5 + Math.sin(time * 0.9 + i), z: z + Math.sin(-at) * (far + i) * 0.8, turn: at + Math.PI, roll: Math.sin(time * 6 + i) * 0.3, cell: 0.17 }, i);
     }
   }
 

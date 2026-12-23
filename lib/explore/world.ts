@@ -7,8 +7,12 @@ export type PlaceId = (typeof PLACES)[number];
 /** Meters of one block, and of one column of the ground. */
 export const CELL = 0.2;
 export const COLUMN = 0.4;
-/** The walker climbs four blocks, not more. Heights are blocks. */
-const STEP = 4;
+/** Blocks: the highest step up, and the highest step down. A higher one down is a fall. */
+const [UP, DOWN] = [2, 3];
+/** Blocks for each column: on steeper ground the walker can only go down. It is about 40 degrees. */
+const STEEP = 1.55;
+/** Falls: the highest one in blocks, and how far ahead of the edge the walker can land, in meters. */
+const [DEEPEST, REACH] = [40, 2.4];
 /** Chunks with a lower number belong to the map. The others are the things that move. */
 export const FIRST_PART = 1024;
 /** Things that move by themselves, in the order of `PARTS` in the build script. */
@@ -55,6 +59,8 @@ export type World = {
   wide: number; deep: number; colors: Uint8Array; plan: Plan; sea: Sea; chunks: Chunk[];
   /** Height to walk on plus one, or 0. */
   walk: Uint8Array;
+  /** 1 where the ground is too steep to climb. */
+  steep: Uint8Array;
   /** 1 where the boat has space. */
   sail: Uint8Array;
   /** The top of everything, for the camera. */
@@ -104,7 +110,16 @@ export function readWorld(file: ArrayBuffer): World {
     return { id, spots: allSpots.slice(start, start + count), looks: allLooks.slice(start * 4, (start + count) * 4) };
   });
 
-  return { wide, deep, colors, plan, walk, sail, tops, chart, sea: { wide: seaWide, deep: seaDeep, tiles }, chunks };
+  return { wide, deep, colors, plan, walk, steep: steepOf(walk, wide), sail, tops, chart, sea: { wide: seaWide, deep: seaDeep, tiles }, chunks };
+}
+
+/** Where the ground rises too fast. A wall does not count: nobody can go there. */
+function steepOf(walk: Uint8Array, wide: number): Uint8Array {
+  return walk.map((high, at) => {
+    const rise = (one: number, two: number) => ((walk[one] || high) - (walk[two] || high)) / 2;
+
+    return high && Math.hypot(rise(at + 1, at - 1), rise(at + wide, at - wide)) > STEEP ? 1 : 0;
+  });
 }
 
 const columnOf = (meters: number) => Math.floor(meters / COLUMN);
@@ -117,10 +132,59 @@ export function heightAt({ wide, deep, walk }: World, x: number, z: number): num
   return i < 0 || k < 0 || i >= wide || k >= deep ? -1 : walk[k * wide + i] - 1;
 }
 
+/** True where the ground is too steep to stand on. */
+export function isSteep({ wide, steep }: World, x: number, z: number): boolean {
+  return steep[columnOf(z) * wide + columnOf(x)] === 1;
+}
+
+/** True when the walker can go from one point to the next one: over a low step, down a slope, but not up a steep one. */
 export function canStep(world: World, from: Point, to: Point): boolean {
   const next = heightAt(world, ...to);
+  const rise = next - heightAt(world, ...from);
 
-  return next >= 0 && Math.abs(next - heightAt(world, ...from)) <= STEP;
+  if (columnOf(from[0]) === columnOf(to[0]) && columnOf(from[1]) === columnOf(to[1])) {
+    return next >= 0;
+  }
+
+  return next >= 0 && rise <= UP && rise >= -DOWN && (rise < 0 || !isSteep(world, ...to));
+}
+
+/** The direction down a steep slope, as an angle. Null where the walker can stand. */
+export function slopeAt(world: World, x: number, z: number): number | null {
+  const high = heightAt(world, x, z);
+
+  if (high < 0 || !isSteep(world, x, z)) {
+    return null;
+  }
+
+  const fall = ([a, b]: Point) => {
+    const next = heightAt(world, x + a, z + b);
+
+    return next < 0 ? 0 : high - next;
+  };
+
+  return Math.atan2(fall([COLUMN, 0]) - fall([-COLUMN, 0]), fall([0, COLUMN]) - fall([0, -COLUMN]));
+}
+
+/** Where the walker lands when he goes over an edge in this direction, or null when there is no edge or the fall is too deep. */
+export function fallFrom(world: World, [x, z]: Point, angle: number): Point | null {
+  const high = heightAt(world, x, z);
+
+  for (let far = COLUMN; far <= REACH; far += COLUMN / 2) {
+    const to: Point = [x + Math.sin(angle) * far, z + Math.cos(angle) * far];
+    const next = heightAt(world, ...to);
+
+    // A rail, a wall or a tree in between.
+    if (topAt(world, ...to) > (high + UP) * CELL) {
+      return null;
+    }
+
+    if (next >= 0) {
+      return high - next > DOWN && high - next <= DEEPEST ? to : null;
+    }
+  }
+
+  return null;
 }
 
 /** True where the boat has space. Around the map the sea is open, up to an edge that nobody sees. */

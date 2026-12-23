@@ -13,6 +13,8 @@
 - Gave each island hills, and made the flying island a cone of rock. Below it the sea is a funnel with a whirl that takes boats, and wind comes out of it. Made some islands a little wider, so roads are free. The build now checks this.
 - Added collisions with a result: the car explodes and comes back, boats push each other, and the boat lands at the islands with a gangway. Drew and animated the hoverboard again.
 - Took the map out of the header. A pull on the lower edge of the home page tears it, and the visitor falls to the map. The way back is the same in reverse. The fall holds the new preloader.
+- Added sounds, day and night that go on during the game, rain and storms, eruptions of the volcano, five missions about the projects, a photo mode, and the other visitors on the map (Durable Object `Crowd`, own Worker entry).
+- Checked every size, overlap and way of the map. The walker has real limits: no steep climbs, he slides down slopes and falls over edges. The pier, the gangway, the rails, the parked cars and the loudspeakers have the scale of a person. Trees do not grow into each other, rails stop the walker, boats keep free water, and roads are level.
 
 ## 2026-12-23 (cleanup and quality round)
 

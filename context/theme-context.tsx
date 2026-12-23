@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DARK_QUERY, resolveTheme, THEME_KEY, type Theme, type ThemePreference } from "@/lib/theme";
 
 type ThemeContextType = {
@@ -9,6 +9,8 @@ type ThemeContextType = {
   /** What the visitor chose. "auto" follows the system. */
   preference: ThemePreference;
   setPreference: (next: ThemePreference) => void;
+  /** A page with its own day and night gives its theme while the visitor chose "auto". Null gives it back. */
+  lend: (theme: Theme | null) => void;
 };
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
@@ -53,13 +55,14 @@ function setPreference(next: ThemePreference) {
 export default function ThemeContextProvider({ children }: { children: ReactNode }) {
   const preference = useSyncExternalStore(subscribe, readPreference, () => "auto" as const);
   const dark = useSyncExternalStore(subscribe, systemDark, () => true);
-  const theme = resolveTheme(preference, dark);
+  const [lent, lend] = useState<Theme | null>(null);
+  const theme = (preference === "auto" && lent) || resolveTheme(preference, dark);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
-  return <ThemeContext.Provider value={{ theme, preference, setPreference }}>{children}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={{ theme, preference, setPreference, lend }}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

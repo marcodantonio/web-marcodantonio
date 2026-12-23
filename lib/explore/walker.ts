@@ -1,7 +1,8 @@
 import * as THREE from "three";
+import { BELLY, BLOCK, createFigure } from "@/lib/explore/figure";
 import type { Puffs } from "@/lib/explore/puffs";
 import { newLook, type Scene } from "@/lib/explore/scene";
-import { canStep, CELL, COLUMN, findWay, heightAt, nearestFree, type Point, type Spot, type World } from "@/lib/explore/world";
+import { canStep, CELL, COLUMN, fallFrom, findWay, heightAt, nearestFree, slopeAt, type Point, type Spot, type World } from "@/lib/explore/world";
 
 /** Meters in one second: on a walk, on a run and on the board. */
 const [PACE, RUN, FAST] = [9, 16, 24];
@@ -11,11 +12,12 @@ const WARM = 1.4;
 const LONGEST = 7;
 /** On a trip faster than this, the walker takes the board. */
 const RIDE = 15;
-/** Meters of one block of the walker. */
-const BLOCK = 0.1;
-/** Height of the hip, of the belly and of the shoulder in blocks. */
-const [HIP, BELLY, SHOULDER] = [9, 11, 14];
 const [LEAP, GRAVITY] = [8.5, 24];
+/** Meters in one second: how fast he slides down where it is too steep to stand, and the landing that makes dust. */
+const [SLIP, HARD] = [6, 6];
+/** Meters: a lower ground than this is a fall, not a step. */
+const LOOSE = 0.3;
+const DUST = ["#ffdf94", "#f0c987", "#ffffff"];
 /** One step of the way is short, so nobody runs through a wall. */
 const STRIDE = 0.35;
 /** At a wall he tries these turns, the small ones first. */
@@ -42,7 +44,7 @@ export type Walker = ReturnType<typeof createWalker>;
 export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
   const at = { x: 0, y: 0, z: 0 };
   const look = newLook();
-  const [setBody, setArmL, setArmR, setLegL, setLegR] = (["body", "armL", "armR", "legL", "legR"] as const).map((part) => scene.flock(part, 1, look));
+  const setFigure = createFigure(scene, look);
   const setBoard = scene.flock("board", 1, look);
   let way: Point[] = [];
   let pace = PACE;
@@ -56,6 +58,9 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
   /** Seconds that he runs. */
   let warm = 0;
   let hop = { up: 0, speed: 0 };
+  /** Over an edge: where he lands, and how fast he falls. */
+  let landing: Point | null = null;
+  let falling = 0;
   /** Meters in one second, on the board and on a trip. */
   let speed = 0;
   /** How much the board leans into a turn, and how much its nose goes up. */
@@ -63,8 +68,11 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
   let tilt = 0;
   let rode = false;
   let trail = 0;
+  /** From 0 to 1: how much he waves, and if he should. */
+  let waving = 0;
+  let waves = false;
   const [board, body, part] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
-  const [feet, spot, joint] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const [feet, spot] = [new THREE.Vector3(), new THREE.Vector3()];
   const euler = new THREE.Euler();
 
   const groundOf = (x: number, z: number) => Math.max(0, heightAt(world, x, z)) * CELL;
@@ -87,13 +95,62 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
     way = [];
     turn = angle;
 
-    for (let left = length; left > 0; left -= STRIDE) {
+    for (let left = length; left > 0 && !landing; left -= STRIDE) {
       const part = Math.min(left, STRIDE);
+
+      if (!canStep(world, [at.x, at.z], [at.x + Math.sin(angle) * part, at.z + Math.cos(angle) * part])) {
+        landing = fallFrom(world, [at.x, at.z], angle);
+
+        if (landing) {
+          break;
+        }
+      }
 
       moved += SLIDES.some((side) => step(at.x + Math.sin(angle + side) * part * Math.cos(side), at.z + Math.cos(angle + side) * part * Math.cos(side))) ? part : 0;
     }
 
     return moved;
+  }
+
+  /** Over an edge he goes on to the place where he lands, and no key changes that. Returns the meters. */
+  function drop(length: number) {
+    if (!landing) {
+      return 0;
+    }
+
+    const [x, z] = [landing[0] - at.x, landing[1] - at.z];
+    const far = Math.hypot(x, z);
+    const part = Math.min(1, length / Math.max(far, 0.001));
+
+    way = [];
+    at.x += x * part;
+    at.z += z * part;
+
+    if (part >= 1) {
+      landing = null;
+    }
+
+    return far * part;
+  }
+
+  /** The ground carries him up at once. Down he falls, faster and faster. */
+  function settle(ground: number, seconds: number, soft: number) {
+    if (at.y - ground <= LOOSE && !falling) {
+      at.y += (ground - at.y) * Math.min(1, seconds * soft);
+
+      return;
+    }
+
+    falling += GRAVITY * seconds;
+    at.y = Math.max(ground, at.y - falling * seconds);
+
+    if (at.y <= ground) {
+      if (falling > HARD) {
+        puffs.burst({ x: at.x, y: at.y + 0.1, z: at.z, colors: DUST, count: Math.round(falling * 1.6), speed: 3.5, up: 2, size: 0.2, seconds: 0.6 });
+      }
+
+      falling = 0;
+    }
   }
 
   /** Walks along the way. Returns the meters. */
@@ -189,7 +246,7 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
 
     bank += (lean * ride - bank) * Math.min(1, seconds * 7);
     const walk = moving * (1 - ride);
-    const air = Math.min(1, hop.up * 2);
+    const air = Math.min(1, Math.max(hop.up * 2, falling / HARD));
     const swing = (Math.sin(stride) * 0.8 * walk * (1 - air) + air * 0.6) * (1 - ride);
     const sway = still ? 0 : Math.sin(time * 2.6) * 0.07 * ride;
     const y = at.y + hop.up + ride * (HOVER + Math.sin(time * 5) * 0.05);
@@ -211,21 +268,12 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
       feet.sub(spot.set(0, BELLY * BLOCK, 0).applyQuaternion(body));
     }
 
-    // Each limb turns around its own joint: hip or shoulder.
-    const limb = (set: typeof setBody, side: number, high: number, forward: number, out: number, up = 0) => {
-      part.setFromEuler(euler.set(forward, 0, out, "YXZ")).premultiply(body);
-      joint.set(side * BLOCK, high * BLOCK, 0);
-      spot.copy(joint).applyQuaternion(body).sub(joint.applyQuaternion(part)).add(feet);
-      euler.setFromQuaternion(part, "YXZ");
-      set({ x: spot.x, y: spot.y + up, z: spot.z, turn: euler.y, lean: euler.x, roll: euler.z, cell: BLOCK });
-    };
-
-    limb(setBody, 0, 0, 0, 0, still || tumble ? 0 : Math.sin(time * 2.2) * 0.02);
-    limb(setLegL, -2, HIP, swing, -0.42 * ride);
-    limb(setLegR, 2, HIP, -swing, 0.42 * ride);
-    limb(setArmL, -4.5, SHOULDER, -swing, -(1.05 + bank * 1.1 + sway) * ride - air * ride * 0.4);
-    limb(setArmR, 4.5, SHOULDER, swing, (1.05 - bank * 1.1 - sway) * ride + air * ride * 0.4);
-    scene.shade.position.set(at.x, groundOf(at.x, at.z) + 0.04, at.z);
+    waving += (Number(waves) - waving) * (still ? 1 : Math.min(1, seconds * 8));
+    setFigure(feet, body, {
+      swing, legs: 0.42 * ride, lift: still || tumble ? 0 : Math.sin(time * 2.2) * 0.02, waves: waving, time,
+      armL: (1.05 + bank * 1.1 + sway) * ride + air * ride * 0.4, armR: (1.05 - bank * 1.1 - sway) * ride + air * ride * 0.4,
+    });
+    scene.shade.position.set(at.x, groundOf(...(landing ?? [at.x, at.z])) + 0.04, at.z);
   }
 
   /** A burst when the board comes, and light behind it. */
@@ -250,6 +298,8 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
     const [freeX, freeZ] = nearestFree(world, x, z, 12) ?? [x, z];
 
     way = [];
+    landing = null;
+    falling = 0;
     Object.assign(at, { x: freeX, y: groundOf(freeX, freeZ), z: freeZ });
     turn = facing = side;
   }
@@ -258,6 +308,15 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
 
   return {
     at, look, put,
+    get facing() {
+      return facing;
+    },
+    get waves() {
+      return waves;
+    },
+    set waves(on: boolean) {
+      waves = on;
+    },
     get ride() {
       return ride;
     },
@@ -291,10 +350,22 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
         warm = WARM;
       }
 
-      const glides = angle !== null && warm > WARM;
+      const slope = way.length || landing ? null : slopeAt(world, at.x, at.z);
+      const glides = angle !== null && warm > WARM && !landing;
       let moved = 0;
 
-      if (glides) {
+      if (landing) {
+        moved = drop(Math.max(speed, PACE * 0.7) * seconds);
+      } else if (slope !== null) {
+        // Too steep to stand: down he goes.
+        speed = SLIP;
+        moved = push(slope, SLIP * seconds);
+
+        // In a hollow there is no way down, so he climbs out.
+        if (!moved && angle !== null) {
+          moved = push(angle, SLIP * seconds);
+        }
+      } else if (glides) {
         way = [];
         speed = Math.max(speed, RUN * 0.8);
         moved = glide(angle, seconds);
@@ -315,9 +386,9 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
       const wasHigh = at.y;
       // The nose of the board must not go into a step.
       const nose = ride > 0.3 ? heightAt(world, at.x + Math.sin(facing) * 1.1, at.z + Math.cos(facing) * 1.1) * CELL : -1;
-      const ground = groundOf(at.x, at.z);
+      const ground = groundOf(...(landing ?? [at.x, at.z]));
 
-      at.y += (Math.max(ground, Math.min(nose, ground + 0.8)) - at.y) * Math.min(1, seconds * (ride > 0.3 ? 12 : 18));
+      settle(Math.max(ground, Math.min(nose, ground + 0.8)), seconds, ride > 0.3 ? 12 : 18);
       tilt += (Math.max(-0.4, Math.min(0.4, moved ? (at.y - wasHigh) / moved : 0)) + (moved ? 0.07 : 0) - tilt) * Math.min(1, seconds * 8);
       ride += (Number((glides && warm > WARM) || (way.length > 0 && pace > RIDE)) - ride) * Math.min(1, seconds * 7);
       moving += (Number(moved > 0) - moving) * Math.min(1, seconds * 12);
@@ -337,6 +408,8 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
 
       Object.assign(at, { x, y, z });
       way = [];
+      landing = null;
+      falling = 0;
       moving = 1;
       stride += far * 1.7;
       pose(seconds, time);
@@ -347,7 +420,8 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
       Object.assign(hop, { up: 0 });
       turn = facing = side;
       way = [];
-      ride = moving = speed = 0;
+      landing = null;
+      ride = moving = speed = falling = 0;
       pose(seconds, time, tumble);
     },
   };

@@ -29,8 +29,9 @@ from world_file import write_world
 
 TARGET = Path(__file__).resolve().parents[2] / "public/explore/world.bin"
 MARGIN = 120  # cells of open sea around the map
-TALL = 10  # free cells that the walker needs
-BOAT = slice(UNDER - 1, UNDER + 10)  # cells that the boat needs
+TALL = 12  # free cells that the walker needs
+BOAT = slice(UNDER - 1, UNDER + 15)  # cells that the boat and its driver need
+UP, DOWN, STEEP = 2, 3, 1.55  # how the walker climbs, the same as in lib/explore/world.ts
 COINS = 50
 OPEN = 255  # the sea on the small map
 
@@ -119,27 +120,37 @@ def small_map():
     return chart[1::4, 1::4].astype(np.uint8)
 
 
-def check_roads():
-    """Stops the build when something stands on a road or hangs into it."""
+def check_roads(walk):
+    """Stops the build when something stands on a road or hangs into it, or when a road is too steep or too narrow."""
     found = {}
+    steep = steep_of(walk)
     for points, _ in ROADS:
         for (ax, az), (bx, bz) in zip(points, points[1:]):
             long = np.hypot(bx - ax, bz - az)
             for far in np.arange(0, long, COLUMN):
-                for aside in np.arange(-0.9, 0.91, 0.3):
+                for aside in np.arange(-0.8, 0.81, 0.4):
                     x, z = ax + ((bx - ax) * far - (bz - az) * aside) / long, az + ((bz - az) * far + (bx - ax) * aside) / long
                     i, k = int(x / COLUMN), int(z / COLUMN)
                     base = UNDER + decks.get((i, k), int(ground[i, k]))
-                    if full[i * 2:i * 2 + 2, base + 1:base + 10, k * 2:k * 2 + 2].any():
+                    if steep[i, k] or not walk[i, k] or full[i * 2:i * 2 + 2, base + 1:base + TALL, k * 2:k * 2 + 2].any():
                         found[round(x), round(z)] = True
     if found:
         raise SystemExit(f"Something is on a road at {sorted(found)}")
+
+
+def steep_of(walk):
+    """True where the ground is too steep to climb. A wall does not count."""
+    high = walk.astype(float)
+    rise = [(np.where(one > 0, one, high) - np.where(two > 0, two, high)) / 2 for one, two in ((np.roll(high, -1, axis), np.roll(high, 1, axis)) for axis in (0, 1))]
+
+    return np.hypot(*rise) > STEEP
 
 
 def reached(walk):
     """The columns that a visitor can walk to from one of the places."""
     wide, deep = walk.shape
     high = walk.astype(int).tolist()
+    steep = steep_of(walk)
     seen = np.zeros(walk.shape, bool)
     for (x, z), _, _ in PLACES.values():
         near = np.argwhere(walk[int(x / COLUMN) - 6:int(x / COLUMN) + 7, int(z / COLUMN) - 6:int(z / COLUMN) + 7] > 0)
@@ -151,7 +162,7 @@ def reached(walk):
                 continue
             seen[i, k] = True
             for a, b in ((i + 1, k), (i - 1, k), (i, k + 1), (i, k - 1)):
-                if 0 <= a < wide and 0 <= b < deep and high[a][b] and abs(high[a][b] - high[i][k]) <= 4 and not seen[a, b]:
+                if 0 <= a < wide and 0 <= b < deep and high[a][b] and not steep[a, b] and -DOWN <= high[a][b] - high[i][k] <= UP and not seen[a, b]:
                     open_ends.append((a, b))
 
     return seen
@@ -179,9 +190,9 @@ def main():
     put_bridges()
     put_landmarks()
     trees = put_plants()
-    check_roads()
-    glow = glow_of(shine)
     walk = without_pockets(walk_heights())
+    check_roads(walk)
+    glow = glow_of(shine)
     rows = [*map_rows(glow), *moving_rows()]
     faces = write_world(TARGET, rows, for_page(hide_coins(walk)), [walk, sail_map(), heights(), small_map()], sea_tiles(glow))
     print(f"{int(full.sum())} blocks, {faces} faces, {trees} trees, {TARGET.stat().st_size} bytes")

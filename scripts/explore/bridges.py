@@ -1,7 +1,7 @@
 """Bridges where a road crosses the sea, and the pier.
 
 The floor follows the road. Everything around it comes from beams: a wooden bridge hangs from two towers,
-a white one hangs from two arches. Only the floor stops the walker and the camera.
+a white one hangs from two arches. The floor and the rails stop the walker, the cables do not.
 """
 
 import math
@@ -12,7 +12,7 @@ from blocks import COLUMN, UNDER, beam, box, cell, column, noise
 from plan import PIER, ROADS
 from terrain import decks, ground
 
-HALF = 4  # half the width of the floor, in columns
+HALF = 5  # half the width of the floor, in columns
 RAIL = HALF * 2 + 1.5  # cells from the middle to the rail
 FLAGS = ("coral", "yellow", "lagoon", "pink", "purple")
 BED = -UNDER + 1
@@ -78,7 +78,7 @@ def lay_floor(line, first, last, span, style):
                 beam(one, two, wide, color)
 
 
-def rope(span, first, last, aside, tops, sag, wide, color, count=24):
+def rope(span, first, last, aside, tops, sag, wide, color, count=24, soft=True):
     """A cable between two places. `tops` are the heights of its ends above the sea, `sag` is how much it hangs."""
     points = []
     for n in range(count + 1):
@@ -86,7 +86,7 @@ def rope(span, first, last, aside, tops, sag, wide, color, count=24):
         x, _, z = span.at(first + (last - first) * t, aside)
         points.append((x, tops[0] + (tops[1] - tops[0]) * t - sag * 4 * t * (1 - t), z))
     for one, two in zip(points, points[1:]):
-        beam(one, two, wide, color)
+        beam(one, two, wide, color, soft=soft)
 
     return points
 
@@ -105,11 +105,11 @@ def wooden(span):
     posts = span.steps(12)
     for side in (-1, 1):
         for n, along in enumerate(posts):
-            beam(span.at(along, side * RAIL, -2), span.at(along, side * RAIL, 7), 2, "plank")
+            beam(span.at(along, side * RAIL, -2), span.at(along, side * RAIL, 6), 2, "plank", soft=False)
             if n:
-                for up, sag in ((6, 1.6), (3, 1.2)):
+                for up, sag in ((5, 1), (3, 1)):
                     before = posts[n - 1]
-                    rope(span, before, along, side * RAIL, (span.floor(before) + up, span.floor(along) + up), sag, 1, "rope", 6)
+                    rope(span, before, along, side * RAIL, (span.floor(before) + up, span.floor(along) + up), sag, 1, "rope", 6, False)
     gate(span, "bark", "coral")
     if span.long < 130:
         return
@@ -164,8 +164,8 @@ def white(span):
     posts = span.steps(10)
     for side in (-1, 1):
         for one, two in zip(posts, posts[1:]):
-            beam(span.at(one, side * RAIL, 0), span.at(one, side * RAIL, 5), 1, "steel")
-            beam(span.at(one, side * RAIL, 6), span.at(two, side * RAIL, 6), 1, "white")
+            beam(span.at(one, side * RAIL, 0), span.at(one, side * RAIL, 5), 1, "steel", soft=False)
+            beam(span.at(one, side * RAIL, 6), span.at(two, side * RAIL, 6), 1, "white", soft=False)
             beam(span.at(one, side * (RAIL + 1.5), -2), span.at(two, side * (RAIL + 1.5), -2), 1, "cyan", True)
     gate(span, "white", "cyan")
 
@@ -174,18 +174,17 @@ def gate(span, post, light):
     """Two strong posts with a light at each end."""
     for along in (1, span.long - 1):
         for side in (-1, 1):
-            beam(span.at(along, side * (RAIL + 2), -8), span.at(along, side * (RAIL + 2), 11), 4, post)
-            beam(span.at(along, side * (RAIL + 2), 14), span.at(along, side * (RAIL + 2), 15), 3, "lamp", True)
-            beam(span.at(along, side * (RAIL + 2), 17), span.at(along, side * (RAIL + 2), 17), 5, light)
+            beam(span.at(along, side * (RAIL + 2), -8), span.at(along, side * (RAIL + 2), 9), 3, post, soft=False)
+            beam(span.at(along, side * (RAIL + 2), 11), span.at(along, side * (RAIL + 2), 12), 2, "lamp", True)
+            beam(span.at(along, side * (RAIL + 2), 14), span.at(along, side * (RAIL + 2), 14), 3, light)
 
 
 def on_cliff(tops, at, step):
     """The end of a bridge. On a coast with a high cliff it is the top of the cliff, not the beach below."""
-    for n in range(at, at + step * 16, step):
-        if 0 <= n < len(tops) and tops[n] is not None and tops[n] > tops[at] + 20:
-            at = n
+    near = [n for n in range(at, at + step * 20, step) if 0 <= n < len(tops) and tops[n] is not None]
+    high = max(tops[n] for n in near)
 
-    return at
+    return next(n for n in near if tops[n] >= high - 3) if high > tops[at] + 20 else at
 
 
 def bridge(line, style):
@@ -232,33 +231,35 @@ def put_pier():
                 decks[i, k] = 5
     sea = next(k for k in range(first, last) if ground[middle, k] < 4)
     for side in (-1, 1):
-        beam((x + side * edge, 2, sea * 2), (x + side * edge, 2, last * 2 - 2), 4, "bark")
-        posts = [*range(sea * 2 + 4, last * 2, 24), last * 2 - 2]
+        beam((x + side * edge, 2, sea * 2), (x + side * edge, 2, last * 2 - 2), 3, "bark")
+        posts = [*range(sea * 2 + 4, last * 2, 16), last * 2 - 2]
         for n, z in enumerate(posts):
-            at = x + side * (edge + 1)
-            beam((at, BED, z), (at, 12, z), 4, "bark")
-            beam((at, 14, z), (at, 14, z), 5, "wood")
-            beam((at, 17, z), (at, 18, z), 3, "lamp", True)
+            # The rail is as high as the belly of the walker, and each second post has a lamp.
+            at = x + side * edge
+            beam((at, BED, z), (at, 10, z), 2, "bark", soft=False)
             beam((x, -3, z), (at, 2, z), 2, "plank")
+            if n % 2 == 0:
+                beam((at, 12, z), (at, 12, z), 2, "lamp", True)
             if n:
-                for low in range(12):
-                    t = low / 11
-                    box(round(at), round(11 - 5 * 4 * t * (1 - t) * 0.6), round(posts[n - 1] + (z - posts[n - 1]) * t), 1, 1, 3, "rope", soft=True)
+                for up in (6, 9):
+                    for low in range(9):
+                        t = low / 8
+                        box(at, round(up - 4 * t * (1 - t)), round(posts[n - 1] + (z - posts[n - 1]) * t), 1, 1, 2, "rope")
                 # A tire keeps the boats away from the wood.
-                for a in range(-3, 4):
-                    for b in range(-3, 4):
-                        if 3 < math.hypot(a, b) < 4.3:
-                            box(round(at + side * 2), 1 + a, z - 12 + b, 2, 1, 1, "chassis", soft=True)
+                for a in range(-2, 3):
+                    for b in range(-2, 3):
+                        if 1.5 < math.hypot(a, b) < 2.5:
+                            box(at + side * 2, 1 + a, z - 8 + b, 1, 1, 1, "chassis", soft=True)
     # Boxes and a flag at the end
     z = cell(PIER[2])
-    for a, b, high, size, color in ((-13, -9, 0, 7, "wood"), (-12, -8, 7, 5, "clay"), (-6, -8, 0, 5, "plank")):
+    for a, b, high, size, color in ((-13, -8, 0, 5, "wood"), (-12, -7, 5, 3, "clay"), (-7, -7, 0, 4, "plank")):
         box(x + a, 5 + high, z + b, size, size, size, color)
         box(x + a, 5 + high + size // 2, z + b, size, 1, size + 1, "bark")
-    beam((x - 13, 5, z - 14), (x - 13, 40, z - 14), 2, "white")
-    for a in range(16):
-        for y in range(9):
-            wave = round(1.5 * math.sin(a * 0.6))
-            box(x - 15 - a, 30 + y, z - 14 + wave, 1, 1, 1, "coral" if y > 5 or y < 3 else "white", soft=True)
+    beam((x - 14, 5, z - 12), (x - 14, 33, z - 12), 1, "white", soft=False)
+    for a in range(12):
+        for y in range(7):
+            wave = round(1.2 * math.sin(a * 0.6))
+            box(x - 15 - a, 26 + y, z - 12 + wave, 1, 1, 1, "coral" if y > 4 or y < 2 else "white", soft=True)
 
 
 def put_bridges():

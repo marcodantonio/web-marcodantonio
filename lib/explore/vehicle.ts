@@ -1,5 +1,6 @@
 import { explode, smoke } from "@/lib/explore/crash";
-import { type Berth, findBerth, landNear } from "@/lib/explore/dock";
+import { type Berth, findBerth, GANGWAY, landNear } from "@/lib/explore/dock";
+import { BLOCK } from "@/lib/explore/figure";
 import type { Puffs } from "@/lib/explore/puffs";
 import { newLook, type Scene } from "@/lib/explore/scene";
 import { calmWater, currentAt, farFrom, PULL, waterAt } from "@/lib/explore/whirl";
@@ -8,7 +9,7 @@ import { canSail, CELL, heightAt, nearestFree, type Point, type World } from "@/
 
 /** How the boat and the car move. Speeds are meters in one second. `grip` is how fast they stop sliding, `probes` the points that must stay free (side, ahead). */
 const KINDS = {
-  boat: { push: 9, brake: 9, most: 17, boost: 25, back: 6, steer: 1.5, grip: 1.6, probes: [[0, 3.8], [-1.3, 2.4], [1.3, 2.4], [-1.3, -3.4], [1.3, -3.4]] },
+  boat: { push: 9, brake: 9, most: 17, boost: 25, back: 6, steer: 1.5, grip: 1.6, probes: [[0, 4], [-1.5, 2.4], [1.5, 2.4], [-1.5, -3.8], [1.5, -3.8]] },
   car: { push: 15, brake: 30, most: 26, boost: 33, back: 8, steer: 3, grip: 7, probes: [[0, 2.5], [-1, 2.2], [1, 2.2], [-1, -2.2], [1, -2.2]] },
 } as const;
 const CAR_CELL = CELL * 0.8;
@@ -37,8 +38,8 @@ const DOCK = { seconds: 1.6, most: 13, reach: 8, rest: 5 };
 const SINK = { seconds: 3, fly: 1.7, turns: 2.6, high: 14 };
 /** Meters in one second at which the visitor can ask for the land. */
 const CALM = 12;
-/** Boards in the length of the gangway, and its height at the boat in meters. */
-const [BOARDS, DECK] = [20, 0.7];
+/** The gangway: the length of one piece in meters, and the most pieces. Its blocks are as small as the ones of the walker. */
+const [PIECE, PIECES] = [BLOCK * 5, 15];
 const FOAM = ["#ffffff", "#c3f3fa", "#7fe3f2"];
 const SPARKS = ["#ffc21a", "#ff6b3d", "#ffffff"];
 const DUST = ["#ffcb7a", "#ffdf94"];
@@ -56,9 +57,12 @@ export function createVehicle({ world, scene, puffs, track, others, still, onHit
   const { race, mooring, parking, track: { lane, pads } } = world.plan;
   const looks = { boat: newLook(), car: newLook() };
   const set = { boat: scene.flock("boat", 1, looks.boat), car: scene.flock("car", 1, looks.car) };
-  const setGangway = scene.flock("gangway");
+  const setGangway = scene.flock("gangway", PIECES);
 
-  setGangway({ x: 0, y: 0, z: 0, cell: 0 });
+  for (let i = 0; i < PIECES; i++) {
+    setGangway({ x: 0, y: 0, z: 0, cell: 0 }, i);
+  }
+
   const at = { x: 0, y: 0, z: 0 };
   let kind: Kind = "boat";
   let angle = 0;
@@ -473,7 +477,7 @@ export function createVehicle({ world, scene, puffs, track, others, still, onHit
       at.y += (Math.max(ground, at.y - 0.12) - at.y) * 0.4;
     }
 
-    const wave = still ? 0 : Math.sin(time * 1.6) * 0.07;
+    const wave = still ? 0 : Math.sin(time * 1.6) * (0.07 + scene.uniforms.uRain.value * 0.22);
     const nose = kind === "boat" ? -Math.max(0, speed) * 0.006 : front >= 0 && end >= 0 ? Math.atan2((end - front) * CELL, 3.6) : 0;
 
     rock *= 0.97;
@@ -483,10 +487,20 @@ export function createVehicle({ world, scene, puffs, track, others, still, onHit
     if (last) {
       const { edge, land } = last;
       const [x, z] = [land[0] - edge[0], land[1] - edge[1]];
-      const long = Math.max(1.4, Math.hypot(x, z) + 0.6);
+      const down = heightAt(world, ...land) * CELL - GANGWAY;
+      // It ends just before the place where the visitor stands.
+      const count = Math.min(PIECES, Math.max(2, Math.floor(Math.hypot(x, z) / PIECE)));
+      const turn = Math.atan2(x, z);
+      const lean = -Math.atan2(down, count * PIECE);
 
       bridge += (Number(berth !== null) - bridge) * (still ? 1 : 0.12);
-      setGangway({ x: edge[0], y: DECK, z: edge[1], turn: Math.atan2(x, z), lean: -Math.atan2(heightAt(world, ...land) * CELL - DECK, long) - (1 - bridge) * 1.2, cell: bridge > 0.04 ? (long / BOARDS) * bridge : 0 });
+
+      // The pieces come out of the boat, one after the other.
+      for (let i = 0; i < PIECES; i++) {
+        const far = i * PIECE;
+
+        setGangway({ x: edge[0] + Math.sin(turn) * far, y: GANGWAY + (down * i) / count, z: edge[1] + Math.cos(turn) * far, turn, lean, cell: i < count && i < bridge * count - 0.05 ? BLOCK : 0 }, i);
+      }
     }
   }
 

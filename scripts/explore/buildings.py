@@ -88,12 +88,12 @@ def put_dance_floor():
     box(cell(FLOOR["x"]) - wide // 2 - 2, FLOOR["y"] - 1, cell(FLOOR["z"]) - deep // 2 - 2, wide + 4, 1, deep + 4, "chassis")
     for x in (98, 122):
         a, b, base = cell(x), cell(394), ground_at(x, 394)
-        box(a - 5, base, b - 4, 10, 34, 8, "chassis")
-        for up in (3, 13, 23):
+        box(a - 5, base, b - 4, 10, 24, 8, "chassis")
+        for up in (3, 13):
             for u in range(-4, 4):
                 for v in range(8):
                     if 6 < (u + 0.5) ** 2 + (v - 3.5) ** 2 < 14:
-                        box(a + u, base + up + v, b + 4, 1, 1, 1, ("pink", "cyan", "yellow")[up // 10], True)
+                        box(a + u, base + up + v, b + 4, 1, 1, 1, ("pink", "cyan")[up // 10], True)
 
 
 def put_chargers():
@@ -107,7 +107,8 @@ def put_chargers():
                 box(a + u, base + 17 + (10 - v) // 5, b + v, 1, 1, 1, "white" if u % 8 == 0 or v % 7 == 0 else "blue")
         box(a - 2, base, b - 6, 4, 9, 3, "white")
         box(a - 1, base + 5, b - 3, 2, 2, 1, "red", True)
-        place("sedan", x, base, z + 1.5, change=dyed("chassis", "white") if x == 500 else None)
+        # As large as the car that the visitor drives.
+        place("sedan", x, base, z + 2.4, size=0.8, change=dyed("chassis", "white") if x == 500 else None)
 
 
 def put_cannons():

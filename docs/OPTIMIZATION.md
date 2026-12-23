@@ -38,6 +38,7 @@ State on 2026-12-23. Measured on the production build in Chrome, unless a line s
 | Layout shift | 0 on desktop and phone |
 | Cache | One year for built files, one week for icons and the portrait (`public/_headers`) |
 - The explore map is one file of 5.3 MB. It has only the faces that a camera can see from any side, and its light is baked, so there are no textures and no shadows to compute.
+- The sounds of the map are computed in the browser, so there is nothing to download. A visitor who is alone sends one message every 25 seconds, and the server can sleep.
 
 ## Safety and care
 

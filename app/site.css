@@ -579,7 +579,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   > header p { font-weight: 500; line-height: 1.45; }
 
   > nav { position: absolute; inset: auto 0 0; display: flex; gap: 6px; padding: 10px var(--edge) 12px; overflow-x: auto; scrollbar-width: none; }
-  > nav > :is(a, button) {
+  > nav > :is(a, button), [data-part="tools"] button {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -593,11 +593,12 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
     font-size: 0.9375rem;
     font-weight: 600;
   }
-  > nav button:is([aria-pressed="true"], [aria-current]) { background: var(--ink); color: var(--ground); }
+  :is(nav, [data-part="tools"]) button:is([aria-pressed="true"], [aria-current]) { background: var(--ink); color: var(--ground); }
   > nav button:disabled { cursor: default; opacity: 0.6; }
   > nav > :first-child { margin-left: auto; }
   > nav > :last-child { margin-right: auto; }
-  > nav svg { width: 17px; height: 17px; }
+  :is(nav, [data-part="tools"]) svg { width: 17px; height: 17px; }
+  > [data-part="tools"] { position: absolute; right: var(--edge); bottom: 88px; display: flex; gap: 6px; }
 }
 
 /* Names above the places, like the detection boxes of the stage. */
@@ -671,6 +672,8 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   &[data-on] { opacity: 1; }
   > div { position: relative; container-type: size; width: 100%; aspect-ratio: 624 / 440; overflow: clip; border: 2px solid var(--signal); border-radius: 4px; background: color-mix(in oklab, #1fa9c9, transparent 35%); }
   canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+  b { position: absolute; top: -6px; left: -6px; width: 12px; height: 12px; border: 2px solid #182a4a; border-radius: 50%; background: #ffc42e; }
+  b[hidden] { display: none; }
   i { position: absolute; top: -8px; left: -6px; width: 12px; height: 16px; background: #f0383e; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
   p { padding: 4px 6px 4px 12px; border-radius: 8px; background: #182a4a; color: #fff6e0; font-size: 0.8125rem; white-space: nowrap; }
   strong { margin-left: 4px; padding: 1px 8px; border-radius: 5px; background: #ffc42e; color: #182a4a; font-variant-numeric: tabular-nums; }
@@ -699,6 +702,8 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   /* A hint stays above the button, away from the card. */
   &:not([data-game]) { top: auto; bottom: 156px; }
   &[data-game] { white-space: nowrap; }
+  &[data-quest] { width: max-content; text-align: left; }
+  small { flex: none; min-width: 3.4em; font-size: inherit; font-variant-numeric: tabular-nums; text-align: right; }
   strong { font-family: var(--type-display); font-size: 1.5rem; font-variation-settings: "wdth" 104, "wght" 850; font-variant-numeric: tabular-nums; }
   progress { width: 110px; height: 10px; }
   strong[data-tint] { display: flex; align-items: center; gap: 12px; }
@@ -767,6 +772,12 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 
   &:popover-open { display: flex; flex-direction: column; gap: 14px; }
   h2 { font-family: var(--type-display); font-size: 1.5rem; font-variation-settings: "wdth" 104, "wght" 800; line-height: 1; }
+  ol { display: flex; flex-direction: column; gap: 8px; }
+  li button { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 10px 14px; border-radius: 11px; background: color-mix(in oklab, var(--ground), var(--lift) 55%); cursor: pointer; text-align: left; }
+  li button:hover { background: color-mix(in oklab, var(--ground), var(--lift) 85%); }
+  li button[aria-current] { outline: 2px solid var(--signal); }
+  li small { display: flex; align-items: center; gap: 6px; color: var(--signal); font-size: 0.875rem; font-weight: 600; }
+  li svg { width: 16px; height: 16px; }
   dl { display: flex; flex-direction: column; gap: 7px; }
   dl > div { display: flex; align-items: center; gap: 12px; }
   dt { flex: none; width: 76px; }
@@ -803,8 +814,29 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   &[open] { display: flex; flex-direction: column; gap: 14px; }
   &::backdrop { background: rgb(8 18 40 / 45%); }
   h2 { font-family: var(--type-display); font-size: 2rem; font-variation-settings: "wdth" 104, "wght" 850; line-height: 1; }
-  > p { color: var(--signal); font-family: var(--type-display); font-size: 1.75rem; font-variant-numeric: tabular-nums; font-weight: 800; line-height: 1; }
-  menu { display: flex; gap: 10px; }
+  h3 { font-size: 1.1875rem; font-weight: 700; line-height: 1.3; }
+  &:has(img) { width: fit-content; max-width: min(52rem, 100vw - 40px); }
+  img { width: auto; max-width: 100%; max-height: 58dvh; margin-inline: auto; border-radius: 4px; }
+  > output { color: var(--signal); font-family: var(--type-display); font-size: 1.75rem; font-variant-numeric: tabular-nums; font-weight: 800; line-height: 1; }
+  menu { display: flex; flex-wrap: wrap; gap: 10px; }
+}
+
+/* For a photo only the drawing stays, with the buttons of the camera. */
+[data-part="explore"][data-photo] > :is(header, aside:not(:popover-open), nav, [data-part="tools"], [data-part="signs"], [data-part="stick"]) { visibility: hidden; }
+[data-part="camera"] {
+  position: absolute;
+  inset: auto 0 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-inline: var(--edge);
+  pointer-events: none;
+
+  > p { padding: 8px 16px; border-radius: 11px; background: var(--ink); color: var(--ground); font-weight: 600; line-height: 1.3; }
+  button { pointer-events: auto; }
+  svg { width: 20px; height: 20px; }
 }
 
 /* The cookie question: a detection box, like the ones on the stage. The browser keeps it above the page. */
@@ -895,6 +927,10 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   [data-part="place"] { bottom: auto; max-height: 42%; padding: 18px 20px; }
   [data-part="site-footer"]:has([data-part="drop"]) > p { display: none; }
   [data-part="radar"] { width: 104px; }
+  /* For the right thumb: only the pictures of the buttons. */
+  [data-part="tools"] button { justify-content: center; width: 48px; min-height: 48px; padding: 0; }
+  [data-part="tools"] button svg { width: 21px; height: 21px; }
+  [data-part="tools"] span { position: absolute; width: 1px; height: 1px; overflow: clip; clip-path: inset(50%); }
   [data-part="radar"] p span { display: none; }
   [data-part="radar"][data-behind] { opacity: 0; }
   [data-part="panel"] { width: max-content; padding: 8px 12px; font-size: 0.875rem; }
@@ -943,7 +979,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 
 @media (pointer: coarse) {
   [data-part="stick"][data-on] { display: flex; }
-  [data-part="act"] { right: var(--edge); left: auto; bottom: 122px; padding-inline: 18px; transform: none; }
+  [data-part="act"] { right: var(--edge); left: auto; bottom: 146px; padding-inline: 18px; transform: none; }
   [data-part="act"] kbd, [data-for="keys"] { display: none; }
   [data-for="touch"] { display: inline; }
 }
