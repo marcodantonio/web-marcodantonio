@@ -11,6 +11,7 @@
 - Replaced the portrait with a newer photo, in the 3D face and in the fallback without WebGL. The face frame is narrower, because the headphones are gone.
 - Added a simple 2D version of every drawing for browsers without WebGL (`lib/stage/sketch.ts`, `lib/stage/poses.ts`), and removed the three console errors of that case.
 - Drew the eyes of the 3D face by hand, because the sun hides them in the photo, and made the nose lower.
+- Added the visit counter of Cloudflare and its technical cookie to the privacy page.
 - Added visit statistics with consent: a cookie question in the site style, `/api/visits`, a D1 database, `npm run stats`, and the pages `/privacy` and `/en/privacy`. See [STATISTICS.md](./STATISTICS.md).
 - Added live reduced motion, high contrast, print, no-script reading, font preload, a sharper canvas and cache headers. See [OPTIMIZATION.md](./OPTIMIZATION.md).
 

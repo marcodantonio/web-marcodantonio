@@ -146,8 +146,12 @@ export const it: Copy = {
         title: "Sempre, per far funzionare il sito",
         lines: [
           "Il cookie lang ricorda la lingua per un anno. Il cookie consent ricorda la tua scelta per 6 mesi. Il browser salva il tema.",
-          "Cloudflare ospita il sito e, quando usi un modulo, controlla che tu non sia un robot. Contro gli abusi, il server tiene in memoria il tuo indirizzo IP per pochi minuti.",
+          "Cloudflare ospita il sito e, quando usi un modulo, controlla che tu non sia un robot. Per questo può usare il cookie tecnico cf_clearance. Contro gli abusi, il server tiene in memoria il tuo indirizzo IP per pochi minuti.",
         ],
+      },
+      {
+        title: "Sempre: il contatore di Cloudflare",
+        lines: ["Cloudflare Web Analytics conta le visite e misura la velocità delle pagine, anche se rifiuti le mie statistiche. Non usa cookie. Cloudflare dichiara di non raccogliere dati personali."],
       },
       {
         title: "Solo con il tuo sì: statistiche",

@@ -146,8 +146,12 @@ export const en: Copy = {
         title: "Always, to make the site work",
         lines: [
           "The cookie lang keeps the language for one year. The cookie consent keeps your choice for 6 months. The browser saves the theme.",
-          "Cloudflare hosts the site and, when you use a form, checks that you are not a robot. Against abuse, the server keeps your IP address in memory for a few minutes.",
+          "Cloudflare hosts the site and, when you use a form, checks that you are not a robot. For this it can use the technical cookie cf_clearance. Against abuse, the server keeps your IP address in memory for a few minutes.",
         ],
+      },
+      {
+        title: "Always: the Cloudflare counter",
+        lines: ["Cloudflare Web Analytics counts visits and measures the speed of the pages, also if you decline my statistics. It uses no cookies. Cloudflare states that it collects no personal data."],
       },
       {
         title: "Only if you agree: statistics",

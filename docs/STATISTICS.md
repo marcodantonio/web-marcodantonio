@@ -1,6 +1,6 @@
 # Visit statistics
 
-The site counts visits, views and clicks in its own Cloudflare D1 database. Nothing starts before the visitor says yes.
+The site counts visits, views and clicks in its own Cloudflare D1 database. Nothing of it starts before the visitor says yes. Cloudflare Web Analytics is separate: Cloudflare adds it to each page without cookies, and the privacy page says so.
 
 ## What it saves
 
