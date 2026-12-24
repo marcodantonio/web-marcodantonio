@@ -1,5 +1,9 @@
 # Worklog
 
+## 2026-12-24 (drones and birds)
+
+- A click on a drone brings an arm with a rifle from below: it shoots, and the drone explodes. A click on a bird brings a hand with seeds: the birds eat from it and fly away. Both pass in front of the text and also work without WebGL.
+
 ## 2026-12-24 (package updates)
 
 - Updated all packages for security fixes: Next.js 16.5, React 19.3, three 0.188, the Cloudflare adapter and wrangler. ESLint stays on 9 and TypeScript on 6, because the lint tools of Next.js do not accept the next major versions.

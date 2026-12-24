@@ -1,6 +1,13 @@
 import * as THREE from "three";
+import { FRONT } from "@/lib/stage/config";
 
-type Guest = { kind: "parrot" | "drone" | "plane"; position: THREE.Vector3; speed: THREE.Vector3; goal: THREE.Vector3 | null; age: number; stops: number; size: number; paint: number; swing: number };
+export type Guest = {
+  kind: "parrot" | "drone" | "plane"; position: THREE.Vector3; speed: THREE.Vector3; goal: THREE.Vector3 | null; age: number; stops: number; size: number; paint: number; swing: number;
+  /** Takes the place of the habits of the guest. It sets the speed. */
+  task: ((guest: Guest, delta: number) => void) | null;
+  /** A bird that stands: where it looks, and how low its head is. */
+  perch: { yaw: number; bow: number } | null;
+};
 /** One box of a guest: offset, size, color, and which side it flaps on. */
 type Bone = [x: number, y: number, z: number, w: number, h: number, d: number, color: number, flap?: number];
 
@@ -50,7 +57,7 @@ export function createVisitors(scene: THREE.Scene) {
 
   const invite = (kind: Guest["kind"], x: number, y: number, z: number, vx: number, vy: number, size: number) => {
     if (guests.length < LIMIT) {
-      guests.push({ kind, position: new THREE.Vector3(x, y, z), speed: new THREE.Vector3(vx, vy, 0), goal: null, age: Math.random() * 6, stops: 1 + Math.floor(Math.random() * 3), size, paint: Math.floor(Math.random() * 5), swing: between(0.6, 1.4) });
+      guests.push({ kind, position: new THREE.Vector3(x, y, z), speed: new THREE.Vector3(vx, vy, 0), goal: null, age: Math.random() * 6, stops: 1 + Math.floor(Math.random() * 3), size, paint: Math.floor(Math.random() * 5), swing: between(0.6, 1.4), task: null, perch: null });
     }
   };
 
@@ -79,13 +86,42 @@ export function createVisitors(scene: THREE.Scene) {
     }
   };
 
+  const inside = ({ position }: Guest) => Math.abs(position.x) < width / 2;
+
   return {
+    /** The first free drone or bird that passes a test. `size` is its width in world units. */
+    find: (test: (position: THREE.Vector3, size: number) => boolean) => guests.find((guest) => guest.kind !== "plane" && !guest.task && inside(guest) && test(guest.position, guest.size * scale * 2)),
+    /** Guests pass in front of the text while the arm is there. */
+    front(on: boolean) {
+      mesh.layers.set(on ? FRONT : 0);
+    },
+    /** True while a guest is in the window. */
+    sees: (guest: Guest) => guests.includes(guest) && inside(guest),
+    remove(guest: Guest) {
+      guests.splice(guests.indexOf(guest), 1);
+    },
+    /** A bird and the others that fly now. A lonely bird gets two friends from outside. */
+    flock(bird: Guest, most: number) {
+      const others = () => guests.filter((guest) => guest !== bird && guest.kind === "parrot" && !guest.task);
+
+      if (!others().some(inside)) {
+        for (const way of [-1, 1]) {
+          invite("parrot", way * (width / 2 + 1), between(0, 0.3) * height, bird.position.z, -way * 4, 0, between(0.4, 0.55));
+        }
+      }
+
+      return [bird, ...others()].slice(0, most);
+    },
     /** The guest that others look at. */
     get lead() {
-      return guests.find(({ position }) => Math.abs(position.x) < width / 2)?.position;
+      return guests.find(inside)?.position;
     },
     get seen() {
-      return guests.flatMap(({ kind, position, size }, i) => (kind !== "plane" && Math.abs(position.x) < width / 2 && (kind === "drone" || i === 0) ? [{ name: kind, position, size: size * scale * 2.4 }] : []));
+      return guests.flatMap((guest, i) => {
+        const { kind, position, size } = guest;
+
+        return kind !== "plane" && inside(guest) && (kind === "drone" || i === 0) ? [{ name: kind, position, size: size * scale * 2.4 }] : [];
+      });
     },
     /** Birds escape from a point in all directions. */
     release(from: THREE.Vector3) {
@@ -116,7 +152,9 @@ export function createVisitors(scene: THREE.Scene) {
 
         guest.age += delta;
 
-        if (guest.kind === "drone") {
+        if (guest.task) {
+          guest.task(guest, delta);
+        } else if (guest.kind === "drone") {
           // It flies to a few places, stops to look, then leaves.
           if (!guest.goal || (position.distanceTo(guest.goal) < 0.4 && Math.random() < delta * 1.1)) {
             const out = guest.stops-- <= 0;
@@ -134,7 +172,7 @@ export function createVisitors(scene: THREE.Scene) {
         }
 
         // Guests turn back before they reach the text.
-        if (guest.kind !== "drone") {
+        if (guest.kind !== "drone" && !guest.task) {
           if (free && position.x * free < w * 0.14) {
             speed.x += free * delta * 14;
           }
@@ -153,7 +191,15 @@ export function createVisitors(scene: THREE.Scene) {
 
         whole.position.copy(position);
         heading.copy(speed).normalize();
-        whole.rotation.set(0, guest.kind === "drone" ? guest.age * 0.5 : speed.x > 0 ? -0.35 : Math.PI + 0.35, guest.kind === "drone" ? -speed.x * 0.06 : heading.y * 0.7);
+
+        if (guest.perch) {
+          whole.rotation.set(0, guest.perch.yaw, -guest.perch.bow);
+        } else if (guest.kind === "drone") {
+          whole.rotation.set(0, guest.age * 0.5, -speed.x * 0.06);
+        } else {
+          whole.rotation.set(0, speed.x > 0 ? -0.35 : Math.PI + 0.35, heading.y * 0.7);
+        }
+
         whole.scale.setScalar(guest.size * scale);
         whole.updateMatrix();
 
@@ -163,7 +209,8 @@ export function createVisitors(scene: THREE.Scene) {
           bone.scale.set(bw, bh, bd);
 
           if (Math.abs(flap) === 1) {
-            const beat = Math.sin(guest.age * (9 + guest.swing * 4)) * 0.85;
+            // The wings of a bird that stands hang at its sides.
+            const beat = guest.perch ? -1.05 : Math.sin(guest.age * (9 + guest.swing * 4)) * 0.85;
 
             bone.rotation.x = -beat * flap;
             bone.position.set(x, y + (Math.sin(beat) * bd) / 2, (flap * Math.cos(beat) * bd) / 2);

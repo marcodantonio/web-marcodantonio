@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createArm } from "@/lib/stage/arm";
 import { createCarrier } from "@/lib/stage/carrier";
 import { DISTANCE, TIME, VISION, WORD, WORLD } from "@/lib/stage/config";
 import { createCrate } from "@/lib/stage/crate";
@@ -18,20 +19,21 @@ import { createWords } from "@/lib/stage/words";
 import { AGENTS, createWorld, STRIDE, WORLDS } from "@/lib/stage/worlds";
 import type { Theme } from "@/lib/theme";
 
-type Options = { canvas: HTMLCanvasElement; theme: Theme; word: string; skills: readonly number[]; still: boolean };
+type Options = { canvas: HTMLCanvasElement; /** A clear canvas in front of the text. */ front: HTMLCanvasElement; theme: Theme; word: string; skills: readonly number[]; still: boolean };
 export type Stage = { setTheme(theme: Theme): void; setWord(word: string): void; dispose(): void };
 
 /** Builds the parts of the stage, connects them, and draws them in each frame. Without WebGL, a flat sketch takes the place of the 3D scenery. */
-export async function createStage({ canvas, theme, word, skills, still }: Options): Promise<Stage> {
+export async function createStage({ canvas, front, theme, word, skills, still }: Options): Promise<Stage> {
   const touch = !window.matchMedia("(hover: hover) and (pointer: fine)").matches;
   const flat = !has3d();
   const face = await readPortrait().catch(() => ({ side: 1, colors: new Float32Array(3).fill(0.5), data: new Float32Array(1) }));
   const space = createSpace({ theme, mask: drawWord(word), skills, face, touch, flat, still });
-  const scenery = (flat ? createSketch : createScenery)(canvas, space);
+  const scenery = (flat ? createSketch : createScenery)(canvas, front, space);
   const { scene } = scenery;
   const { uniforms, route, camera, view, fit, today } = space;
   const crate = still ? null : createCrate(scene, onCoin);
   const visitors = still ? null : createVisitors(scene);
+  const arm = visitors && createArm(scene, space, visitors);
 
   /** A coin reached the counter. Every fifth one turns the scene to gold. */
   function onCoin() {
@@ -57,6 +59,7 @@ export async function createStage({ canvas, theme, word, skills, still }: Option
     const { width, height } = scenery.resize();
 
     space.layout(width, height);
+    view.below = Math.max(0, window.innerHeight - height);
   };
   const words = createWords(word, uniforms, still, (next) => {
     space.mask = drawWord(next);
@@ -66,7 +69,7 @@ export async function createStage({ canvas, theme, word, skills, still }: Option
   const updateMoods = createMoods(space);
   const sightings = createSightings({ space, crate, visitors, products: () => worlds[VISION].agents });
   const carrier = crate && createCarrier(space, crate, words);
-  const hand = createPointer({ space, turns, sightings, crate, visitors });
+  const hand = createPointer({ space, turns, sightings, crate, visitors, arm });
 
   /** Sends the agents of one world to the shader. Slot 1 holds the world that arrives. */
   function sendAgents(slot: number, world: number) {
@@ -236,7 +239,8 @@ export async function createStage({ canvas, theme, word, skills, still }: Option
       words.greet(delta);
     }
 
-    visitors?.update(delta, view.w, view.h, chapter === "home" || chapter === "path" ? 0 : space.bodySide(), view.tall);
+    visitors?.update(delta, view.w, view.h, space.freeSide(), view.tall);
+    arm?.update(delta);
     runWorlds(delta);
     words.update(delta);
   }
@@ -270,7 +274,7 @@ export async function createStage({ canvas, theme, word, skills, still }: Option
     turns.update(delta, look);
     sendAgents(0, uWorld.value.x);
     sendAgents(1, uWorld.value.y);
-    scenery.draw(elapsed);
+    scenery.draw(elapsed, Boolean(arm?.shows));
     sightings.report();
   }
 
@@ -304,7 +308,7 @@ export async function createStage({ canvas, theme, word, skills, still }: Option
       resize.disconnect();
       listeners.abort();
 
-      for (const part of [hand, crate, visitors, space, scenery]) {
+      for (const part of [hand, crate, visitors, arm, space, scenery]) {
         part?.dispose();
       }
     },

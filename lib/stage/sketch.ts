@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FRONT } from "@/lib/stage/config";
 import { createPose, createPoses } from "@/lib/stage/poses";
 import type { Space } from "@/lib/stage/space";
 
@@ -8,8 +9,8 @@ const PAUSE = 30;
 const SLOW = 20;
 /** Numbers for each box: center, three half axes, color, light. */
 const STRIDE = 18;
-/** Boxes of the crate, its canopy, its pieces and the guests. */
-const EXTRAS = 300;
+/** Boxes of the crate, its canopy, its pieces, the guests and the arm. */
+const EXTRAS = 900;
 const LAMP = new THREE.Vector3(-7, 10, 13).normalize();
 
 /** Screen value for a linear color value. */
@@ -30,8 +31,9 @@ function nameOf(r: number, g: number, b: number) {
 }
 
 /** Draws the scene as flat faces on a 2D canvas, for browsers without WebGL. It has no shadows and fewer blocks. */
-export function createSketch(canvas: HTMLCanvasElement, space: Space) {
+export function createSketch(canvas: HTMLCanvasElement, front: HTMLCanvasElement, space: Space) {
   const context = canvas.getContext("2d")!;
+  const glass = front.getContext("2d")!;
   const { count, camera, view, uniforms } = space;
   const scene = new THREE.Scene();
   const poses = createPoses(space);
@@ -40,6 +42,8 @@ export function createSketch(canvas: HTMLCanvasElement, space: Space) {
   const depths = new Float32Array(count + EXTRAS);
   /** What the boxes at the end of the list draw in place of plain faces. */
   const pictures = new Map<number, { image: CanvasImageSource; round: boolean }>();
+  /** The boxes that pass in front of the text. */
+  const fronts = new Set<number>();
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   const from = new THREE.Vector3();
@@ -113,10 +117,15 @@ export function createSketch(canvas: HTMLCanvasElement, space: Space) {
   /** Reads the crate, its canopy, the coin and the guests from the scene. */
   function readScene() {
     pictures.clear();
+    fronts.clear();
     scene.updateMatrixWorld();
     scene.traverseVisible((item) => {
       if (item instanceof THREE.InstancedMesh) {
         for (let i = 0; i < item.count && depths.length > used; i++) {
+          if (item.layers.isEnabled(FRONT)) {
+            fronts.add(used);
+          }
+
           item.getMatrixAt(i, matrix);
           item.getColorAt(i, color);
           add(matrix.premultiply(item.matrixWorld), color);
@@ -156,6 +165,7 @@ export function createSketch(canvas: HTMLCanvasElement, space: Space) {
   /** Draws the faces of a box that look at the camera. */
   function drawBox(index: number) {
     const box = index * STRIDE;
+    const pen = fronts.has(index) ? glass : context;
     const [x, y, z] = [boxes[box] - camera.position.x, boxes[box + 1] - camera.position.y, boxes[box + 2]];
     const unit = unitAt(z);
     const [left, top] = [canvas.width / 2 + x * unit, canvas.height / 2 - y * unit];
@@ -187,35 +197,42 @@ export function createSketch(canvas: HTMLCanvasElement, space: Space) {
         // On the sides of a crate, the y axis is the height of the picture.
         const [ux, uy, vx, vy] = axis === 0 ? [dx * -way, dy * -way, bx, by] : axis === 2 ? [bx * way, by * way, dx, dy] : [dx, dy, bx * -way, by * -way];
 
-        context.save();
-        context.setTransform(ux, uy, -vx, -vy, cx, cy);
+        pen.save();
+        pen.setTransform(ux, uy, -vx, -vy, cx, cy);
 
         if (picture.round) {
-          context.beginPath();
-          context.arc(0, 0, 1, 0, 7);
-          context.clip();
+          pen.beginPath();
+          pen.arc(0, 0, 1, 0, 7);
+          pen.clip();
         }
 
-        context.drawImage(picture.image, -1, -1, 2, 2);
-        context.fillStyle = `rgb(10 14 50 / ${Math.max(0, 0.75 - lit * 0.75)})`;
-        context.fillRect(-1, -1, 2, 2);
-        context.restore();
+        pen.drawImage(picture.image, -1, -1, 2, 2);
+        pen.fillStyle = `rgb(10 14 50 / ${Math.max(0, 0.75 - lit * 0.75)})`;
+        pen.fillRect(-1, -1, 2, 2);
+        pen.restore();
       } else if (!picture) {
-        context.fillStyle = nameOf(boxes[box + 12] * lit + boxes[box + 15], boxes[box + 13] * lit + boxes[box + 16], boxes[box + 14] * lit + boxes[box + 17]);
-        context.beginPath();
-        context.moveTo(cx - bx - dx, cy - by - dy);
-        context.lineTo(cx + bx - dx, cy + by - dy);
-        context.lineTo(cx + bx + dx, cy + by + dy);
-        context.lineTo(cx - bx + dx, cy - by + dy);
-        context.fill();
+        pen.fillStyle = nameOf(boxes[box + 12] * lit + boxes[box + 15], boxes[box + 13] * lit + boxes[box + 16], boxes[box + 14] * lit + boxes[box + 17]);
+        pen.beginPath();
+        pen.moveTo(cx - bx - dx, cy - by - dy);
+        pen.lineTo(cx + bx - dx, cy + by - dy);
+        pen.lineTo(cx + bx + dx, cy + by + dy);
+        pen.lineTo(cx - bx + dx, cy - by + dy);
+        pen.fill();
       }
     }
   }
 
   const sketch = {
     scene, resize, pause: PAUSE,
-    draw() {
+    draw(_: number, busy: boolean) {
       const start = performance.now();
+
+      // A new size also clears the canvas.
+      if (busy || front.width) {
+        front.width = busy ? canvas.width : 0;
+        front.height = canvas.height;
+        glass.translate(0, -view.below * ratio);
+      }
 
       used = 0;
       readBody();

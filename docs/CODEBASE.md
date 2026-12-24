@@ -86,6 +86,7 @@
 | `words.ts` | The word of the last chapter |
 | `moods.ts` | Random events |
 | `crate.ts`, `carrier.ts`, `ledges.ts` | The crate, and what it stands on |
+| `arm.ts`, `props.ts` | The arm that shoots the drone or feeds the birds, and what it holds |
 | `sightings.ts` | Boxes of what the camera sees |
 | `visitors.ts`, `worlds.ts`, `stack.ts`, `timeline.ts` | Guests, projects, skills, dates |
 

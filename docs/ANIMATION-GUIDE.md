@@ -34,6 +34,8 @@ The page has one main motion: a body of blocks that changes shape with the scrol
 | Hover or tap a skill, in the list or on the canvas | Its part comes forward with its name, the rest goes dark, and the list marks the same skill |
 | Wait for a chat answer | The planet stirs until the answer arrives |
 | Click the crate | It breaks. A coin flies to the counter under the header, with fruit or parrots. Every fifth coin turns the scene to gold for some seconds |
+| Click a drone | An arm with a rifle comes from below, aims and shoots. The drone explodes |
+| Click a bird | A hand with seeds comes from below. The birds land on it, eat, and fly out of the window. A bird alone gets two friends |
 | Send an email | The blocks spell `stage.thanks` |
 | Change language | The text turns into code and settles in the new language. The blocks spell the new word |
 
@@ -61,6 +63,7 @@ The page has one main motion: a body of blocks that changes shape with the scrol
 - `route.ts`: the way from one shape to another.
 - `crate.ts`: the crate, its parachute and its pieces. `ledges.ts`: free places on the text and controls of the page. On a phone, only the home page uses them: elsewhere the text sheet would cut the crate in half.
 - `visitors.ts`: parrots, drones and paper planes.
+- `arm.ts`: the arm of the visitor, which answers a click on a guest. While it is there, the arm and the guests pass in front of the text, on their own canvas (`stage-front`). `props.ts`: the rifle, the hand, the forearm and the seeds as cubes.
 - `signal.ts`: the values that the page writes and the engine reads. Call `pulseStage()` to send a pulse and `spellWord()` to change the word.
 
 ### Add or change a shape

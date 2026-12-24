@@ -25,8 +25,8 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
   const uniforms = createUniforms({ shapes, kinds, side, theme, still });
   const route = createRoute(stageSignal.progress);
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 80);
-  /** The window in pixels (width, height) and in world units (w, h). */
-  const view = { width: 1, height: 1, w: 1, h: 1, tall: false };
+  /** The window in pixels (width, height) and in world units (w, h). `below` is what a phone shows under the canvas, in pixels. */
+  const view = { width: 1, height: 1, w: 1, h: 1, tall: false, below: 0 };
   /** Sizes that follow the window. `cell` is one cell of an island, `time` the width of the timeline. */
   const fit = { face: 1, planet: 1, cell: 1, time: 1, timeY: 0, worldX: 0, worldY: 0, boxes: stackShape(count, skills, 1).boxes };
   const spot = new THREE.Vector3();
@@ -118,6 +118,9 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
   /** The side of the body on screens with two columns: 1 is the right. */
   const bodySide = () => (stageSignal.chapter === "projects" ? worldSide() : AWAY[CHAPTERS.indexOf(stageSignal.chapter)]);
 
+  /** The half of the window without text: 1 is the right, and 0 means that only the top is free. */
+  const freeSide = () => (stageSignal.chapter === "home" || stageSignal.chapter === "path" ? 0 : bodySide());
+
   /** True while the click effect of a shape runs. */
   const busy = (shape: number) => uniforms.uTapOn.value === shape && uniforms.uTap.value.z < BUSY[shape];
 
@@ -125,7 +128,7 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
     count, side, today, touch, still, face, skills, places, paints, uniforms, route, camera, view, fit, mask,
     /** Track of the timeline that owns each block. */
     tracks: trackShape(count, today, 1).groups,
-    layout, onBody, onScreen, worldSide, bodySide, busy,
+    layout, onBody, onScreen, worldSide, bodySide, freeSide, busy,
     dispose() {
       shapes.dispose();
       kinds.dispose();

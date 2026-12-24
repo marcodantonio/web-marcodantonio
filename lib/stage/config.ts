@@ -30,5 +30,7 @@ export const UP = new Vector3(0, 1, 0);
 export const ACROSS_AXIS = new Vector3(1, 0, 0);
 export const DISTANCE = 20;
 export const FOV = 35;
+/** Three.js layer of the things that pass in front of the text. */
+export const FRONT = 1;
 
 export const between = (low: number, high: number) => low + Math.random() * (high - low);

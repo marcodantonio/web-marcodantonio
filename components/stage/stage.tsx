@@ -28,6 +28,7 @@ function paintPage(theme: Theme, chapter: Chapter) {
 /** The 3D body behind the whole page, and the link between scroll and scene. */
 export default function Stage({ word: fixed }: { word?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frontRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine | null>(null);
   const { theme } = useTheme();
   const { t } = useLanguage();
@@ -100,8 +101,9 @@ export default function Stage({ word: fixed }: { word?: string }) {
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    const front = frontRef.current;
 
-    if (!canvas) {
+    if (!canvas || !front) {
       return;
     }
 
@@ -117,7 +119,7 @@ export default function Stage({ word: fixed }: { word?: string }) {
         return;
       }
 
-      const engine = await createStage({ canvas, ...latest.current, skills: skillCounts, still: prefersReducedMotion() });
+      const engine = await createStage({ canvas, front, ...latest.current, skills: skillCounts, still: prefersReducedMotion() });
 
       if (cancelled) {
         return engine.dispose();
@@ -141,5 +143,10 @@ export default function Stage({ word: fixed }: { word?: string }) {
     };
   }, [motionSetting]);
 
-  return <canvas ref={canvasRef} data-part="stage" aria-hidden="true" />;
+  return (
+    <>
+      <canvas ref={canvasRef} data-part="stage" aria-hidden="true" />
+      <canvas ref={frontRef} data-part="stage-front" aria-hidden="true" width={0} height={0} />
+    </>
+  );
 }

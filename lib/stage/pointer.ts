@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Arm } from "@/lib/stage/arm";
 import { CONTROLS, HOME, PLANET, STACK, TIME, TURNS, WORDS } from "@/lib/stage/config";
 import type { Crate } from "@/lib/stage/crate";
 import { focusSkill, moveGate, stageSignal } from "@/lib/stage/signal";
@@ -8,11 +9,11 @@ import { snapTime, whenOf } from "@/lib/stage/timeline";
 import type { Turns } from "@/lib/stage/turns";
 import type { Visitors } from "@/lib/stage/visitors";
 
-type PointerOptions = { space: Space; turns: Turns; sightings: Sightings; crate: Crate | null; visitors: Visitors | null };
+type PointerOptions = { space: Space; turns: Turns; sightings: Sightings; crate: Crate | null; visitors: Visitors | null; arm: Arm | null };
 
 /** The hand of the visitor: hover, drag and click on the scene. */
-export function createPointer({ space, turns, sightings, crate, visitors }: PointerOptions) {
-  const { uniforms, route, camera, view, fit, today, touch, still, bodySide, busy } = space;
+export function createPointer({ space, turns, sightings, crate, visitors, arm }: PointerOptions) {
+  const { uniforms, route, camera, view, fit, today, touch, still, onScreen, bodySide, busy } = space;
   /** Place in world units. `strength` is 0 when the pointer is not over the scene. */
   const pointer = { x: 0, y: 0, strength: 0 };
   const spot = new THREE.Vector3();
@@ -27,6 +28,19 @@ export function createPointer({ space, turns, sightings, crate, visitors }: Poin
     const reach = (crate.size * view.height) / view.h;
 
     return Math.hypot((spot.x * 0.5 + 0.5) * view.width - event.clientX, (0.5 - spot.y * 0.5) * view.height - event.clientY) < reach;
+  }
+
+  /** The drone or the bird at a screen point, while the arm is free. A small guest is still easy to hit. */
+  function guestAt(event: MouseEvent) {
+    if (!visitors || arm?.busy || (event.target as Element).closest?.(CONTROLS)) {
+      return undefined;
+    }
+
+    return visitors.find((position, size) => {
+      const { x, y, unit } = onScreen(position);
+
+      return Math.hypot(x - event.clientX, y - event.clientY) < Math.max(touch ? 36 : 24, size * unit * 0.6);
+    });
   }
 
   /** True on the header, the footer and other parts that are not the scene. */
@@ -125,9 +139,10 @@ export function createPointer({ space, turns, sightings, crate, visitors }: Poin
     }
 
     pointer.strength = 1;
-    const over = onCrate(event);
+    const crated = onCrate(event);
+    const over = crated || guestAt(event) !== undefined;
 
-    crate?.hover(over);
+    crate?.hover(crated);
     focusSkill(skillAt(event));
     const when = timeAt(event);
 
@@ -169,7 +184,7 @@ export function createPointer({ space, turns, sightings, crate, visitors }: Poin
       turns.held = shape;
       // A drag must not select the text of the page.
       event.preventDefault();
-    } else if (!still && event.pointerType !== "touch" && !event.button && !outside(event.target) && !onCrate(event) && timeAt(event) !== null) {
+    } else if (!still && event.pointerType !== "touch" && !event.button && !outside(event.target) && !onCrate(event) && !guestAt(event) && timeAt(event) !== null) {
       pull = event.clientX;
       event.preventDefault();
     }
@@ -205,6 +220,15 @@ export function createPointer({ space, turns, sightings, crate, visitors }: Poin
 
     // Keyboard clicks have no position, and the end of a drag is not a click.
     if (still || !event.detail || !free || dragged > 6) {
+      return;
+    }
+
+    const guest = guestAt(event);
+
+    if (guest) {
+      arm?.answer(guest);
+      delete document.documentElement.dataset.reach;
+
       return;
     }
 
