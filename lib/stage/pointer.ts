@@ -7,7 +7,7 @@ import type { Sightings } from "@/lib/stage/sightings";
 import type { Space } from "@/lib/stage/space";
 import { snapTime, whenOf } from "@/lib/stage/timeline";
 import type { Turns } from "@/lib/stage/turns";
-import type { Visitors } from "@/lib/stage/visitors";
+import type { Guest, Visitors } from "@/lib/stage/visitors";
 
 type PointerOptions = { space: Space; turns: Turns; sightings: Sightings; crate: Crate | null; visitors: Visitors | null; arm: Arm | null };
 
@@ -39,7 +39,7 @@ export function createPointer({ space, turns, sightings, crate, visitors, arm }:
     return visitors.find((position, size) => {
       const { x, y, unit } = onScreen(position);
 
-      return Math.hypot(x - event.clientX, y - event.clientY) < Math.max(touch ? 36 : 24, size * unit * 0.6);
+      return Math.hypot(x - event.clientX, y - event.clientY) < Math.max(touch ? 44 : 24, size * unit * 0.6);
     });
   }
 
@@ -50,6 +50,8 @@ export function createPointer({ space, turns, sightings, crate, visitors, arm }:
   /** Place of the pointer while it drags the gate of the timeline. */
   let pull: number | null = null;
   let dragged = 0;
+  /** The guest under the pointer at the start of a click. It flies on before the click ends. */
+  let aimed: Guest | undefined;
 
   /** The skill under a point: the one in the list, or the smallest one on the canvas. */
   function skillAt(event: MouseEvent) {
@@ -178,13 +180,14 @@ export function createPointer({ space, turns, sightings, crate, visitors, arm }:
     const shape = event.pointerType === "touch" || event.button || outside(event.target) ? -1 : gripAt(event);
 
     dragged = 0;
+    aimed = outside(event.target) ? undefined : guestAt(event);
 
     if (shape >= 0 && !still) {
       grip = event.clientX;
       turns.held = shape;
       // A drag must not select the text of the page.
       event.preventDefault();
-    } else if (!still && event.pointerType !== "touch" && !event.button && !outside(event.target) && !onCrate(event) && !guestAt(event) && timeAt(event) !== null) {
+    } else if (!still && event.pointerType !== "touch" && !event.button && !outside(event.target) && !onCrate(event) && !aimed && timeAt(event) !== null) {
       pull = event.clientX;
       event.preventDefault();
     }
@@ -223,10 +226,8 @@ export function createPointer({ space, turns, sightings, crate, visitors, arm }:
       return;
     }
 
-    const guest = guestAt(event);
-
-    if (guest) {
-      arm?.answer(guest);
+    if (aimed && visitors?.sees(aimed) && !arm?.busy) {
+      arm?.answer(aimed);
       delete document.documentElement.dataset.reach;
 
       return;
