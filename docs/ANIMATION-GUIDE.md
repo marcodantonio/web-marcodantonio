@@ -125,7 +125,7 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 - The clouds are the preloader. The meters and the bar show the real download. Then the clouds open and the camera falls to the visitor at the pier.
 - Every link from the map to the site plays the same way in reverse: the camera rises, then the clouds, the chapters, and the page closes over its torn edge.
 - With reduced motion there is no pull and no fall: the links open the other page, with still clouds while the map loads.
-- Keys: WASD walks or drives, Shift runs, the arrows turn the camera, Space jumps, E uses the thing that is near, M opens the map, 1 to 9 go to a place. After 1.4 seconds of running the hoverboard comes. It leans in turns, flips in a jump, steers around things, and stops before a wall.
+- Keys: WASD walks or drives, Shift runs, the arrows turn the camera, Space jumps, E uses the thing that is near, M opens the map, I opens the card of the place, Escape closes the card or the map, 1 to 9 go to a place. After 1.4 seconds of running the hoverboard comes. It leans in turns, flips in a jump, steers around things, and stops before a wall.
 - By touch: a stick for the thumb (its edge runs), drag to turn, two fingers to zoom, a tap to go to a point.
 - A quick trip takes the walker apart block by block and builds him again at the other place.
 - The boat waits at the pier. It can go 110 meters out of the map in each direction. On the beach of the race island it becomes a Tesla, and at the water the car becomes a boat again. Behind a vehicle the camera follows by itself. After three seconds without a way out, the car goes back to the track and the boat to the pier.

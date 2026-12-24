@@ -7,10 +7,11 @@ import { timeOf } from "@/lib/explore/scores";
 
 type HudProps = { hud: HudState; onAct: () => void };
 
-/** What the visitor needs during the game: a hint or the running game, and the button for the thing that is near. */
-export default function Hud({ hud: { action, ride, moved, game, quest }, onAct }: HudProps) {
+/** What the visitor needs now: the running game at the top, and a hint and the button for the thing that is near at the bottom. */
+export default function Hud({ hud: { action, ride, moved, game }, onAct }: HudProps) {
   const { t } = useLanguage();
-  const { hints, race, dance, actions, missions } = t.explore;
+  const { hints, race, dance, actions } = t.explore;
+  const vehicle = ride === "boat" || ride === "car" ? ride : null;
   let panel: ReactNode = null;
 
   if (game?.kind === "race") {
@@ -21,18 +22,17 @@ export default function Hud({ hud: { action, ride, moved, game, quest }, onAct }
     panel = game.tint
       ? <><strong data-tint={game.tint}>{dance.stand} {dance.tints[game.tint]}</strong><progress value={game.left} aria-hidden="true" /><span>{dance.round} {game.round + 1}</span></>
       : <strong>{game.round ? dance.well : dance.ready}</strong>;
-  } else if (quest) {
-    panel = <><strong>{quest.step + 1}/{quest.of}</strong><span>{missions.items[quest.id].steps[quest.step]}</span><small>{quest.far} m</small></>;
-  } else if (ride === "boat" || ride === "car") {
-    panel = <span>{hints[ride]}</span>;
-  } else if (!moved) {
-    panel = <><span data-for="keys">{hints.keys}</span><span data-for="touch">{hints.touch}</span></>;
   }
 
   return (
     <>
-      <p data-part="panel" data-game={game?.kind} data-quest={(!game && quest) ? "" : undefined} hidden={!panel}>{panel}</p>
-      {action && <button type="button" data-part="act" onClick={onAct}><kbd aria-hidden="true">E</kbd>{actions[action]}</button>}
+      {panel && <p data-part="panel">{panel}</p>}
+      <div data-part="prompt">
+        {!game && !moved && <p data-part="hint"><span data-for="keys">{hints.keys}</span><span data-for="touch">{hints.touch}</span></p>}
+        {/* The key starts the fade again for each vehicle. */}
+        {!game && vehicle && <p key={vehicle} data-part="hint" data-brief="">{hints[vehicle]}</p>}
+        {action && <button type="button" data-part="act" onClick={onAct}><kbd aria-hidden="true">E</kbd>{actions[action]}</button>}
+      </div>
     </>
   );
 }

@@ -34,9 +34,13 @@ A chapter is a `section` with `data-chapter`. Its text sits in `data-part="sheet
 - `footer.tsx`, `site-content.tsx`, `site-shell.tsx`: page frame.
 - `site-document.tsx`: `html`, `head` and `body` of every page.
 - `consent.tsx`: the cookie question, a native popover. The footer opens it again. Tracking starts only after a yes.
-- `explore/explore.tsx`: the map of blocks, small map, stick and list of keys. `explore/place-card.tsx`: the card of a place.
-- `explore/hud.tsx`: hints, the running game and the action button. `explore/result.tsx`, `explore/scores.tsx`: the end of a game and the shared lists.
-- `explore/missions.tsx`: the list of the missions. `explore/mission-end.tsx`: the project at the end of a mission. `explore/photo.tsx`: the camera and its picture. `explore/modal.tsx`: the dialog that they and `explore/result.tsx` use.
+- `explore/explore.tsx`: the page of the map. Each corner has one job: where you are at the top left, the small map at the top right, the stick at the bottom left, and the tools at the bottom.
+- `explore/toolbar.tsx`: the five tools: map, missions, photo, sounds, help. New tools go here, never in a second bar.
+- `explore/places.tsx`: the nine places. They show only with the open map, or without 3D.
+- `explore/status.tsx`: the name of the place and the mission that runs. `explore/place-card.tsx`: the full card. It opens after a quick trip, with a click, or with I. Walking into a place never opens it.
+- `explore/hud.tsx`: the running game at the top, and hints and the action button above the tools.
+- `explore/drawer.tsx`: the popover of `explore/missions.tsx` and `explore/help.tsx`. The help also has the links of the footer, which the map does not show.
+- `explore/modal.tsx`: the dialog of `explore/result.tsx`, `explore/mission-end.tsx` and `explore/photo.tsx`. `explore/scores.tsx`: the shared lists.
 - `privacy.tsx`: the privacy page of both languages.
 - `missing.tsx`, `crash.tsx`: 404 page and error page.
 - `smooth-scroll.tsx`: Lenis and anchor clicks: a glide to a neighbor, a jump to a far chapter.

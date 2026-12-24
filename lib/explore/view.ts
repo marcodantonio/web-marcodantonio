@@ -42,8 +42,8 @@ export function createView({ world, scene, labels, still, onOverview }: ViewOpti
   let tilt = STEEP;
   let shake = 0;
   let untouched = 0;
-  /** A tall window sees less at the sides, so the camera steps back. */
-  const wholeMap = () => Math.max(FAR, 1040 / camera.aspect);
+  /** A tall window sees less at the sides, and a list covers a part of it, so the camera steps back. */
+  const wholeMap = () => Math.max(FAR, 1040 / (camera.aspect * (1 - (2 * Math.abs(shift.toX)) / Math.max(size.width, 800))));
   let far = wholeMap();
   let rises = false;
   let nearest = CLOSE;

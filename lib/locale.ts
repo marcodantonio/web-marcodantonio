@@ -19,4 +19,6 @@ export function preferredLang(chosen: string | undefined, accepted: string | nul
 
 export const homePath = (lang: Lang) => (lang === "it" ? "/" : "/en");
 export const explorePath = (lang: Lang) => (lang === "it" ? "/esplora" : "/en/explore");
+/** True on the page of the map, in both languages. */
+export const isExplore = (path: string) => path === explorePath("it") || path === explorePath("en");
 export const privacyPath = (lang: Lang) => (lang === "it" ? "/privacy" : "/en/privacy");

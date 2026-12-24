@@ -58,7 +58,7 @@ export type Copy = {
     enter: string;
     tug: string;
     up: string;
-    title: string; sub: string; loading: string; off: string; picture: string; list: string; map: string; more: string; close: string; coins: string;
+    title: string; sub: string; loading: string; off: string; picture: string; list: string; map: string; enlarge: string; read: string; here: string; more: string; close: string; coins: string;
     help: { title: string; keys: Array<[key: string, does: string]>; touch: string; goals: string };
     actions: Record<Action, string>;
     hints: Record<"keys" | "touch" | "boat" | "car", string>;

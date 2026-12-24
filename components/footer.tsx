@@ -4,11 +4,17 @@ import { ArrowDown } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { CONSENT_PANEL } from "@/components/consent";
 import { useLanguage } from "@/context/language-context";
-import { explorePath, homePath, privacyPath } from "@/lib/locale";
+import { explorePath, homePath, isExplore, privacyPath } from "@/lib/locale";
 
 export default function Footer() {
   const { lang, t } = useLanguage();
-  const atHome = usePathname() === homePath(lang);
+  const path = usePathname();
+  const atHome = path === homePath(lang);
+
+  // The map fills the window. Its help has the same links.
+  if (isExplore(path)) {
+    return null;
+  }
 
   return (
     <footer data-part="site-footer">

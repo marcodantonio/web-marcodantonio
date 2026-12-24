@@ -560,45 +560,74 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   progress { width: 100%; height: 14px; mask-image: repeating-linear-gradient(to right, #000 0 14px, transparent 14px 18px); }
 }
 
-/* Explore: the map fills the window, and the texts stand on it. */
+/* Explore: the map fills the window. Each corner has one job: where you are, the small map, the stick, and the tools in the middle. */
 [data-part="explore"] {
+  --gap: 12px;
+  /* Everything at the lower edge starts above the tools. */
+  --dock: calc(82px + env(safe-area-inset-bottom));
   position: relative;
-  height: calc(100svh - var(--foot));
-  min-height: 420px;
+  height: 100svh;
+  min-height: 340px;
   overflow: clip;
 
   > canvas, > img { position: absolute; inset: 0; width: 100%; height: 100%; }
   > canvas { cursor: grab; touch-action: none; opacity: 0; }
   > canvas:active { cursor: grabbing; }
   &[data-state="on"] > canvas { opacity: 1; }
-  > img { width: auto; max-width: 100%; margin-inline: auto; mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); object-fit: contain; }
+  > img { left: calc(var(--edge) + 22rem); width: calc(100% - var(--edge) - 22rem); object-fit: cover; mask-image: linear-gradient(to right, transparent, #000 12%); }
 
-  > header { position: absolute; top: calc(var(--bar) + 12px); left: var(--edge); display: flex; flex-direction: column; gap: 14px; width: min(23rem, 100% - 2 * var(--edge)); padding: 20px 22px; border: 2px solid var(--signal); border-radius: 4px; background: color-mix(in oklab, var(--ground), transparent 10%); pointer-events: none; transition: opacity 0.3s ease; }
-  > header[data-state="away"] { opacity: 0; }
-  > header [data-part="title"] { font-size: clamp(2.25rem, 4vw, 3.5rem); }
-  > header p { font-weight: 500; line-height: 1.45; }
+  kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; padding-inline: 7px; border: 2px solid currentColor; border-radius: 7px; font: inherit; font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
+  /* For a photo only the drawing stays, with the buttons of the camera. */
+  &[data-photo] > :not(canvas, dialog, [data-part="camera"]) { visibility: hidden; }
+}
 
-  > nav { position: absolute; inset: auto 0 0; display: flex; gap: 6px; padding: 10px var(--edge) 12px; overflow-x: auto; scrollbar-width: none; }
-  > nav > :is(a, button), [data-part="tools"] button {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding-inline: 14px;
-    border-radius: 11px;
-    background: color-mix(in oklab, var(--ground), var(--lift) 55%);
-    color: var(--ink);
-    cursor: pointer;
-    font-size: 0.9375rem;
-    font-weight: 600;
-  }
-  :is(nav, [data-part="tools"]) button:is([aria-pressed="true"], [aria-current]) { background: var(--ink); color: var(--ground); }
-  > nav button:disabled { cursor: default; opacity: 0.6; }
-  > nav > :first-child { margin-left: auto; }
-  > nav > :last-child { margin-right: auto; }
-  :is(nav, [data-part="tools"]) svg { width: 17px; height: 17px; }
-  > [data-part="tools"] { position: absolute; right: var(--edge); bottom: 88px; display: flex; gap: 6px; }
+/* The way back to the site, in the header */
+[data-part="back"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-right: auto;
+  padding-inline: 14px;
+  border-radius: 13px;
+  background: color-mix(in oklab, var(--ink), transparent 90%);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+[data-part="mark"]:has(+ [data-part="back"]) { margin-right: 0; }
+
+[data-part="close"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px -10px auto;
+  border-radius: 11px;
+  cursor: pointer;
+
+  &:hover { background: color-mix(in oklab, var(--ink), transparent 88%); }
+  svg { width: 20px; height: 20px; }
+}
+
+/* What the visitor reads: a box like the detection boxes of the stage. */
+:is([data-part="places"], [data-part="place"], [data-part="drawer"], [data-part="result"]) {
+  border: 2px solid var(--signal);
+  border-radius: 4px;
+  background: var(--ground);
+  color: var(--ink);
+
+  :is(h1, h2) { font-family: var(--type-display); font-variation-settings: "wdth" 106, "wght" 820; line-height: 1; }
+  > header { display: flex; align-items: center; gap: 12px; }
+}
+
+/* What tells something short during the game */
+:is([data-part="here"], [data-part="quest"], [data-part="panel"], [data-part="hint"], [data-part="camera"] > p) {
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--ground);
+  line-height: 1.3;
 }
 
 /* Names above the places, like the detection boxes of the stage. */
@@ -610,32 +639,105 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 
   li { position: absolute; top: 0; left: 0; }
   li[hidden] { display: none; }
-  button { padding: 2px 9px 3px; border-radius: 3px; background: var(--signal); color: var(--ground); cursor: pointer; font-size: 0.8125rem; font-weight: 600; pointer-events: auto; transform: translate(-50%, -100%); white-space: nowrap; }
+  li[data-lit] { z-index: 1; }
+  button { padding: 2px 9px 3px; border-radius: 3px; background: var(--signal); color: var(--ground); cursor: pointer; font-size: 0.8125rem; font-weight: 600; pointer-events: auto; transform: translate(-50%, -100%); transform-origin: 0 100%; transition: scale 0.25s var(--settle), background 0.2s ease; white-space: nowrap; }
+  &[data-large] button { font-size: 0.9375rem; }
+  :is(li[data-lit] button, button:hover) { background: #ffc42e; color: #182a4a; scale: 1.2; }
 }
 
-[data-part="place"] {
+/* Next to the open map: where to go */
+[data-part="places"] {
   position: absolute;
-  top: calc(var(--bar) + 12px);
-  bottom: 78px;
+  top: calc(var(--bar) + 8px);
   left: var(--edge);
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: min(25rem, 100% - 2 * var(--edge));
-  height: fit-content;
-  max-height: calc(100% - var(--bar) - 90px);
-  padding: 24px;
+  width: min(22rem, 100% - 2 * var(--edge));
+  max-height: calc(100% - var(--bar) - var(--dock) - 8px);
+  padding: 20px;
   overflow-y: auto;
-  border: 2px solid var(--signal);
-  border-radius: 4px;
-  background: var(--ground);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-28px);
+  transition: opacity 0.3s ease, transform 0.6s var(--settle), visibility 0.3s;
+
+  &[data-shown] { opacity: 1; visibility: visible; transform: none; }
+  h1 { font-size: 2.25rem; }
+  > p { line-height: 1.4; }
+  ol { display: flex; flex-direction: column; gap: 4px; }
+  li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 4px 12px 4px 8px; border-radius: 10px; cursor: pointer; text-align: left; }
+  li button:hover { background: color-mix(in oklab, var(--ink), transparent 90%); }
+  li button[aria-current] { background: var(--ink); color: var(--ground); }
+  li strong { font-weight: 700; }
+  li span { margin-left: auto; font-size: 0.875rem; line-height: 1.2; text-align: right; }
+}
+
+/* Where the visitor is */
+[data-part="status"] {
+  position: absolute;
+  top: calc(var(--bar) + 8px);
+  left: var(--edge);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(25rem, 100% - 2 * var(--edge));
+  max-height: calc(100% - var(--bar) - var(--dock) - 8px);
+  pointer-events: none;
+
+  > * { max-width: 100%; }
+  :is(button, article) { pointer-events: auto; }
+}
+[data-part="here"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  padding: 9px 10px 9px 16px;
+  cursor: pointer;
+  text-align: left;
+  transition: opacity 0.3s ease, transform 0.5s var(--settle);
+
+  strong { font-family: var(--type-display); font-size: 1.25rem; font-variation-settings: "wdth" 106, "wght" 820; line-height: 1.1; }
+  span { font-size: 0.875rem; }
+  small { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px 0 6px; border-radius: 8px; background: color-mix(in oklab, var(--ground), transparent 82%); font-size: 0.875rem; font-weight: 700; }
+  &:hover small { background: var(--ground); color: var(--ink); }
+  small kbd { min-width: 22px; min-height: 22px; border-width: 1.5px; border-radius: 5px; font-size: 0.75rem; }
+}
+[data-part="quest"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 20rem;
+  padding: 12px 16px;
+
+  header { display: flex; align-items: center; gap: 8px; }
+  h2 { font-weight: 700; }
+  p { font-size: 0.9375rem; }
+  footer { display: flex; align-items: center; gap: 12px; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  progress { flex: 1; min-width: 0; height: 8px; }
+  strong { min-width: 3.6em; padding: 1px 8px; border-radius: 6px; background: #ffc42e; color: #182a4a; text-align: center; }
+  [data-part="close"]:hover { background: color-mix(in oklab, var(--ground), transparent 80%); }
+}
+@starting-style { [data-part="here"] { opacity: 0; transform: translateX(-20px); } }
+
+/* The card of a place. It opens only when the visitor asks. */
+[data-part="place"] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-height: 0;
+  padding: 22px;
+  overflow-y: auto;
+  outline: none;
   transition: opacity 0.35s ease, transform 0.6s var(--settle);
 
-  > button { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; cursor: pointer; }
-  > button:hover { background: color-mix(in oklab, var(--ink), transparent 90%); }
-  > button svg { width: 20px; height: 20px; }
-  > p:first-of-type { padding-right: 36px; color: var(--signal); font-size: 0.875rem; font-weight: 700; }
-  h2 { font-family: var(--type-display); font-size: clamp(1.75rem, 3vw, 2.5rem); font-variation-settings: "wdth" 108, "wght" 800; line-height: 1; }
+  > [data-part="close"] { position: absolute; top: 8px; right: 8px; margin: 0; }
+  > p:first-of-type { padding-right: 40px; color: var(--signal); font-size: 0.875rem; font-weight: 700; }
+  h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); }
   dl { display: flex; flex-direction: column; gap: 10px; }
   dt { font-weight: 700; line-height: 1.3; }
   dd { font-size: 0.9375rem; line-height: 1.4; }
@@ -648,17 +750,18 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 :is([data-part="explore"], [data-part="descent"]) progress {
   border: 0;
   appearance: none;
-  background: color-mix(in oklab, var(--ink), transparent 85%);
+  background: color-mix(in oklab, currentColor, transparent 80%);
 
-  &::-webkit-progress-bar { background: color-mix(in oklab, var(--ink), transparent 85%); }
-  &::-webkit-progress-value { background: var(--signal); transition: width 0.25s linear; }
-  &::-moz-progress-bar { background: var(--signal); }
+  &::-webkit-progress-bar { background: transparent; }
+  &::-webkit-progress-value { background: var(--bar-tint, var(--signal)); transition: width 0.25s linear; }
+  &::-moz-progress-bar { background: var(--bar-tint, var(--signal)); }
 }
+:is([data-part="quest"], [data-part="panel"]) { --bar-tint: #ffc42e; }
 
-/* The small map, with the visitor as an arrow. */
+/* The small map, with the visitor as an arrow. It is a button for the large one. */
 [data-part="radar"] {
   position: absolute;
-  top: calc(var(--bar) + 12px);
+  top: calc(var(--bar) + 8px);
   right: var(--edge);
   display: flex;
   flex-direction: column;
@@ -666,44 +769,37 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   align-items: flex-end;
   width: 190px;
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.4s ease;
+  visibility: hidden;
+  transition: opacity 0.4s ease, visibility 0.4s;
 
-  &[data-on] { opacity: 1; }
-  > div { position: relative; container-type: size; width: 100%; aspect-ratio: 624 / 440; overflow: clip; border: 2px solid var(--signal); border-radius: 4px; background: color-mix(in oklab, #1fa9c9, transparent 35%); }
+  &[data-on] { opacity: 1; visibility: visible; }
+  > button { position: relative; container-type: size; width: 100%; aspect-ratio: 624 / 440; overflow: clip; border: 2px solid var(--ink); border-radius: 12px; background: color-mix(in oklab, #1fa9c9, transparent 25%); cursor: pointer; transition: transform 0.4s var(--settle); }
+  > button:hover { transform: scale(1.04); }
   canvas { width: 100%; height: 100%; image-rendering: pixelated; }
   b { position: absolute; top: -6px; left: -6px; width: 12px; height: 12px; border: 2px solid #182a4a; border-radius: 50%; background: #ffc42e; }
   b[hidden] { display: none; }
-  i { position: absolute; top: -8px; left: -6px; width: 12px; height: 16px; background: #f0383e; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
-  p { padding: 4px 6px 4px 12px; border-radius: 8px; background: #182a4a; color: #fff6e0; font-size: 0.8125rem; white-space: nowrap; }
-  strong { margin-left: 4px; padding: 1px 8px; border-radius: 5px; background: #ffc42e; color: #182a4a; font-variant-numeric: tabular-nums; }
+  button i { position: absolute; top: -8px; left: -6px; width: 12px; height: 16px; background: #f0383e; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
+  > p { display: flex; gap: 6px; }
+  > p > span { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 9px; background: var(--ink); color: var(--ground); font-size: 0.875rem; font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+  > p span span { position: absolute; width: 1px; height: 1px; overflow: clip; clip-path: inset(50%); }
+  svg { width: 16px; height: 16px; }
 }
+[data-part="coin"] { width: 13px; height: 13px; border-radius: 3px; background: #ffc42e; }
 
-/* The hint, or the running game */
+/* The running game */
 [data-part="panel"] {
   position: absolute;
-  top: calc(var(--bar) + 12px);
+  top: calc(var(--bar) + 8px);
   left: 50%;
   display: flex;
   align-items: center;
   gap: 16px;
-  max-width: min(34rem, 100% - 2 * var(--edge));
   padding: 9px 18px;
-  border-radius: 11px;
-  background: var(--ink);
-  color: var(--ground);
   font-weight: 600;
-  line-height: 1.3;
   pointer-events: none;
-  text-align: center;
   transform: translateX(-50%);
+  white-space: nowrap;
 
-  &[hidden] { display: none; }
-  /* A hint stays above the button, away from the card. */
-  &:not([data-game]) { top: auto; bottom: 156px; }
-  &[data-game] { white-space: nowrap; }
-  &[data-quest] { width: max-content; text-align: left; }
-  small { flex: none; min-width: 3.4em; font-size: inherit; font-variant-numeric: tabular-nums; text-align: right; }
   strong { font-family: var(--type-display); font-size: 1.5rem; font-variation-settings: "wdth" 104, "wght" 850; font-variant-numeric: tabular-nums; }
   progress { width: 110px; height: 10px; }
   strong[data-tint] { display: flex; align-items: center; gap: 12px; }
@@ -712,15 +808,31 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   [data-tint="yellow"] { --tint: #ffc21a; }
   [data-tint="blue"] { --tint: #2747d8; }
   [data-tint="white"] { --tint: #f7fbff; }
-  [data-part="count"] { min-width: 1.4em; font-size: clamp(4rem, 12vw, 7rem); line-height: 1; animation: count 0.9s var(--settle); }
+  [data-part="count"] { min-width: 1.4em; font-size: clamp(4rem, 12vw, 7rem); line-height: 1; text-align: center; animation: count 0.9s var(--settle); }
 }
-[data-for="touch"] { display: none; }
 @keyframes count { from { opacity: 0; transform: scale(1.9); } }
 
-[data-part="act"] {
+/* Above the tools: a hint, and the button for the thing that is near */
+[data-part="prompt"] {
   position: absolute;
-  bottom: 88px;
-  left: 50%;
+  inset: auto var(--edge) var(--dock);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+[data-part="hint"] {
+  padding: 8px 16px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+
+  &[data-brief] { animation: fade 0.5s ease 8s forwards; }
+}
+@keyframes fade { to { opacity: 0; } }
+[data-for="touch"] { display: none; }
+[data-part="act"] {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -731,17 +843,37 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   color: #182a4a;
   cursor: pointer;
   font-weight: 700;
+  pointer-events: auto;
   white-space: nowrap;
-  transform: translateX(-50%);
   transition: opacity 0.2s ease, transform 0.45s var(--settle);
 }
-@starting-style { [data-part="act"] { opacity: 0; transform: translate(-50%, 18px); } }
-[data-part="explore"] kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding-inline: 8px; border: 2px solid currentColor; border-radius: 7px; font: inherit; font-size: 0.875rem; font-weight: 700; white-space: nowrap; }
+@starting-style { [data-part="act"] { opacity: 0; transform: translateY(18px); } }
+
+/* The tools: one bar, always at the same place */
+[data-part="toolbar"] {
+  position: absolute;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--ground);
+  transform: translateX(-50%);
+
+  button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding-inline: 16px; border-radius: 11px; cursor: pointer; font-size: 0.9375rem; font-weight: 600; transition: background 0.2s ease, color 0.2s ease; }
+  button:hover { background: color-mix(in oklab, var(--ink), transparent 90%); }
+  button[aria-pressed="true"],
+  [data-part="explore"]:has(#explore-missions:popover-open) & button[popovertarget="explore-missions"],
+  [data-part="explore"]:has(#explore-help:popover-open) & button[popovertarget="explore-help"] { background: var(--ink); color: var(--ground); }
+  button[aria-checked="false"] { color: color-mix(in oklab, var(--ink), var(--ground) 30%); }
+  svg { width: 19px; height: 19px; }
+}
 
 /* The stick for a thumb */
 [data-part="stick"] {
   position: absolute;
-  bottom: 88px;
+  bottom: var(--dock);
   left: var(--edge);
   display: none;
   align-items: center;
@@ -757,31 +889,35 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   i { width: 54px; height: 54px; border-radius: 14px; background: var(--ink); pointer-events: none; }
 }
 
-[data-part="help"] {
-  inset: auto var(--edge) 88px auto;
-  width: min(25rem, 100vw - 2 * var(--edge));
-  max-height: calc(100dvh - 180px);
-  padding: 22px;
+/* Missions and help: above the button that opens them */
+[data-part="drawer"] {
+  inset: auto 0 calc(82px + env(safe-area-inset-bottom));
+  width: min(27rem, 100vw - 2 * var(--edge));
+  max-height: calc(100dvh - var(--bar) - 100px);
+  margin-inline: auto;
+  padding: 20px;
   overflow-y: auto;
-  border: 2px solid var(--signal);
-  border-radius: 4px;
-  background: var(--ground);
-  color: var(--ink);
   font-size: 0.9375rem;
   line-height: 1.45;
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.25s ease, transform 0.5s var(--settle), display 0.5s allow-discrete, overlay 0.5s allow-discrete;
 
-  &:popover-open { display: flex; flex-direction: column; gap: 14px; }
-  h2 { font-family: var(--type-display); font-size: 1.5rem; font-variation-settings: "wdth" 104, "wght" 800; line-height: 1; }
-  ol { display: flex; flex-direction: column; gap: 8px; }
-  li button { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 10px 14px; border-radius: 11px; background: color-mix(in oklab, var(--ground), var(--lift) 55%); cursor: pointer; text-align: left; }
-  li button:hover { background: color-mix(in oklab, var(--ground), var(--lift) 85%); }
-  li button[aria-current] { outline: 2px solid var(--signal); }
-  li small { display: flex; align-items: center; gap: 6px; color: var(--signal); font-size: 0.875rem; font-weight: 600; }
+  &:popover-open { display: flex; flex-direction: column; gap: 14px; opacity: 1; transform: none; }
+  h2 { font-size: 1.5rem; }
+  ol { display: flex; flex-direction: column; gap: 6px; }
+  li button { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 10px 14px; border-radius: 11px; background: color-mix(in oklab, var(--ink), transparent 92%); cursor: pointer; text-align: left; }
+  li button:hover { background: color-mix(in oklab, var(--ink), transparent 84%); }
+  li button[aria-current] { background: var(--ink); color: var(--ground); }
+  li small { display: flex; align-items: center; gap: 6px; font-size: 0.875rem; font-weight: 700; }
   li svg { width: 16px; height: 16px; }
-  dl { display: flex; flex-direction: column; gap: 7px; }
+  dl { display: flex; flex-direction: column; gap: 6px; }
   dl > div { display: flex; align-items: center; gap: 12px; }
   dt { flex: none; width: 76px; }
+  footer { display: flex; gap: 22px; }
+  footer > * { padding-block: 8px; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 }
+@starting-style { [data-part="drawer"]:popover-open { opacity: 0; transform: translateY(24px); } }
 
 [data-part="scores"] {
   display: flex;
@@ -806,14 +942,10 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   margin: auto;
   padding: 26px;
   overflow-y: auto;
-  border: 2px solid var(--signal);
-  border-radius: 4px;
-  background: var(--ground);
-  color: var(--ink);
 
   &[open] { display: flex; flex-direction: column; gap: 14px; }
   &::backdrop { background: rgb(8 18 40 / 45%); }
-  h2 { font-family: var(--type-display); font-size: 2rem; font-variation-settings: "wdth" 104, "wght" 850; line-height: 1; }
+  h2 { font-size: 2rem; }
   h3 { font-size: 1.1875rem; font-weight: 700; line-height: 1.3; }
   &:has(img) { width: fit-content; max-width: min(52rem, 100vw - 40px); }
   img { width: auto; max-width: 100%; max-height: 58dvh; margin-inline: auto; border-radius: 4px; }
@@ -821,8 +953,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   menu { display: flex; flex-wrap: wrap; gap: 10px; }
 }
 
-/* For a photo only the drawing stays, with the buttons of the camera. */
-[data-part="explore"][data-photo] > :is(header, aside:not(:popover-open), nav, [data-part="tools"], [data-part="signs"], [data-part="stick"]) { visibility: hidden; }
+/* The camera */
 [data-part="camera"] {
   position: absolute;
   inset: auto 0 20px;
@@ -834,7 +965,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   padding-inline: var(--edge);
   pointer-events: none;
 
-  > p { padding: 8px 16px; border-radius: 11px; background: var(--ink); color: var(--ground); font-weight: 600; line-height: 1.3; }
+  > p { padding: 8px 16px; font-weight: 600; }
   button { pointer-events: auto; }
   svg { width: 20px; height: 20px; }
 }
@@ -923,20 +1054,18 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 
 /* On a phone the entries stack. What was already there keeps only its name. */
 @media (max-width: 899px) {
-  /* The map stays free below the card, for the thumb. */
-  [data-part="place"] { bottom: auto; max-height: 42%; padding: 18px 20px; }
   [data-part="site-footer"]:has([data-part="drop"]) > p { display: none; }
-  [data-part="radar"] { width: 104px; }
-  /* For the right thumb: only the pictures of the buttons. */
-  [data-part="tools"] button { justify-content: center; width: 48px; min-height: 48px; padding: 0; }
-  [data-part="tools"] button svg { width: 21px; height: 21px; }
-  [data-part="tools"] span { position: absolute; width: 1px; height: 1px; overflow: clip; clip-path: inset(50%); }
-  [data-part="radar"] p span { display: none; }
-  [data-part="radar"][data-behind] { opacity: 0; }
-  [data-part="panel"] { width: max-content; padding: 8px 12px; font-size: 0.875rem; }
-  [data-part="panel"]:not([data-game]) { bottom: 226px; }
-  [data-part="panel"][data-game] { left: var(--edge); flex-wrap: wrap; gap: 4px 12px; max-width: calc(100% - 2 * var(--edge) - 116px); text-align: left; transform: none; }
-  [data-part="signs"] button { padding: 0 5px 1px; font-size: 0.6875rem; }
+  [data-part="radar"] { width: 112px; }
+  [data-part="status"] { max-width: calc(100% - 2 * var(--edge) - 124px); }
+  [data-part="status"]:has(article) { max-width: none; }
+  [data-part="here"] { padding: 8px 8px 8px 12px; }
+  [data-part="here"] > span { display: none; }
+  [data-part="here"] strong { font-size: 1.0625rem; }
+  [data-part="quest"] { width: auto; padding: 10px 12px; }
+  [data-part="quest"] :is(h2, p) { font-size: 0.875rem; }
+  [data-part="panel"] { left: var(--edge); flex-wrap: wrap; gap: 4px 12px; max-width: calc(100% - 2 * var(--edge) - 124px); padding: 8px 12px; font-size: 0.875rem; transform: none; }
+  [data-part="signs"] button { padding: 0 6px 1px; font-size: 0.75rem; }
+  [data-part="signs"][data-large] button { font-size: 0.75rem; }
   [data-part="moments"] { display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; }
   [data-part="moment"][data-state] { position: relative; }
   /* On a low phone the text can reach the numbers of the canvas. */
@@ -979,15 +1108,57 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 
 @media (pointer: coarse) {
   [data-part="stick"][data-on] { display: flex; }
-  [data-part="act"] { right: var(--edge); left: auto; bottom: 146px; padding-inline: 18px; transform: none; }
-  [data-part="act"] kbd, [data-for="keys"] { display: none; }
+  /* The left thumb has the stick, the right thumb has the button. */
+  [data-part="prompt"] { left: calc(var(--edge) + 136px); align-items: flex-end; }
+  [data-part="act"] { padding-inline: 18px; }
+  [data-part="explore"] :is(kbd, [data-for="keys"], dl:has(kbd)) { display: none; }
+  [data-part="here"] small { padding-left: 12px; }
   [data-for="touch"] { display: inline; }
+}
+
+/* A phone on its side: the mission stands next to the place, and the list has three columns. */
+@media (max-height: 480px) and (orientation: landscape) {
+  [data-part="status"]:not(:has(article)) { flex-direction: row; width: auto; }
+  [data-part="status"] [data-part="quest"] { width: 19rem; gap: 4px; }
+  [data-part="places"] { width: min(24rem, 46%); padding: 12px; gap: 8px; }
+  [data-part="places"] h1 { font-size: 1.5rem; }
+  [data-part="explore"]:not([data-state="off"]) [data-part="places"] > p { display: none; }
+  [data-part="stick"] { width: 108px; height: 108px; }
+}
+@media (max-height: 480px) and (orientation: landscape), (max-width: 899px) and (orientation: portrait) {
+  [data-part="places"] ol { flex-flow: row wrap; gap: 6px; }
+  [data-part="places"] li { flex: 1 0 30%; }
+  [data-part="places"] li button { justify-content: center; padding: 4px; background: color-mix(in oklab, var(--ink), transparent 92%); font-size: 0.9375rem; text-align: center; }
+  [data-part="places"] li button[aria-current] { background: var(--ink); }
+  [data-part="places"] li :is(span, kbd) { display: none; }
+}
+
+/* On a tall window what the visitor reads comes from the lower edge, over the tools. */
+@media (max-width: 899px) and (orientation: portrait) {
+  [data-part="toolbar"] { right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); left: 12px; transform: none; }
+  [data-part="toolbar"] li { flex: 1; }
+  [data-part="toolbar"] button { flex-direction: column; gap: 3px; width: 100%; min-height: 54px; padding: 0; font-size: 0.75rem; line-height: 1.2; }
+  [data-part="explore"] { --dock: calc(88px + env(safe-area-inset-bottom)); }
+
+  [data-part="status"]:has(article) { inset: auto 0 0; z-index: 1; width: 100%; max-height: 56%; }
+  [data-part="place"], [data-part="drawer"] { border-width: 2px 0 0; border-radius: 20px 20px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  [data-part="drawer"] { inset: auto 0 0; width: 100%; max-width: none; max-height: 80dvh; }
+  @starting-style { [data-part="place"] { transform: translateY(60px); } }
+
+  [data-part="places"] { top: auto; right: 12px; bottom: var(--dock); left: 12px; width: auto; max-height: 52%; padding: 16px; transform: translateY(28px); }
+  [data-part="places"] h1 { font-size: 1.5rem; }
+  [data-part="places"] > p { font-size: 0.9375rem; }
+  [data-part="explore"] > img { left: 0; width: 100%; height: 56%; mask-image: linear-gradient(to top, transparent, #000 12%); }
 }
 
 @media (min-width: 1120px) {
   [data-part="site-header"] > nav:not([popover]) { display: flex; }
   [data-part="mark"]:has(+ nav) { margin-right: 0; }
   [data-part="menu-open"] { display: none; }
+}
+@media (max-width: 899px) {
+  [data-part="back"] { justify-content: center; width: 44px; padding: 0; }
+  [data-part="back"] span { position: absolute; width: 1px; height: 1px; overflow: clip; clip-path: inset(50%); }
 }
 @media (max-width: 480px) {
   [data-part="site-header"] { gap: 8px; }

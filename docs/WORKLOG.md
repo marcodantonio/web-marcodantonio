@@ -15,6 +15,7 @@
 - Took the map out of the header. A pull on the lower edge of the home page tears it, and the visitor falls to the map. The way back is the same in reverse. The fall holds the new preloader.
 - Added sounds, day and night that go on during the game, rain and storms, eruptions of the volcano, five missions about the projects, a photo mode, and the other visitors on the map (Durable Object `Crowd`, own Worker entry).
 - Checked every size, overlap and way of the map. The walker has real limits: no steep climbs, he slides down slopes and falls over edges. The pier, the gangway, the rails, the parked cars and the loudspeakers have the scale of a person. Trees do not grow into each other, rails stop the walker, boats keep free water, and roads are level.
+- Organized the controls of the map again. One bar has five tools, and the nine places are in the open map. The small map is a button. The card of a place opens only when the visitor asks. On a tall phone the texts come from the lower edge. The map fills the window: its header has one way back, and the help has the links of the footer.
 
 ## 2026-12-23 (cleanup and quality round)
 

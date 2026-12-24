@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { ArrowRight, X } from "lucide-react";
 import Scores from "@/components/explore/scores";
 import { skillGroups, siteProfile, socialLinks } from "@/content/site";
@@ -18,6 +19,7 @@ type PlaceCardProps = { id: PlaceId; onClose: () => void };
 export default function PlaceCard({ id, onClose }: PlaceCardProps) {
   const { lang, t } = useLanguage();
   const { name, spot, text } = t.explore.places[id];
+  const ref = useRef<HTMLElement>(null);
   const moment = (key: keyof typeof t.path.items) => ({ title: t.path.items[key].title, note: `${t.path.items[key].where}. ${t.path.items[key].when}` });
   const facts: Partial<Record<PlaceId, { title: string; note: string }[]>> = {
     projects: t.projects.items.map(({ title, short }) => ({ title, note: short })),
@@ -26,9 +28,12 @@ export default function PlaceCard({ id, onClose }: PlaceCardProps) {
     skills: skillGroups.map(({ category, skills }) => ({ title: t.skills.categories[category], note: skills.slice(0, 4).join(", ") })),
   };
 
+  // The visitor asked for the card, so the keyboard and the screen reader go to it.
+  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+
   return (
-    <article data-part="place" aria-labelledby="place-name">
-      <button type="button" aria-label={t.explore.close} onClick={onClose}><X aria-hidden="true" /></button>
+    <article ref={ref} data-part="place" tabIndex={-1} aria-labelledby="place-name">
+      <button type="button" data-part="close" aria-label={t.explore.close} onClick={onClose}><X aria-hidden="true" /></button>
       <p>{spot}</p>
       <h2 id="place-name">{name}</h2>
       <p data-part="copy">{text}</p>

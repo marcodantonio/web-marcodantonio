@@ -6,10 +6,9 @@ import { useLanguage } from "@/context/language-context";
 import { useTheme } from "@/context/theme-context";
 import { type Act, director } from "@/lib/descent/director";
 import { watchPull } from "@/lib/descent/pull";
-import { explorePath, homePath } from "@/lib/locale";
+import { explorePath, homePath, isExplore } from "@/lib/locale";
 import { prefersReducedMotion, useMotionSetting } from "@/lib/motion";
 
-const isMap = (path: string) => path === explorePath("it") || path === explorePath("en");
 const isHome = (path: string) => path === homePath("it") || path === homePath("en");
 
 /** Moves the page to the chapter of a link before anybody sees it. */
@@ -37,7 +36,7 @@ export default function Descent() {
   const pathRef = useRef(path);
   const hrefRef = useRef("");
   // A visitor can open the map directly: then the clouds are the first thing.
-  const [act, setAct] = useState<Act>(isMap(path) ? "wait" : "off");
+  const [act, setAct] = useState<Act>(isExplore(path) ? "wait" : "off");
 
   useEffect(() => {
     director.setTheme(theme);
@@ -48,7 +47,7 @@ export default function Descent() {
 
     pathRef.current = path;
 
-    if (isMap(path) && !isMap(before) && director.act === "off") {
+    if (isExplore(path) && !isExplore(before) && director.act === "off") {
       director.cloud();
     }
 
@@ -96,7 +95,7 @@ export default function Descent() {
           delete root.dataset.pull;
         }
       },
-    }, { still, first: isMap(pathRef.current) ? "wait" : "off" });
+    }, { still, first: isExplore(pathRef.current) ? "wait" : "off" });
 
     if (still) {
       return unmount;
@@ -122,10 +121,10 @@ export default function Descent() {
 
       const href = anchor.pathname + anchor.hash;
 
-      if (isHome(pathRef.current) && isMap(anchor.pathname)) {
+      if (isHome(pathRef.current) && isExplore(anchor.pathname)) {
         event.preventDefault();
         director.dive(href);
-      } else if (isMap(pathRef.current) && isHome(anchor.pathname)) {
+      } else if (isExplore(pathRef.current) && isHome(anchor.pathname)) {
         event.preventDefault();
         hrefRef.current = href;
         director.climb(href);

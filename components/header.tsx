@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Menu, Monitor, Moon, Sun, X } from "lucide-react";
+import { ArrowUp, Menu, Monitor, Moon, Sun, X } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import type { Lang } from "@/content/i18n";
 import { useLanguage } from "@/context/language-context";
 import { useTheme } from "@/context/theme-context";
-import { homePath } from "@/lib/locale";
+import { homePath, isExplore } from "@/lib/locale";
 import type { ThemePreference } from "@/lib/theme";
 
 const SECTIONS = ["about", "projects", "experience", "skills", "ask", "contact"] as const;
@@ -23,6 +23,7 @@ export default function Header({ translated }: { translated: boolean }) {
   const menuRef = useRef<HTMLElement>(null);
   const home = homePath(lang);
   const path = usePathname();
+  const onMap = isExplore(path);
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
@@ -52,14 +53,17 @@ export default function Header({ translated }: { translated: boolean }) {
       <header data-part="site-header">
         <a data-part="skip" href="#content">{t.controls.skip}</a>
         <a href={`${home}#home`} data-part="mark" aria-label="Marco D'Antonio, home">MD</a>
-        <nav aria-label={t.controls.sections}>
-          {SECTIONS.map((id) => (
-            <a key={id} href={`${home}#${id}`} aria-current={active === id ? "true" : undefined}>
-              {t.nav[id]}
-              {active === id && <motion.i layoutId="nav-mark" aria-hidden="true" />}
-            </a>
-          ))}
-        </nav>
+        {/* On the map the chapters have the names of the places, so only the way back stays. */}
+        {onMap ? <a href={`${home}#contact`} data-part="back"><ArrowUp aria-hidden="true" /><span>{t.explore.up}</span></a> : (
+          <nav aria-label={t.controls.sections}>
+            {SECTIONS.map((id) => (
+              <a key={id} href={`${home}#${id}`} aria-current={active === id ? "true" : undefined}>
+                {t.nav[id]}
+                {active === id && <motion.i layoutId="nav-mark" aria-hidden="true" />}
+              </a>
+            ))}
+          </nav>
+        )}
         {translated && (
           <fieldset data-part="switch">
             <legend>{t.controls.language}</legend>
@@ -81,7 +85,7 @@ export default function Header({ translated }: { translated: boolean }) {
             </button>
           ))}
         </fieldset>
-        <button type="button" data-part="menu-open" popoverTarget="menu" aria-label={t.controls.menu}><Menu aria-hidden="true" /></button>
+        {!onMap && <button type="button" data-part="menu-open" popoverTarget="menu" aria-label={t.controls.menu}><Menu aria-hidden="true" /></button>}
         <nav id="menu" ref={menuRef} data-part="menu" popover="auto" aria-label={t.controls.sections} data-lenis-prevent>
           <button type="button" popoverTarget="menu" popoverTargetAction="hide" aria-label={t.controls.close}><X aria-hidden="true" /></button>
           <ul>

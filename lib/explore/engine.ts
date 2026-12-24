@@ -58,7 +58,8 @@ type Options = {
   onLoad: (part: number) => void;
   /** Ends when the page has time for heavy work. */
   quiet: () => Promise<void>;
-  onPlace: (place: PlaceId | null) => void;
+  /** `chosen` is true when the visitor asked for this place, and false when he walks there. */
+  onPlace: (place: PlaceId | null, chosen: boolean) => void;
   onOverview: (on: boolean) => void;
   onHud: (hud: Hud) => void;
   onEnd: (game: Game, value: number) => void;
@@ -154,6 +155,8 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, flag
   let crossing: { seconds: number; from: Spot; to: Spot; aboard: boolean } | null = null;
   /** A quick trip: the blocks fly away here and come together there. */
   let trip: { to: PlaceId; seconds: number; left: boolean } | null = null;
+  /** The place that the visitor chose for a trip, until he is there. */
+  let chosen: PlaceId | null = null;
   /** Number of the place where the walker is, or -1. */
   let here = -1;
   let last = performance.now();
@@ -325,7 +328,8 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, flag
 
     if (next !== here) {
       here = next;
-      onPlace(PLACES[next] ?? null);
+      onPlace(PLACES[next] ?? null, next >= 0 && PLACES[next] === chosen);
+      chosen = next >= 0 ? null : chosen;
     }
   }
 
@@ -344,6 +348,7 @@ export async function createExplorer({ canvas, labels, stick, chart, arrow, flag
       walker.carry(0, 0, vehicle.at.x, vehicle.at.y + 0.6, vehicle.at.z, vehicle.angle);
     }
 
+    chosen = to;
     trip = { to, seconds: still ? FADE : 0, left: false };
     sound.play("whoosh");
     puffs.burst({ ...walker.at, colors: CUBES, count: 26, speed: 3, up: 11, size: 0.22, seconds: 1.2 });

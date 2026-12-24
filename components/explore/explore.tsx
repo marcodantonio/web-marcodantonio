@@ -1,13 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, Camera, CircleHelp, Flag, Map as MapIcon, Volume2, VolumeX } from "lucide-react";
+import { Users } from "lucide-react";
+import Help from "@/components/explore/help";
 import Hud from "@/components/explore/hud";
 import MissionEnd from "@/components/explore/mission-end";
 import Missions from "@/components/explore/missions";
 import Photo from "@/components/explore/photo";
 import PlaceCard from "@/components/explore/place-card";
+import Places from "@/components/explore/places";
 import Result from "@/components/explore/result";
+import Status from "@/components/explore/status";
+import Toolbar from "@/components/explore/toolbar";
 import { useLanguage } from "@/context/language-context";
 import { useTheme } from "@/context/theme-context";
 import { director } from "@/lib/descent/director";
@@ -16,9 +20,7 @@ import type { Explorer, Hud as HudState } from "@/lib/explore/engine";
 import type { MissionId } from "@/lib/explore/missions";
 import type { Game } from "@/lib/explore/scores";
 import { PLACES, type PlaceId } from "@/lib/explore/world";
-import { homePath } from "@/lib/locale";
 import { prefersReducedMotion, useMotionSetting } from "@/lib/motion";
-import { PHONE } from "@/lib/stage/config";
 import { INK, PALETTES, type Chapter } from "@/lib/stage/palette";
 
 /** Each place has the page colors of a chapter. */
@@ -29,9 +31,12 @@ const COLORS: Record<PlaceId, Chapter> = {
 /** The page takes this much of the red of the evening and of the volcano, in percent. White words need a darker page. */
 const RED = { light: { evening: 64, fire: 74 }, dark: { evening: 30, fire: 26 } };
 
+/** On a tall window the cards come from the lower edge. The style sheet has the same line. */
+const TALL = "(max-width: 899px) and (orientation: portrait)";
+
 /** The map of blocks, with a small Marco who walks on it. Without 3D, a picture and the same texts stay. */
 export default function Explore() {
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
   const { theme, preference, lend } = useTheme();
   const motionSetting = useMotionSetting();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -47,21 +52,26 @@ export default function Explore() {
   const [place, setPlace] = useState<PlaceId | null>(null);
   const [overview, setOverview] = useState(true);
   const [open, setOpen] = useState(false);
+  /** False until the first fall from the clouds ends. */
+  const [landed, setLanded] = useState(false);
+  const [hint, setHint] = useState<PlaceId | null>(null);
   const [sky, setSky] = useState<Sky | null>(null);
   const [mission, setMission] = useState<MissionId | null>(null);
   const [photo, setPhoto] = useState(false);
   const [sounds, setSounds] = useState(true);
-  const shown = open && !overview && !photo && !hud?.game ? place : null;
+  const walks = state === "on" && !overview && !photo;
+  const shown = open && !photo && !hud?.game && (walks || state === "off") ? place : null;
+  const chart = state === "off" ? !shown : overview && (landed || state === "loading");
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const labels = labelsRef.current;
     const stick = stickRef.current;
-    const chart = chartRef.current;
+    const radar = chartRef.current;
     const arrow = arrowRef.current;
     const flag = flagRef.current;
 
-    if (!canvas || !labels || !stick || !chart || !arrow || !flag) {
+    if (!canvas || !labels || !stick || !radar || !arrow || !flag) {
       return;
     }
 
@@ -69,7 +79,7 @@ export default function Explore() {
 
     import("@/lib/explore/engine")
       .then(({ createExplorer }) => createExplorer({
-        canvas, stick, chart, arrow, flag,
+        canvas, stick, chart: radar, arrow, flag,
         labels: Array.from(labels.children) as HTMLElement[],
         still: prefersReducedMotion(),
         // The last part is for the first drawing.
@@ -80,11 +90,14 @@ export default function Explore() {
         onDone: setMission,
         onSky: setSky,
         onPhoto: () => setPhoto(true),
-        onPlace: (next) => {
+        onPlace: (next, chosen) => {
           setPlace(next);
-          setOpen(next !== null);
+          setOpen(chosen);
         },
-        onOverview: setOverview,
+        onOverview: (on) => {
+          setOverview(on);
+          setLanded(true);
+        },
       }))
       .then((engine) => {
         if (cancelled) {
@@ -113,6 +126,7 @@ export default function Explore() {
       setHud(null);
       setPlace(null);
       setOverview(true);
+      setLanded(false);
       setSky(null);
       setPhoto(false);
     };
@@ -144,21 +158,50 @@ export default function Explore() {
   const leavePhoto = useCallback(() => setPhoto(false), []);
 
   useEffect(() => {
-    // The card covers the left side, or the upper half on a phone.
-    const wide = window.innerWidth >= PHONE;
+    const tall = window.matchMedia(TALL);
+    /** Moves the middle of the drawing to the part that stays free. */
+    const shift = () => {
+      const covers = shown !== null || (chart && landed);
 
-    engineRef.current?.setShift(wide && (shown || overview) ? (shown ? 200 : 90) : 0, wide ? 0 : window.innerHeight * (shown ? 0.2 : 0.04));
-  }, [shown, overview, state]);
+      engineRef.current?.setShift(covers && !tall.matches ? 190 : 0, covers && tall.matches ? window.innerHeight * -0.19 : 0);
+    };
+
+    shift();
+    tall.addEventListener("change", shift);
+
+    return () => tall.removeEventListener("change", shift);
+  }, [shown, chart, landed, state]);
+
+  useEffect(() => {
+    const onKey = ({ code, target, repeat, metaKey, ctrlKey, altKey }: KeyboardEvent) => {
+      // Fields and open dialogs keep their keys.
+      if (repeat || metaKey || ctrlKey || altKey || (target as Element).closest?.("input, dialog") || document.querySelector(":popover-open, dialog[open]")) {
+        return;
+      }
+
+      if (code === "KeyI" && walks) {
+        setOpen(!open);
+      } else if (code === "Escape" && shown) {
+        setOpen(false);
+      } else if (code === "Escape" && chart && landed) {
+        engineRef.current?.setOverview(false);
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+
+    return () => window.removeEventListener("keydown", onKey);
+  }, [walks, open, shown, chart, landed]);
 
   const go = (id: PlaceId) => {
+    setHint(null);
+
     if (engineRef.current) {
       engineRef.current.go(id);
     } else {
       setPlace(id);
-      setOverview(false);
+      setOpen(true);
     }
-
-    setOpen(true);
   };
 
   return (
@@ -166,47 +209,40 @@ export default function Explore() {
       <canvas ref={canvasRef} aria-hidden="true" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {state === "off" && <img src="/explore/map.webp" alt={t.explore.picture} />}
-      {/* The buttons under the map do the same, so these are for the pointer only. */}
-      <ul ref={labelsRef} data-part="signs" aria-hidden="true">
-        {PLACES.map((id) => <li key={id} hidden><button type="button" tabIndex={-1} onClick={() => go(id)}>{t.explore.places[id].name}</button></li>)}
+      {/* The list of the places does the same, so these are for the pointer only. */}
+      <ul ref={labelsRef} data-part="signs" data-large={overview || undefined} aria-hidden="true">
+        {PLACES.map((id) => <li key={id} hidden data-lit={hint === id || undefined}><button type="button" tabIndex={-1} onClick={() => go(id)}>{t.explore.places[id].name}</button></li>)}
       </ul>
-      <header data-state={shown || (state === "on" && !overview) ? "away" : undefined}>
-        <h1 data-part="title">{t.explore.title}</h1>
-        <p data-part="copy" role="status">{state === "off" ? t.explore.off : t.explore.sub}</p>
-      </header>
-      <aside data-part="radar" data-on={(state === "on" && !overview) || undefined} data-behind={shown ? "" : undefined}>
-        <div aria-hidden="true"><canvas ref={chartRef} /><b ref={flagRef} hidden /><i ref={arrowRef} /></div>
-        {hud && <p><span>{t.explore.coins}</span> <strong>{hud.coins}/{hud.whole}</strong></p>}
-        {hud && hud.crowd > 1 && <p><span>{t.explore.crowd}</span> <strong>{hud.crowd}</strong></p>}
+      <Places shown={chart} off={state === "off"} here={place} onGo={go} onHint={setHint} onClose={() => engineRef.current?.setOverview(false)} />
+      <div data-part="status">
+        {shown
+          ? <PlaceCard key={shown} id={shown} onClose={() => setOpen(false)} />
+          : walks && hud && !hud.game && <Status place={place} quest={hud.quest} onRead={() => setOpen(true)} onStop={() => engineRef.current?.setMission(null)} />}
+      </div>
+      <aside data-part="radar" data-on={walks || undefined} aria-label={t.explore.map}>
+        <button type="button" aria-label={t.explore.enlarge} onClick={() => engineRef.current?.setOverview(true)}><canvas ref={chartRef} /><b ref={flagRef} hidden /><i ref={arrowRef} /></button>
+        {hud && (
+          <p>
+            <span title={t.explore.coins}><i data-part="coin" aria-hidden="true" /><span>{t.explore.coins}</span>{hud.coins}/{hud.whole}</span>
+            {hud.crowd > 1 && <span title={t.explore.crowd}><Users aria-hidden="true" /><span>{t.explore.crowd}</span>{hud.crowd}</span>}
+          </p>
+        )}
       </aside>
-      <div ref={stickRef} data-part="stick" data-on={(state === "on" && !overview) || undefined} aria-hidden="true"><i /></div>
-      {hud && !overview && !photo && <Hud hud={hud} onAct={() => engineRef.current?.act()} />}
+      <div ref={stickRef} data-part="stick" data-on={(walks && !shown) || undefined} aria-hidden="true"><i /></div>
+      {hud && walks && <Hud hud={hud} onAct={() => engineRef.current?.act()} />}
+      {state !== "loading" && (
+        <Toolbar
+          plays={state === "on"} overview={overview} sounds={sounds}
+          onMap={() => engineRef.current?.setOverview(!overview)}
+          onPhoto={() => setPhoto(true)}
+          onSound={() => { engineRef.current?.toggleSound(); setSounds(!sounds); }}
+        />
+      )}
+      <Missions now={hud?.quest?.id ?? null} done={hud?.done ?? []} onPick={(id) => engineRef.current?.setMission(id)} />
+      <Help />
+      {photo && <Photo onTake={() => engineRef.current?.photograph() ?? Promise.resolve(null)} onLeave={leavePhoto} />}
       {result && <Result {...result} onClose={() => setResult(null)} onAgain={() => { setResult(null); engineRef.current?.act(); }} />}
       {mission && <MissionEnd id={mission} onClose={() => setMission(null)} />}
-      {photo && <Photo onTake={() => engineRef.current?.photograph() ?? Promise.resolve(null)} onLeave={leavePhoto} />}
-      <Missions now={hud?.quest?.id ?? null} done={hud?.done ?? []} onPick={(id) => engineRef.current?.setMission(id)} />
-      <aside id="explore-help" popover="auto" data-part="help" aria-labelledby="help-title">
-        <h2 id="help-title">{t.explore.help.title}</h2>
-        <dl>{t.explore.help.keys.map(([key, does]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{does}</dd></div>)}</dl>
-        <p>{t.explore.help.touch}</p>
-        <p>{t.explore.help.goals}</p>
-      </aside>
-      <section aria-live="polite">{shown && <PlaceCard id={shown} onClose={() => setOpen(false)} />}</section>
-      {state === "on" && (
-        <menu data-part="tools">
-          <li><button type="button" popoverTarget="explore-missions"><Flag aria-hidden="true" /><span>{t.explore.missions.title}</span></button></li>
-          <li><button type="button" onClick={() => setPhoto(true)}><Camera aria-hidden="true" /><span>{t.explore.photo.title}</span></button></li>
-          <li><button type="button" aria-pressed={sounds} onClick={() => { engineRef.current?.toggleSound(); setSounds(!sounds); }}>{sounds ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}<span>{t.explore.sound}</span></button></li>
-        </menu>
-      )}
-      <nav aria-label={t.explore.list}>
-        <a href={`${homePath(lang)}#contact`}><ArrowUp aria-hidden="true" />{t.explore.up}</a>
-        <button type="button" aria-pressed={overview} disabled={state !== "on"} onClick={() => engineRef.current?.setOverview(!overview)}><MapIcon aria-hidden="true" />{t.explore.map}</button>
-        {PLACES.map((id) => (
-          <button key={id} type="button" aria-current={!overview && place === id ? "location" : undefined} disabled={state === "loading"} onClick={() => go(id)}>{t.explore.places[id].name}</button>
-        ))}
-        <button type="button" popoverTarget="explore-help"><CircleHelp aria-hidden="true" />{t.explore.help.title}</button>
-      </nav>
     </main>
   );
 }
