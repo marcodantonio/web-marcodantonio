@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-24 (package updates)
+
+- Updated all packages for security fixes: Next.js 16.5, React 19.3, three 0.188, the Cloudflare adapter and wrangler. ESLint stays on 9 and TypeScript on 6, because the lint tools of Next.js do not accept the next major versions.
+- The TypeScript target is ES2017, because the build refuses ES5.
+
 ## 2026-12-23 (explore page)
 
 - Added `/esplora` and `/en/explore`: the archipelago in the block style of the site. The buildings are the Blender models of the earlier 3D game, cut into blocks of 20 cm. The map is 1.5 MB, and the game was 75 MB.
