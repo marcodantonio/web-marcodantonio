@@ -7,6 +7,8 @@ import { gsap } from "@/lib/gsap";
 import { stageSignal } from "@/lib/stage/signal";
 
 const BOXES = 12;
+/** Height of a label in pixels. */
+const LABEL = 22;
 const SKILLS = skillGroups.flatMap(({ skills }) => skills);
 
 /** Detection boxes that follow objects of the 3D stage, with a live confidence. */
@@ -25,6 +27,8 @@ export default function Tracker() {
 
     const follow = (time: number) => {
       const fresh = time - read > 0.35;
+      /** Labels in view. A label that covers another one stays hidden. */
+      const labels: { left: number; right: number; top: number }[] = [];
 
       boxes.forEach((box, i) => {
         const seen = stageSignal.seen[i];
@@ -43,6 +47,19 @@ export default function Tracker() {
         if (fresh || box.dataset.name !== key) {
           box.dataset.name = key;
           box.firstElementChild!.textContent = SKILLS[index] ?? `${name === "face" ? "Marco" : names.current[name]} ${(0.93 + Math.random() * 0.06).toFixed(2)}`;
+        }
+
+        if (fresh) {
+          const left = x - width / 2;
+          const top = y - height / 2;
+          const right = left + (box.firstElementChild as HTMLElement).offsetWidth;
+          const covers = labels.some((label) => left < label.right && right > label.left && Math.abs(top - label.top) < LABEL);
+
+          box.toggleAttribute("data-mute", covers);
+
+          if (!covers) {
+            labels.push({ left, right, top });
+          }
         }
       });
 

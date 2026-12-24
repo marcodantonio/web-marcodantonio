@@ -40,10 +40,12 @@ export default function Projects() {
       return;
     }
 
+    // The world changes halfway between two texts, also when one text is much longer.
+    const middle = window.innerHeight / 2;
     const gaps = Array.from(list.children, (node) => {
       const box = node.getBoundingClientRect();
 
-      return Math.abs(box.top + box.height / 2 - window.innerHeight / 2);
+      return Math.max(box.top - middle, middle - box.bottom, 0);
     });
 
     setActive(gaps.indexOf(Math.min(...gaps)));

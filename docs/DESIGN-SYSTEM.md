@@ -36,7 +36,7 @@ The header offers Auto, Light and Dark. Auto follows the system, also while the 
 
 - `--edge` is the side margin and `--bar` is the header height.
 - From 900px, text uses the left 47% and the shape uses the right side.
-- Below 900px, the shape is on top and the text rises over it.
+- Below 900px, the shape is on top and the text rises over it. A phone on its side (from 640px wide, at most 480px high) has the two columns.
 - Use flex.
 
 ## Do not reintroduce

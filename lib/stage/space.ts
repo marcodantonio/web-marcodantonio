@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ACROSS_AXIS, AWAY, BUSY, DISTANCE, FOV, PHONE, rowOf, ROWS, UP } from "@/lib/stage/config";
+import { ACROSS_AXIS, AWAY, BUSY, DISTANCE, FOV, PHONE, rowOf, ROWS, SIDEWAYS, UP } from "@/lib/stage/config";
 import { CHAPTERS } from "@/lib/stage/palette";
 import type { Face } from "@/lib/stage/pictures";
 import { createRoute } from "@/lib/stage/route";
@@ -12,6 +12,11 @@ import { ACROSS, WORLDS, worldShape } from "@/lib/stage/worlds";
 import type { Theme } from "@/lib/theme";
 
 type SpaceOptions = { theme: Theme; mask: Mask; skills: readonly number[]; face: Face; touch: boolean; flat: boolean; still: boolean };
+
+/** Width of an island for each pixel of its height on the screen. */
+const ISLAND = 1.6;
+/** Below this height the title and the text of the path scroll over the timeline (site.css). */
+const LOW = 600;
 
 /** The shapes, their places in the window, and the way from the body to the screen. Every other part reads it. */
 export function createSpace({ theme, mask, skills, face, touch, flat, still }: SpaceOptions) {
@@ -44,6 +49,19 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
 
   const center = (shape: number, x: number, y: number, z = 0) => uniforms.uCenters.value[shape].set(x, y, z);
 
+  /** The rows of pixels between the title of the projects and the highest project text. */
+  function freeRows() {
+    const list = document.querySelector<HTMLElement>('[data-part="projects"]');
+    const titles = Array.from(list?.querySelectorAll<HTMLElement>('[data-part="project"] > h3') ?? []);
+
+    // Where the projects are a normal list, their text scrolls over the island.
+    if (!list || !titles.length || getComputedStyle(titles[0].parentElement!).position !== "absolute") {
+      return null;
+    }
+
+    return { from: list.offsetTop, to: list.offsetTop + Math.min(...titles.map((title) => title.offsetTop)) };
+  }
+
   /** Fits every shape to the window. */
   function layout(width: number, height: number) {
     camera.aspect = width / height;
@@ -53,7 +71,7 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
 
     uniforms.uView.value.set(w, h);
     // On narrow screens the text covers the lower half, so shapes sit on top.
-    const tall = width < PHONE;
+    const tall = width < PHONE && !(width >= SIDEWAYS.width && height <= SIDEWAYS.height);
 
     Object.assign(view, { width, height, w, h, tall });
     const x = tall ? 0 : w * 0.23;
@@ -64,9 +82,9 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
     center(1, x * AWAY[1], y - (tall ? 0 : h * 0.02), -1);
     fit.face = room;
     store(1, portraitShape(count, room * 1.08, face));
-    // On a phone the timeline is wider than the screen and moves under the gate.
-    fit.time = tall ? w * 2.1 : w * 0.88;
-    fit.timeY = tall ? h * 0.2 : h * 0.13;
+    // On a phone the timeline is wider than the screen and moves under the gate. On a low phone the text needs room.
+    fit.time = tall ? Math.min(w * 2.1, h * 0.9) : w * 0.88;
+    fit.timeY = tall ? h * 0.225 : height < LOW ? 0 : h * 0.13;
     uniforms.uUnit.value = tall ? fit.time / 17 : Math.min(fit.time / 17, h * 0.082);
     store(3, trackShape(count, today, fit.time, uniforms.uUnit.value));
     center(4, (x + (tall ? 0 : w * 0.02)) * AWAY[4], y, -1);
@@ -84,11 +102,19 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
 
     uniforms.uFloor.value = tall ? -h * 0.11 : (foot / height - 0.5) * h * (1 - 1.6 / DISTANCE) + 0.1;
     store(6, maskShape(count, space.mask, tall ? w * 0.86 : w * 0.44));
-    const span = tall ? Math.min(w * 0.88, h * 0.46) : Math.min(w * 0.445, h * 0.84);
+    let span = tall ? Math.min(w * 0.88, h * 0.46) : Math.min(w * 0.445, h * 0.84);
 
-    fit.cell = span / ACROSS;
     fit.worldX = tall ? 0 : w * 0.235;
     fit.worldY = tall ? h * 0.17 : -h * 0.03;
+    const free = tall ? freeRows() : null;
+
+    // On a low phone the text leaves less room, so the island gets smaller.
+    if (free && (free.to - free.from) * ISLAND < (span * height) / h) {
+      span = ((free.to - free.from) * ISLAND * h) / height;
+      fit.worldY = (0.5 - (free.from + free.to) / 2 / height) * h;
+    }
+
+    fit.cell = span / ACROSS;
     center(2, fit.worldX * worldSide(), fit.worldY, -1);
 
     for (let world = 0; world < WORLDS; world++) {

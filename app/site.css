@@ -1060,13 +1060,14 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   [data-part="tracker"] > & { z-index: 0; transition: opacity 0.35s; }
   &[data-on] { opacity: 1; }
   &[data-edge="below"] span { top: 100%; bottom: auto; }
+  &[data-mute] span { visibility: hidden; }
 }
 
 /* On a phone the entries stack. What was already there keeps only its name. */
 @media (max-width: 899px) {
   [data-part="site-footer"]:has([data-part="drop"]) > p { display: none; }
   [data-part="radar"] { width: 112px; }
-  [data-part="status"] { max-width: calc(100% - 2 * var(--edge) - 124px); }
+  [data-part="status"] { max-width: calc(100% - 2 * var(--edge) - 136px); }
   [data-part="status"]:has(article) { max-width: none; }
   [data-part="here"] { padding: 8px 8px 8px 12px; }
   [data-part="here"] > span { display: none; }
@@ -1087,7 +1088,8 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   [data-part="moment"] [data-part="where"] { margin-bottom: 2px; }
 }
 
-@media (min-width: 900px) {
+/* Two columns. A phone on its side has them too. */
+@media (min-width: 900px), (min-width: 640px) and (max-height: 480px) {
 
   [data-part="sheet"] {
     justify-content: center;
@@ -1100,9 +1102,11 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   }
   [data-part="sheet"][data-side="right"] { margin-left: auto; padding: 18svh var(--edge) 18svh 0; }
   [data-chapter="contact"] [data-part="sheet"] { gap: 24px; min-height: calc(100svh - var(--foot)); padding-block: calc(var(--bar) + 1svh) 1svh; }
-  [data-part="moment"] { top: 51svh; bottom: auto; width: 27vw; }
-  [data-part="moment"][data-slot="1"] { left: 31.5vw; }
-  [data-part="moment"][data-slot="2"] { left: 63vw; }
+  /* The text starts below the years on the canvas: their middle is at 37%, and one block is 5.18vw or 8.2svh (space.ts). */
+  [data-part="moments"] { position: static; }
+  [data-part="moment"] { top: calc(39svh + 3.75 * min(5.18vw, 8.2svh)); bottom: auto; left: var(--edge); width: 28vw; }
+  [data-part="moment"][data-slot="1"] { left: calc(var(--edge) + 31.5vw); }
+  [data-part="moment"][data-slot="2"] { left: calc(var(--edge) + 63vw); }
   [data-part="skills"] { gap: 44px; }
   [data-part="portrait"] { top: 20svh; left: 73%; width: 34vw; }
 
@@ -1114,6 +1118,13 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   [data-part="stops"] span { display: block; margin-top: 8px; }
   [data-part="taste"] ol { display: flex; }
   [data-part="site-footer"] span { display: inline; }
+}
+
+@media (min-width: 900px) and (max-width: 1199px), (min-width: 900px) and (max-height: 760px) {
+  [data-part="moment"] { font-size: 0.9375rem; line-height: 1.4; }
+}
+@media (min-width: 640px) and (max-width: 899px) and (max-height: 480px) {
+  [data-part="project"] { width: 42vw; }
 }
 
 @media (pointer: coarse) {
@@ -1179,7 +1190,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   [data-part="switch"] button { width: 29px; }
 }
 
-/* Text comes in from the side where it stays. Browsers without scroll timelines show it at once. */
+/* Text comes in from the side where it stays, but never leaves the window. Browsers without scroll timelines show it at once. */
 [data-side] { --from: -1; }
 [data-side="right"] { --from: 1; }
 
@@ -1193,7 +1204,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
     }
   }
 }
-@keyframes arrive { from { opacity: 0; transform: translateX(calc(var(--from) * 16vw)) rotate(calc(var(--from) * 5deg)); } }
+@keyframes arrive { from { opacity: 0; transform: translate(calc(var(--from) * var(--edge) * 0.5), 56px) rotate(calc(var(--from) * 3deg)); } }
 
 /* No pinning when the visitor wants less motion, when the window is very short, without scripts, and on paper. */
 @media (prefers-reduced-motion: reduce), (max-height: 599px), (scripting: none), print {
@@ -1209,6 +1220,19 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   [data-chapter="path"] [data-part="pin"] { overflow: visible; }
   [data-part="moments"] { display: flex; flex-direction: column; gap: 36px; margin: 52svh calc(var(--edge) * -1) 0; padding: 44px var(--edge); border-radius: 32px 32px 0 0; background: var(--ground); }
   [data-part="moment"][data-state] { position: static; width: auto; max-width: 40em; opacity: 1; transform: none; }
+}
+
+@media (max-height: 599px) {
+  [data-part="pin"] { padding-block: calc(var(--bar) + 12px) 60px; }
+}
+/* The title of the projects stands over the first text, not over the island. A text leaves before the next one comes, because the island changes side. */
+@media (max-height: 599px) and (min-width: 900px), (max-height: 480px) and (min-width: 640px) {
+  [data-part="projects"] { gap: 60svh; }
+  [data-part="project"] { min-height: 0; padding-bottom: 0; }
+  [data-chapter="projects"] [data-part="pin"] > [data-part="title"] { margin-left: calc(100vw - 2 * var(--edge) - 33vw); }
+}
+@media (max-height: 480px) and (min-width: 640px) and (max-width: 899px) {
+  [data-chapter="projects"] [data-part="pin"] > [data-part="title"] { margin: 0 0 12px calc(100vw - 2 * var(--edge) - 42vw); }
 }
 
 @media (prefers-reduced-motion: reduce) {

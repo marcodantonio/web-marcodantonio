@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-12-24 (check of all screens)
+
+- Path: the text starts below the years of the canvas in every window. Before, it touched them on large windows and left the window on low ones.
+- Low phones: the islands and the timeline get smaller when the text needs the room.
+- A phone on its side has two columns, like a computer, so the text no longer runs over the islands. One project text leaves before the next one comes.
+- Text that comes in from a side stays inside the window.
+- A detection label that would cover another one stays hidden.
+
 ## 2026-12-24 (drones and birds)
 
 - A click on a drone brings an arm with a rifle from below: it shoots, and the drone explodes. A click on a bird brings a hand with seeds: the birds eat from it and fly away. Both pass in front of the text and also work without WebGL.

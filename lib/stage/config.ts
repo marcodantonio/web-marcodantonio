@@ -21,6 +21,8 @@ export const WORDS = "p, h1, h2, h3, li, dl, form";
 export const AWAY = CHAPTERS.map((name) => (TEXT_SIDE[name] === "left" ? 1 : -1));
 /** Below this width the text is a sheet over the lower half. The same number is in site.css. */
 export const PHONE = 900;
+/** A phone on its side is too low for that, so it has two columns too. The same sizes are in site.css. */
+export const SIDEWAYS = { width: 640, height: 480 };
 /** The project about computer vision. */
 export const VISION = 1;
 /** Shapes 1 to 6, then the worlds of projects 2 to 5. The first world has the row of shape 2. */
