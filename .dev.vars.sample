@@ -1,0 +1,7 @@
+# Local values. Copy this file to .dev.vars, which Git ignores. Never write a value here.
+# Resend key: sends the mail of the contact form.
+RESEND_API_KEY=
+# Turnstile secret. Development uses the public test secret of Cloudflare instead.
+TURNSTILE_SECRET_KEY=
+# Optional: another sender for the contact form.
+CONTACT_FROM_EMAIL=

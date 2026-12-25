@@ -105,7 +105,7 @@ See [ANIMATION-GUIDE.md](./ANIMATION-GUIDE.md).
 
 - Local development: `npm run dev`
 - Check: `npm run check`, then look at the page in the browser
-- Publish: `npm run deploy`. A push to `main` does the same on GitHub
+- Publish: see "Release" in the [README](../README.md)
 
 ## Explore page (`/esplora`, `/en/explore`)
 

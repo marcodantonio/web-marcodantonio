@@ -31,30 +31,56 @@ All web projects use the same layout, one folder for each topic:
 ```bash
 npm run dev       # Local development (port 3000)
 npm run dev:chat  # The same with the online model of the chat. It needs a Cloudflare login
-npm run check     # Code rules, types, build and tests
+npm run check     # Code rules, types, build and unit tests
 npm run format    # Writes the code in the common style
-npm test          # Only the tests
+npm test          # Only the unit tests
+npm run test:e2e  # Only the browser test, on the last build
+npm run verify:local # Everything: check and the browser test
 npm run build     # Production build
 npm run database  # Creates the tables of the local database
-npm run deploy    # Publishes on Cloudflare
+npm run deploy    # Publishes on Cloudflare. GitHub runs it, see Release
 npm run stats     # Report of the visits
 ```
 
-## Deploy
+## Release
 
-- GitHub Actions deploys on every push to `main` using `.github/workflows/deploy.yml`.
-- Set these GitHub repository secrets:
-  - `CLOUDFLARE_API_TOKEN`
-  - `CLOUDFLARE_ACCOUNT_ID`
-- Cloudflare custom domains for the Worker are listed in `worker/lib/hosts.ts`:
-  - `marcodantonio.it` (main address for search engines) and `www.marcodantonio.it`
-  - `marcodantonio.com` and `www.marcodantonio.com`
+Flow: a branch from `main`, a push, a pull request to `main`, a squash merge. The merge publishes the site.
+
+- The pre-push hook runs `npm run verify:local`: code rules, types, build, unit tests and the browser test. It needs Google Chrome.
+- The commit-msg hook accepts only Conventional Commits.
+
+The pipeline (`.github/workflows/deploy.yml`) runs `npm run deploy` and no tests:
+
+1. Writes the CV text of the chat again from the public PDF.
+2. Applies the new files of `migrations` to the online database.
+3. Builds and publishes the Worker.
+4. Checks all the addresses of `worker/lib/hosts.ts`: the page `/en` and an unknown page.
+
+Secrets:
+
+- GitHub has only `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+- The Worker secrets `RESEND_API_KEY` and `TURNSTILE_SECRET_KEY` are only on Cloudflare. A release keeps them. This command asks for the new value:
+
+  ```bash
+  npx cf workers secrets update NAME --worker web-portfolio --type secret_text
+  ```
+
+- Local values are in `.dev.vars`, which Git ignores. Copy `.dev.vars.sample` to start.
+
+Rollback:
+
+```bash
+npx cf workers deployments list --worker web-portfolio
+npx cf workers deployments create --worker web-portfolio --strategy percentage --versions '[{"version_id":"ID","percentage":100}]'
+```
+
+A rollback does not undo migrations.
+
+## Addresses
+
+- The main address for search engines is `marcodantonio.it`.
 - The Turnstile widget on Cloudflare must list both domains, or the chat and the contact form fail there.
 - The server chooses the language only on `/`: first the cookie `lang`, then the language of the browser. A browser that does not prefer Italian goes to `/en`.
-- Worker runtime secrets now only need the email and Turnstile keys:
-  - `RESEND_API_KEY`
-  - `TURNSTILE_SECRET_KEY`
-- `workers.dev` and Preview URLs are disabled for this Worker in `cloudflare.config.ts`.
 
 ## Core sections (anchor nav)
 

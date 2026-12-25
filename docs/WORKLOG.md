@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-25 (release flow)
+
+- A pull request to `main` is the only way to publish. The Mac runs all the tests before a push, and GitHub only publishes and checks the four addresses. See "Release" in the README.
+- Added a browser test: errors, sideways scroll, language and theme on the home page and the map.
+- The CV text of the chat goes to the file that the Worker reads. After the move to `worker/modules`, the script wrote a file that nothing used.
+
 ## 2026-12-25 (Astro)
 
 - Moved the site from Next.js to Astro, with the same page, 3D and motion. The pages are static files now, and a small Worker answers the API. OpenNext and wrangler are gone: the site uses `cf`.

@@ -35,11 +35,7 @@ npm run stats -- --local
 
 ## Online use
 
-The database is `db-prod-marcodantonio`. After a new file in `migrations`, update its tables before the deploy:
-
-```bash
-npx cf d1 migrations apply 9b5be4e6-4646-4caf-9866-edd6d8c27365 --dir migrations
-```
+The database is `db-prod-marcodantonio`. A release applies the new files of `migrations`.
 
 Read the report of the last 30 days. The console of D1 in the Cloudflare dashboard also accepts the queries of `scripts/visits-report.sql`.
 

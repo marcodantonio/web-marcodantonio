@@ -37,7 +37,7 @@ Language is passed explicitly from the UI (`lang: "it" | "en"`) to the API, then
 ## Knowledge sources
 
 - `knowledgeDocuments` in `worker/modules/personai.ts`: profile, projects, work and studies, skills, CV
-- `worker/modules/cv-text.ts`: rewritten from the PDF before each deploy
+- `worker/modules/cv-text.ts`: rewritten from the PDF by each release
 
 ## Update flow
 
@@ -45,7 +45,7 @@ When content changes (CV, projects, bio):
 
 1. Update `src/i18n/` or `src/site.ts`
 2. Run: `npm run check`
-3. redeploy: `npm run deploy`
+3. Release: see the [README](../README.md)
 
 ## Model
 

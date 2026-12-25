@@ -1,0 +1,13 @@
+version: 2
+# A limit of 0 stops the weekly version updates. Security updates still arrive.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

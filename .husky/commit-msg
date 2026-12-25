@@ -1,0 +1,6 @@
+# Conventional Commits: <type>(<scope>): <subject>
+if ! head -1 "$1" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|chore|build|ci)(\(.+\))?!?: .{1,100}$'; then
+  echo 'The first line must be: <type>(<scope>): <subject>'
+  echo 'Types: feat, fix, docs, style, refactor, perf, test, chore, build, ci'
+  exit 1
+fi

@@ -130,6 +130,6 @@ Knowledge sources:
 
 ```bash
 npm run dev          # Local development (port 3000)
-npm run check        # Types, build and tests
-npm run deploy       # Publishes on Cloudflare
+npm run check        # Types, build and unit tests
+npm run verify:local # The same and the browser test
 ```
