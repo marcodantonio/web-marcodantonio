@@ -49,7 +49,7 @@ Flow: a branch from `main`, a push, a pull request to `main`, a squash merge. Th
 - The pre-push hook runs `npm run verify:local`: code rules, types, build, unit tests and the browser test. It needs Google Chrome.
 - The commit-msg hook accepts only Conventional Commits.
 
-The pipeline (`.github/workflows/deploy.yml`) runs `npm run deploy` and no tests:
+The pipeline is Cloudflare Workers Builds, connected to this repository by login. It runs `npm run deploy` and no tests. GitHub shows the result as a check on the commit; the log is in Cloudflare, in the Worker, under Builds.
 
 1. Writes the CV text of the chat again from the public PDF.
 2. Applies the new files of `migrations` to the online database.
@@ -58,7 +58,7 @@ The pipeline (`.github/workflows/deploy.yml`) runs `npm run deploy` and no tests
 
 Secrets:
 
-- GitHub has only `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+- GitHub has none. The build token `Cloudflare Worker for GitHub` is in Cloudflare. Besides its default rights it needs D1 Edit, Queues Edit and Zone Read.
 - The Worker secrets `RESEND_API_KEY` and `TURNSTILE_SECRET_KEY` are only on Cloudflare. A release keeps them. This command asks for the new value:
 
   ```bash

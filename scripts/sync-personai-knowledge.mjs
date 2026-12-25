@@ -11,14 +11,17 @@ const cvSourceUrl = 'https://raw.githubusercontent.com/marcodantonio/curriculum/
 const outputPath = path.join(rootDir, 'worker', 'modules', 'cv-text.ts')
 
 function normalizeText(text) {
-  return text
-    .replace(/Cell:\s*\+?[0-9 ][0-9 ]+\s*/gi, 'Cell: [redacted] ')
-    .replace(/\n--\s*\d+\s+of\s+\d+\s*--\s*$/i, '')
-    .replace(/\r\n/g, '\n')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .replace(/[ \t]{2,}/g, ' ')
-    .trim()
+  return (
+    text
+      // This file is public and goes to the model, so no phone number may reach it.
+      .replace(/\s*\|?\s*\+\d[\d .()-]{7,}\d/g, '')
+      .replace(/\n--\s*\d+\s+of\s+\d+\s*--\s*$/i, '')
+      .replace(/\r\n/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim()
+  )
 }
 
 async function main() {

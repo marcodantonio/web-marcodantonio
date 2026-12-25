@@ -25,10 +25,9 @@ The user-facing promise: ask anything about Marco's experience, skills, projects
 
 1. Knowledge documents come from the English dictionary, `src/site.ts` and the CV text
 2. All of them go into the prompt. They are small, about 10 KB
-3. Phone numbers are removed first
-4. Prompt built with `messages` format (system + user) + `response_format: { type: "json_schema" }`
-5. Cloudflare Workers AI (`@cf/google/gemma-4-26b-a4b-it`) returns `{ "answer": "..." }`
-6. JSON parsed with fallback to raw text
+3. Prompt built with `messages` format (system + user) + `response_format: { type: "json_schema" }`
+4. Cloudflare Workers AI (`@cf/google/gemma-4-26b-a4b-it`) returns `{ "answer": "..." }`
+5. JSON parsed with fallback to raw text
 
 ## Language
 
@@ -37,7 +36,7 @@ Language is passed explicitly from the UI (`lang: "it" | "en"`) to the API, then
 ## Knowledge sources
 
 - `knowledgeDocuments` in `worker/modules/personai.ts`: profile, projects, work and studies, skills, CV
-- `worker/modules/cv-text.ts`: rewritten from the PDF by each release
+- `worker/modules/cv-text.ts`: rewritten from the PDF by each release, without phone numbers
 
 ## Update flow
 

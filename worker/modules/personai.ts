@@ -56,11 +56,8 @@ const knowledgeDocuments: KnowledgeDocument[] = [
   { title: 'CV', content: generatedCvText },
 ]
 
-/** Everything the assistant knows. It is small enough to send whole. Phone numbers stay private. */
-const context = knowledgeDocuments
-  .map((document) => `## ${document.title}\n${document.content}`)
-  .join('\n\n')
-  .replace(/\s*\|?\s*\+\d[\d .()-]{7,}\d/g, '')
+/** Everything the assistant knows. It is small enough to send whole. */
+const context = knowledgeDocuments.map((document) => `## ${document.title}\n${document.content}`).join('\n\n')
 
 // The structured shape we expect from the model.
 type PersonAIResponse = { answer: string }
