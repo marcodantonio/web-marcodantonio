@@ -33,7 +33,7 @@ export function createQuest({ world, scene, puffs, onStep, onDone }: QuestOption
   scene.add(light)
 
   function spotOf({ id, step }: { id: MissionId; step: number }) {
-    const [x, z] = STEPS[id][step]
+    const [x, z] = STEPS[id][step]!
 
     return heightAt(world, x, z) < 0
       ? { x, z, y: 0, reach: WIDE }

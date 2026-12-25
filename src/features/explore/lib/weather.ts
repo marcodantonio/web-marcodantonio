@@ -24,7 +24,7 @@ export function createWeather({ scene, onThunder }: WeatherOptions) {
   const geometry = new THREE.InstancedBufferGeometry()
 
   geometry.setIndex(box.index)
-  geometry.setAttribute('position', box.attributes.position)
+  geometry.setAttribute('position', box.getAttribute('position'))
   geometry.setAttribute(
     'aDrop',
     new THREE.InstancedBufferAttribute(Float32Array.from({ length: DROPS * 3 }, Math.random), 3)

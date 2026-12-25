@@ -39,7 +39,7 @@ const knowledgeDocuments: KnowledgeDocument[] = [
     content: projects.items
       .map(
         ({ title, description, role, output }, i) =>
-          `${title}\n${description}\nRole: ${role}\nOutcome: ${output}\nStack: ${projectTags[i].join(', ')}`
+          `${title}\n${description}\nRole: ${role}\nOutcome: ${output}\nStack: ${(projectTags[i] ?? []).join(', ')}`
       )
       .join('\n\n'),
   },
@@ -114,7 +114,7 @@ function parseStructuredResponse(raw: string): string {
   //    Extract everything after "answer": " and unescape JSON sequences.
   const truncated = raw.match(/"answer"\s*:\s*"([\s\S]+)/)
   if (truncated) {
-    let text = truncated[1]
+    let text = truncated[1]!
     text = text
       .replace(/"\s*\}?\s*$/, '')
       .replace(/\\n/g, '\n')
@@ -168,7 +168,7 @@ async function answerQuestion(question: string, lang: Lang, AI: Env['AI']): Prom
   }
 }
 
-const refuse = (error: ErrorCode, status: number, headers?: HeadersInit) =>
+const refuse = (error: ErrorCode, status: number, headers: HeadersInit = {}) =>
   Response.json({ error }, { status, headers })
 
 /** The chat about Marco. */

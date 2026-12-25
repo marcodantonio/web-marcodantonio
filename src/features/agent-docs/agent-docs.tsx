@@ -8,7 +8,7 @@ const FILES = [
 ]
 
 /** One list of names with their meaning. */
-function Facts({ items }: { items: readonly { name: string; href?: string; text: string }[] }) {
+function Facts({ items }: { items: readonly { name: string; href?: string | undefined; text: string }[] }) {
   return (
     <dl>
       {items.map(({ name, href, text }) => (

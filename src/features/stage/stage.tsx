@@ -25,7 +25,7 @@ function paintPage(theme: Theme, chapter: Chapter) {
 }
 
 /** The 3D body behind the whole page, and the link between scroll and scene. */
-export default function Stage({ word: fixed }: { word?: string }) {
+export default function Stage({ word: fixed }: { word?: string | undefined }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const frontRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<Engine | null>(null)
@@ -44,8 +44,14 @@ export default function Stage({ word: fixed }: { word?: string }) {
 
   useEffect(() => {
     const chapters = Array.from(document.querySelectorAll<HTMLElement>('main [data-chapter]'))
+    const [opening] = chapters
+
+    if (!opening) {
+      return
+    }
+
     // A page can show one chapter alone, for example the 404 page.
-    const first = CHAPTERS.indexOf(chapters[0].dataset.chapter as Chapter)
+    const first = CHAPTERS.indexOf(opening.dataset.chapter as Chapter)
 
     const measure = () => {
       const middle = window.innerHeight / 2
@@ -62,7 +68,7 @@ export default function Stage({ word: fixed }: { word?: string }) {
         0,
         boxes.findLastIndex((box) => box.top <= middle)
       )
-      const chapter = chapters[at].dataset.chapter as Chapter
+      const chapter = chapters[at]!.dataset.chapter as Chapter
 
       if (chapter !== stageSignal.chapter) {
         stageSignal.chapter = chapter
@@ -72,7 +78,7 @@ export default function Stage({ word: fixed }: { word?: string }) {
       let group = -1
       let nearest = Infinity
 
-      for (const node of chapters[at].querySelectorAll<HTMLElement>('[data-group]')) {
+      for (const node of chapters[at]!.querySelectorAll<HTMLElement>('[data-group]')) {
         const box = node.getBoundingClientRect()
         const gap = Math.abs(box.top + box.height / 2 - middle)
 

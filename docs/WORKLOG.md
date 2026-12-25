@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-25 (code rules)
+
+- TypeScript checks the site and the Worker with the flags of Astro "strictest". An indexed read can be missing, so the code proves the value or handles it.
+- ESLint checks the accessibility of `.astro` files too, not only of `.tsx`.
+- The theme is `data-theme` on `html`. It was the class `dark`, the last class of the site.
+
 ## 2026-12-25 (release flow)
 
 - A pull request to `main` is the only way to publish. The Mac runs all the tests before a push, and GitHub only publishes and checks the four addresses. See "Release" in the README.

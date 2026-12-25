@@ -95,13 +95,13 @@ export function createCrowd(scene: Scene) {
     const [x, y, z, turn] = other.step
     const far = Math.hypot(x - other.x, z - other.z)
     const part = far > JUMP ? 1 : 1 - Math.exp(-seconds * 8)
-    const before = [other.x, other.z]
+    const [beforeX, beforeZ] = [other.x, other.z]
 
     other.x += (x - other.x) * part
     other.y += (y - other.y) * part
     other.z += (z - other.z) * part
     other.turn += nearTurn(turn - other.turn) * part
-    const moved = far > JUMP ? 0 : Math.hypot(other.x - before[0], other.z - before[1])
+    const moved = far > JUMP ? 0 : Math.hypot(other.x - beforeX, other.z - beforeZ)
 
     other.stride += moved * 1.7
     other.moving += (Number(moved > seconds * 0.6) - other.moving) * Math.min(1, seconds * 10)

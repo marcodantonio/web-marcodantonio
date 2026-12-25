@@ -34,7 +34,7 @@ const FIRE = ['#ffd23f', '#ff8f3f', '#ff4f3f', '#fff6d0'].map((hex) => new THREE
 const SMOKE = ['#5b6785', '#7f8aa6', '#a9b2c8'].map((hex) => new THREE.Color(hex))
 const SHELL = ['#f7fbff', '#1d2f52', '#ffb01f', '#2df3ff'].map((hex) => new THREE.Color(hex))
 const CRUMBS = ['#ffc21a', '#d98a2b', '#fff0c2'].map((hex) => new THREE.Color(hex))
-const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
+const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!
 
 /** The arm of the visitor. It comes from below, in front of the text, and shoots the drone or feeds the birds. */
 export function createArm(scene: THREE.Scene, space: Space, visitors: Visitors) {
@@ -68,7 +68,7 @@ export function createArm(scene: THREE.Scene, space: Space, visitors: Visitors) 
   gun.visible = hand.visible = false
   loose.count = 0
   loose.frustumCulled = false
-  loose.setColorAt(0, FIRE[0])
+  loose.setColorAt(0, FIRE[0]!)
   scene.add(gun, hand, loose)
   ;[rifle, palm, heap, forearm, loose].forEach((mesh) => mesh.layers.set(FRONT))
 
@@ -161,7 +161,7 @@ export function createArm(scene: THREE.Scene, space: Space, visitors: Visitors) 
 
   /** A bird flies to its place on the hand, eats, and leaves the window. */
   function invite(bird: Guest, seat: number) {
-    const [x, z] = SEATS[seat]
+    const [x, z] = SEATS[seat]!
     const meal = between(2, 3.2)
     const exit = new THREE.Vector3(Math.sign(x) * between(7, 10), between(4, 7), -between(1, 3))
     let eats = 0
@@ -259,7 +259,7 @@ export function createArm(scene: THREE.Scene, space: Space, visitors: Visitors) 
 
   function updateBits(delta: number) {
     for (let i = bits.length - 1; i >= 0; i--) {
-      const bit = bits[i]
+      const bit = bits[i]!
 
       bit.age += delta
 

@@ -36,8 +36,8 @@ export function readStep(text: unknown): Step | null {
       step.every(
         (value, i) =>
           typeof value === 'number' &&
-          value >= LIMITS[i][0] &&
-          value <= LIMITS[i][1] &&
+          value >= LIMITS[i]![0] &&
+          value <= LIMITS[i]![1] &&
           (i < 4 || Number.isInteger(value))
       )
 

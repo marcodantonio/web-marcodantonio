@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Look, Scene } from '@/features/explore/lib/scene'
+import type { PartId } from '@/features/explore/lib/world'
 
 /** Meters of one block of a person. */
 export const BLOCK = 0.1
@@ -21,9 +22,14 @@ export type Pose = {
 
 /** One person of blocks. Returns what puts all parts at the feet, turned like the body. */
 export function createFigure(scene: Scene, look: Look) {
-  const [setBody, setArmL, setArmR, setLegL, setLegR] = (['body', 'armL', 'armR', 'legL', 'legR'] as const).map(
-    (part) => scene.flock(part, 1, look)
-  )
+  const flock = (part: PartId) => scene.flock(part, 1, look)
+  const [setBody, setArmL, setArmR, setLegL, setLegR] = [
+    flock('body'),
+    flock('armL'),
+    flock('armR'),
+    flock('legL'),
+    flock('legR'),
+  ]
   const [part, spot, joint, euler] = [
     new THREE.Quaternion(),
     new THREE.Vector3(),

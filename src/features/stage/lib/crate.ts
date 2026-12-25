@@ -46,12 +46,14 @@ function createChute(box: THREE.BufferGeometry) {
   const silk = new THREE.MeshStandardMaterial({ roughness: 0.5 })
   const cloth = new THREE.InstancedMesh(box, silk, spots.length)
   const edge = 2.9 * CLOTH
-  const cords = [
-    [1, 1],
-    [1, -1],
-    [-1, 1],
-    [-1, -1],
-  ].flatMap(([x, z]) => [x * edge, CORD, z * edge, x * 0.4, 0, z * 0.4])
+  const cords = (
+    [
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ] as const
+  ).flatMap(([x, z]) => [x * edge, CORD, z * edge, x * 0.4, 0, z * 0.4])
   const lines = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(cords, 3))
   const rope = new THREE.LineBasicMaterial({ color: '#182a4a' })
   const cordage = new THREE.LineSegments(lines, rope)
@@ -88,7 +90,7 @@ function createChute(box: THREE.BufferGeometry) {
     /** Takes another canopy than the last one. */
     change() {
       look = (look + 1 + Math.floor(Math.random() * (CANOPIES.length - 1))) % CANOPIES.length
-      spots.forEach(({ far, wedge }, i) => cloth.setColorAt(i, color.set(CANOPIES[look](far, wedge, noise(i + 11)))))
+      spots.forEach(({ far, wedge }, i) => cloth.setColorAt(i, color.set(CANOPIES[look]!(far, wedge, noise(i + 11)))))
       cloth.instanceColor!.needsUpdate = true
       pose(0)
     },
@@ -144,7 +146,7 @@ function drawSide(lit: boolean, sign: string) {
   const steel = lit ? '#000000' : '#182a4a'
 
   for (let i = 0; i < 5; i++) {
-    context.fillStyle = lit ? '#000000' : WOOD[i % 2 ? 0 : 2]
+    context.fillStyle = lit ? '#000000' : WOOD[i % 2 ? 0 : 2]!
     context.fillRect(0, i * 51.2, 256, 52)
     context.fillStyle = lit ? '#000000' : '#6d3c16'
     context.fillRect(0, i * 51.2, 256, 5)
@@ -170,7 +172,7 @@ function drawSide(lit: boolean, sign: string) {
     [241, 15],
     [15, 241],
     [241, 241],
-  ]) {
+  ] as const) {
     context.fillRect(x - 5, y - 5, 10, 10)
   }
 
@@ -217,7 +219,7 @@ export function createCrate(scene: THREE.Scene, onCoin: () => void) {
   for (let i = 0; i < PIECES; i++) {
     const colors = i % 2 ? FRUIT : WOOD
 
-    pieces.setColorAt(i, color.set(colors[Math.floor(noise(i) * colors.length)]))
+    pieces.setColorAt(i, color.set(colors[Math.floor(noise(i) * colors.length)]!))
   }
 
   pieces.castShadow = true
@@ -261,7 +263,7 @@ export function createCrate(scene: THREE.Scene, onCoin: () => void) {
     arrive(x: number, y: number, z: number, scale: number) {
       size = scale
       this.rest(x, y, z)
-      crate.material = skins[Math.floor(Math.random() * skins.length)]
+      crate.material = skins[Math.floor(Math.random() * skins.length)]!
       crate.visible = true
       turn = between(0, 6)
       stay = between(6, 15)
@@ -304,8 +306,8 @@ export function createCrate(scene: THREE.Scene, onCoin: () => void) {
         const angle = Math.random() * 6.283
         const push = between(2, 8)
 
-        place[i].copy(crate.position)
-        speed[i].set(Math.cos(angle) * push, between(3, 11), Math.sin(angle) * push * 0.6 + 2)
+        place[i]!.copy(crate.position)
+        speed[i]!.set(Math.cos(angle) * push, between(3, 11), Math.sin(angle) * push * 0.6 + 2)
       }
 
       return Math.random() < 0.5 ? 'birds' : 'fruit'
@@ -408,9 +410,9 @@ export function createCrate(scene: THREE.Scene, onCoin: () => void) {
         age += delta
 
         for (let i = 0; i < PIECES; i++) {
-          speed[i].y -= 24 * delta
-          place[i].addScaledVector(speed[i], delta)
-          dummy.position.copy(place[i])
+          speed[i]!.y -= 24 * delta
+          place[i]!.addScaledVector(speed[i]!, delta)
+          dummy.position.copy(place[i]!)
           dummy.rotation.set(age * 7 * (noise(i) - 0.5), age * 9 * (noise(i + 7) - 0.5), age * 8 * (noise(i + 3) - 0.5))
           dummy.scale.setScalar(size * (0.14 + noise(i + 2) * 0.2) * Math.min(1, (2 - age) * 2))
 

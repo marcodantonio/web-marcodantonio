@@ -33,7 +33,7 @@ export function freeSpot(
       )
     )
 
-  return spots.length ? spots[Math.floor(random() * spots.length)] : null
+  return spots.length ? spots[Math.floor(random() * spots.length)]! : null
 }
 
 const pen = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
@@ -126,7 +126,7 @@ export function findLedge(chapter: string, size: number, room: number): Ledge | 
     return null
   }
 
-  const { element } = surfaces[spot.at]
+  const { element } = surfaces[spot.at]!
   const box = element.getBoundingClientRect()
   // The crate stands on the letters under it. A small letter is lower than a capital.
   const inset = element.matches(TEXT)

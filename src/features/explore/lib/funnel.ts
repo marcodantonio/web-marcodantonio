@@ -1,12 +1,12 @@
 import * as THREE from 'three'
 import { funnelFragment, funnelVertex } from '@/features/explore/lib/shader'
-import { OPEN_SEA, TILE } from '@/features/explore/lib/world'
+import { OPEN_SEA, type Plan, TILE } from '@/features/explore/lib/world'
 
 /** Meters of one block of water. The slope between two blocks is always less. */
 const LONG = 7
 
 /** The funnel in the sea: one long block for each tile that the flat sea leaves open. The shader moves them. */
-export function createFunnel([x, z, radius]: readonly number[], uniforms: Record<string, THREE.IUniform>) {
+export function createFunnel([x, z, radius]: Plan['whirl'], uniforms: Record<string, THREE.IUniform>) {
   const box = new THREE.BoxGeometry(TILE, LONG, TILE).translate(0, -LONG / 2, 0)
   const geometry = new THREE.InstancedBufferGeometry()
   const spots: number[] = []

@@ -7,9 +7,8 @@ const FOOT = 0.085
 export function takePhoto({ copyTo }: Scene, canvas: HTMLCanvasElement): Promise<Blob | null> {
   const paper = document.createElement('canvas')
   const context = paper.getContext('2d')!
-  const { ground, ink } = Object.fromEntries(
-    ['ground', 'ink'].map((name) => [name, getComputedStyle(document.documentElement).getPropertyValue(`--${name}`)])
-  )
+  const styles = getComputedStyle(document.documentElement)
+  const [ground, ink] = [styles.getPropertyValue('--ground'), styles.getPropertyValue('--ink')]
 
   Object.assign(paper, { width: canvas.width, height: canvas.height })
   const { width, height } = paper

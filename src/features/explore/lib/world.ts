@@ -105,7 +105,12 @@ export type World = {
 
 export function readWorld(file: ArrayBuffer): World {
   const head = 32
-  const [wide, deep, paints, parts, faces, seaWide, seaDeep, letters] = new Uint32Array(file, 0, head / 4)
+  // The view always holds eight numbers: a shorter file throws here.
+  const [wide = 0, deep = 0, paints = 0, parts = 0, faces = 0, seaWide = 0, seaDeep = 0, letters = 0] = new Uint32Array(
+    file,
+    0,
+    head / 4
+  )
   const table = new Uint32Array(file, head, parts * 3)
   let at = head + parts * 12
   const take = (size: number) => new Uint8Array(file, (at += size) - size, size)
@@ -123,23 +128,23 @@ export function readWorld(file: ArrayBuffer): World {
     })
   }
 
-  const steps = [take(faces), take(faces), take(faces), take(faces)]
-  const looks = [take(faces), take(faces), take(faces), take(faces)]
+  const steps = [take(faces), take(faces), take(faces), take(faces)] as const
+  const looks = [take(faces), take(faces), take(faces), take(faces)] as const
   const allSpots = new Uint32Array(faces)
   const allLooks = new Uint8Array(faces * 4)
 
   // The file holds the step from one face to the next, byte by byte, because that packs well.
   for (let i = 0, spot = 0; i < faces; i++) {
-    spot += steps[0][i] | (steps[1][i] << 8) | (steps[2][i] << 16) | (steps[3][i] << 24)
+    spot += steps[0][i]! | (steps[1][i]! << 8) | (steps[2][i]! << 16) | (steps[3][i]! << 24)
     allSpots[i] = spot
 
     for (let n = 0; n < 4; n++) {
-      allLooks[i * 4 + n] = looks[n][i]
+      allLooks[i * 4 + n] = looks[n]![i]!
     }
   }
 
   const chunks = Array.from({ length: parts }, (_, i) => {
-    const [id, start, count] = table.subarray(i * 3, i * 3 + 3)
+    const [id = 0, start = 0, count = 0] = table.subarray(i * 3, i * 3 + 3)
 
     return { id, spots: allSpots.slice(start, start + count), looks: allLooks.slice(start * 4, (start + count) * 4) }
   })
@@ -175,7 +180,7 @@ const middleOf = (column: number) => (column + 0.5) * COLUMN
 export function heightAt({ wide, deep, walk }: World, x: number, z: number): number {
   const [i, k] = [columnOf(x), columnOf(z)]
 
-  return i < 0 || k < 0 || i >= wide || k >= deep ? -1 : walk[k * wide + i] - 1
+  return i < 0 || k < 0 || i >= wide || k >= deep ? -1 : walk[k * wide + i]! - 1
 }
 
 /** True where the ground is too steep to stand on. */
@@ -248,7 +253,7 @@ export function canSail({ wide, deep, sail }: World, x: number, z: number): bool
 export function topAt({ wide, deep, tops }: World, x: number, z: number): number {
   const [i, k] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)]
 
-  return i < 0 || k < 0 || i >= wide / 2 || k >= deep / 2 ? 0 : tops[(k * wide) / 2 + i] * CELL
+  return i < 0 || k < 0 || i >= wide / 2 || k >= deep / 2 ? 0 : tops[(k * wide) / 2 + i]! * CELL
 }
 
 /** The free point nearest to a point, up to `reach` meters away. */
@@ -270,7 +275,7 @@ export function nearestFree(world: World, x: number, z: number, reach = 6): Poin
   return best
 }
 
-const AROUND = [
+const AROUND: Point[] = [
   [1, 0],
   [-1, 0],
   [0, 1],
@@ -294,7 +299,8 @@ export function findWay(world: World, from: Point, to: Point): Point[] {
   const { wide, deep } = world
   const cost = new Float32Array(wide * deep).fill(Infinity)
   const before = new Int32Array(wide * deep).fill(-1)
-  const [start, goal] = [from, to].map(([x, z]) => columnOf(z) * wide + columnOf(x))
+  const placeOf = ([x, z]: Point) => columnOf(z) * wide + columnOf(x)
+  const [start, goal] = [placeOf(from), placeOf(to)]
   const pointOf = (at: number): Point => [middleOf(at % wide), middleOf(Math.floor(at / wide))]
   /** Columns to visit, in rings of the same cost. */
   const rings: number[][] = [[start]]
@@ -306,7 +312,7 @@ export function findWay(world: World, from: Point, to: Point): Point[] {
 
   for (let ring = 0; ring < rings.length && cost[goal] === Infinity; ring++) {
     for (const now of rings[ring] ?? []) {
-      if (Math.round(cost[now] * 2) !== ring) {
+      if (Math.round(cost[now]! * 2) !== ring) {
         continue
       }
 
@@ -324,9 +330,9 @@ export function findWay(world: World, from: Point, to: Point): Point[] {
         }
 
         const next = now + dz * wide + dx
-        const total = cost[now] + (dx && dz ? 1.5 : 1) + (besideWall(step) ? 0.5 : 0)
+        const total = cost[now]! + (dx && dz ? 1.5 : 1) + (besideWall(step) ? 0.5 : 0)
 
-        if (total < cost[next]) {
+        if (total < cost[next]!) {
           cost[next] = total
           before[next] = now
           ;(rings[Math.round(total * 2)] ??= []).push(next)
@@ -337,7 +343,7 @@ export function findWay(world: World, from: Point, to: Point): Point[] {
 
   const way: Point[] = []
 
-  for (let now = goal; now !== start; now = before[now]) {
+  for (let now = goal; now !== start; now = before[now]!) {
     if (now < 0) {
       return []
     }

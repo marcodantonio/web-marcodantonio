@@ -19,9 +19,11 @@ const SCREEN = Uint8Array.from({ length: 1025 }, (_, i) =>
 )
 const names = new Map<number, string>()
 
+const stepOf = (value: number) => SCREEN[Math.min(1024, Math.max(0, Math.round(value * 1024)))]! & 0xfc
+
 /** The name of a linear color. Few names, so the canvas reads each one only once. */
 function nameOf(r: number, g: number, b: number) {
-  const [x, y, z] = [r, g, b].map((value) => SCREEN[Math.min(1024, Math.max(0, Math.round(value * 1024)))] & 0xfc)
+  const [x, y, z] = [stepOf(r), stepOf(g), stepOf(b)]
   const key = (x << 16) | (y << 8) | z
   let name = names.get(key)
 
@@ -89,16 +91,16 @@ export function createSketch(canvas: HTMLCanvasElement, front: HTMLCanvasElement
       const shine = Math.min(1, Math.max(glow[0], glow[1])) * 0.85
 
       for (let k = 0; k < 3; k++) {
-        boxes[box + k] = at[k]
-        boxes[box + 3 + k] = (axes[k] * wide) / 2
-        boxes[box + 6 + k] = (axes[3 + k] * wide) / 2
-        boxes[box + 9 + k] = (axes[6 + k] * deep) / 2
-        boxes[box + 12 + k] = THREE.MathUtils.lerp(pose.color[k] * (1 - dark * [0.4, 0.32, 0.05][k]), glow[k], shine)
-        boxes[box + 15 + k] = glow[k] * (0.4 + dark * 0.8)
+        boxes[box + k] = at[k]!
+        boxes[box + 3 + k] = (axes[k]! * wide) / 2
+        boxes[box + 6 + k] = (axes[3 + k]! * wide) / 2
+        boxes[box + 9 + k] = (axes[6 + k]! * deep) / 2
+        boxes[box + 12 + k] = THREE.MathUtils.lerp(pose.color[k]! * (1 - dark * [0.4, 0.32, 0.05][k]!), glow[k]!, shine)
+        boxes[box + 15 + k] = glow[k]! * (0.4 + dark * 0.8)
       }
 
       // The front decides the order, because the pillars of the face are long.
-      depths[used++] = at[2] + Math.abs(boxes[box + 11])
+      depths[used++] = at[2] + Math.abs(boxes[box + 11]!)
     }
   }
 
@@ -111,7 +113,7 @@ export function createSketch(canvas: HTMLCanvasElement, front: HTMLCanvasElement
 
     for (let axis = 0; axis < 3; axis++) {
       for (let k = 0; k < 3; k++) {
-        boxes[box + 3 + axis * 3 + k] = elements[axis * 4 + k] / 2
+        boxes[box + 3 + axis * 3 + k] = elements[axis * 4 + k]! / 2
       }
     }
 
@@ -175,7 +177,7 @@ export function createSketch(canvas: HTMLCanvasElement, front: HTMLCanvasElement
   function drawBox(index: number) {
     const box = index * STRIDE
     const pen = fronts.has(index) ? glass : context
-    const [x, y, z] = [boxes[box] - camera.position.x, boxes[box + 1] - camera.position.y, boxes[box + 2]]
+    const [x, y, z] = [boxes[box]! - camera.position.x, boxes[box + 1]! - camera.position.y, boxes[box + 2]!]
     const unit = unitAt(z)
     const [left, top] = [canvas.width / 2 + x * unit, canvas.height / 2 - y * unit]
     const picture = pictures.get(index)
@@ -186,7 +188,7 @@ export function createSketch(canvas: HTMLCanvasElement, front: HTMLCanvasElement
 
     for (let axis = 0; axis < 3; axis++) {
       const a = box + 3 + axis * 3
-      const [nx, ny, nz] = [boxes[a], boxes[a + 1], boxes[a + 2]]
+      const [nx, ny, nz] = [boxes[a]!, boxes[a + 1]!, boxes[a + 2]!]
       const long = nx * nx + ny * ny + nz * nz
       const facing = nx * -x + ny * -y + nz * (camera.position.z - z)
 
@@ -200,7 +202,7 @@ export function createSketch(canvas: HTMLCanvasElement, front: HTMLCanvasElement
       const lit = 0.58 + 0.8 * Math.max(0, (way * (nx * LAMP.x + ny * LAMP.y + nz * LAMP.z)) / Math.sqrt(long))
       const near = unitAt(z + way * nz)
       const [cx, cy] = [canvas.width / 2 + (x + way * nx) * near, canvas.height / 2 - (y + way * ny) * near]
-      const [bx, by, dx, dy] = [boxes[b] * near, -boxes[b + 1] * near, boxes[c] * near, -boxes[c + 1] * near]
+      const [bx, by, dx, dy] = [boxes[b]! * near, -boxes[b + 1]! * near, boxes[c]! * near, -boxes[c + 1]! * near]
 
       if (picture && (!picture.round || axis === 2)) {
         // On the sides of a crate, the y axis is the height of the picture.
@@ -226,9 +228,9 @@ export function createSketch(canvas: HTMLCanvasElement, front: HTMLCanvasElement
         pen.restore()
       } else if (!picture) {
         pen.fillStyle = nameOf(
-          boxes[box + 12] * lit + boxes[box + 15],
-          boxes[box + 13] * lit + boxes[box + 16],
-          boxes[box + 14] * lit + boxes[box + 17]
+          boxes[box + 12]! * lit + boxes[box + 15]!,
+          boxes[box + 13]! * lit + boxes[box + 16]!,
+          boxes[box + 14]! * lit + boxes[box + 17]!
         )
         pen.beginPath()
         pen.moveTo(cx - bx - dx, cy - by - dy)
@@ -260,7 +262,7 @@ export function createSketch(canvas: HTMLCanvasElement, front: HTMLCanvasElement
       context.clearRect(0, 0, canvas.width, canvas.height)
       drawCords()
       Array.from({ length: used }, (_, i) => i)
-        .sort((a, b) => depths[a] - depths[b])
+        .sort((a, b) => depths[a]! - depths[b]!)
         .forEach(drawBox)
       cost = cost * 0.95 + (performance.now() - start) * 0.05
 

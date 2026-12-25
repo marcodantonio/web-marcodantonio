@@ -28,7 +28,7 @@ export default function ElasticTitle({ text, id }: { text: string; id?: string }
       const widths = words.map((word) => word.getBoundingClientRect().width / size)
 
       words.forEach((word, i) => {
-        word.style.width = `${widths[i].toFixed(3)}em`
+        word.style.width = `${widths[i]!.toFixed(3)}em`
       })
       context = gsap.context(() => {
         gsap.fromTo(

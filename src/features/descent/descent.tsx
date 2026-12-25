@@ -79,7 +79,7 @@ export default function Descent() {
       {
         onAct: setAct,
         // Without the chapter: the page goes there when it is on screen.
-        onCover: (href) => navigation.push(href.split('#')[0]),
+        onCover: (href) => navigation.push(href.split('#')[0]!),
         onMeters(meters) {
           if (metersRef.current && barRef.current) {
             metersRef.current.textContent = String(meters)

@@ -49,7 +49,7 @@ export function createUniforms({ shapes, kinds, side, theme, still }: UniformOpt
     uView: { value: new THREE.Vector2(20, 12) },
     uPointer: { value: new THREE.Vector3(0, 0, 0) },
     uCenters: { value: Array.from({ length: 7 }, () => new THREE.Vector3()) },
-    uTurns: { value: TILT.map(([x, y], i) => new THREE.Vector3(x, y * AWAY[i], 0)) },
+    uTurns: { value: TILT.map(([x, y], i) => new THREE.Vector3(x, y * AWAY[i]!, 0)) },
     uPaints: { value: CHAPTERS.flatMap((name) => PAINTS[name].map((hex) => new THREE.Color(hex))) },
     uNight: { value: new THREE.Vector2(night, night) },
     uAgents: { value: Array.from({ length: AGENTS * 4 }, () => new THREE.Vector4()) },

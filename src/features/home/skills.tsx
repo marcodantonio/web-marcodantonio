@@ -35,7 +35,7 @@ export default function Skills() {
               <h3>{t.skills.categories[group.category] ?? group.category}</h3>
               <ul data-part="skill-list">
                 {group.skills.map((skill, at) => (
-                  <li key={skill} data-skill={starts[index] + at}>
+                  <li key={skill} data-skill={starts[index]! + at}>
                     {skill}
                   </li>
                 ))}

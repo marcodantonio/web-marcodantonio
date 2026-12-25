@@ -81,7 +81,9 @@ export function createFlight({ world, walker, puffs, still, onShot }: FlightOpti
       }
 
       const part = Math.min(1, (trip.seconds - FUSE) / AIR)
-      const [x, y, z] = from.map((start, i) => start + (to[i] - start) * part)
+      const x = from[0] + (to[0] - from[0]) * part
+      const y = from[1] + (to[1] - from[1]) * part
+      const z = from[2] + (to[2] - from[2]) * part
 
       walker.carry(seconds, time, x, y + 4 * ARC * part * (1 - part), z, side, part * Math.PI * 6)
 

@@ -48,7 +48,7 @@ export function createPuffs(scene: Scene, still: boolean) {
       for (let n = 0; n < (still ? 0 : count); n++) {
         const angle = Math.random() * Math.PI * 2
         const force = speed * (0.3 + Math.random() * 0.7)
-        const bit = bits[next]
+        const bit = bits[next]!
 
         bit.at.set(x, y, z)
         bit.speed.set(Math.cos(angle) * force, up * (0.4 + Math.random() * 0.6), Math.sin(angle) * force)
@@ -58,7 +58,7 @@ export function createPuffs(scene: Scene, still: boolean) {
           seconds: seconds * (0.7 + Math.random() * 0.6),
           falls,
         })
-        mesh.setColorAt(next, color.set(colors[n % colors.length]))
+        mesh.setColorAt(next, color.set(colors[n % colors.length]!))
         next = (next + 1) % MOST
       }
 

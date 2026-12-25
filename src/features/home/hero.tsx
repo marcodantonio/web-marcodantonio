@@ -29,7 +29,7 @@ function useElasticName() {
     const lengths = lines.map(() => 0)
     let visible = true
     const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting
+      visible = entry?.isIntersecting ?? visible
     })
 
     observer.observe(name)
@@ -38,7 +38,7 @@ function useElasticName() {
 
     lines.forEach(({ line, glyphs }, row) => {
       glyphs.forEach((glyph, i) => {
-        glyph.style.left = `${homes[row][i]}px`
+        glyph.style.left = `${homes[row]![i]}px`
       })
       line.dataset.live = 'true'
     })
@@ -80,8 +80,8 @@ function useElasticName() {
         const mean = bumps.reduce((sum, value) => sum + value, 0) / bumps.length
 
         glyphs.forEach((glyph, i) => {
-          const width = 50 + intro * (46 + (bumps[i] - mean) * 78)
-          const weight = 250 + intro * (470 + (bumps[i] - mean) * 260)
+          const width = 50 + intro * (46 + (bumps[i]! - mean) * 78)
+          const weight = 250 + intro * (470 + (bumps[i]! - mean) * 260)
 
           glyph.style.fontVariationSettings = `"wdth" ${Math.max(50, width).toFixed(1)}, "wght" ${Math.min(900, weight).toFixed(0)}`
         })
@@ -94,8 +94,8 @@ function useElasticName() {
         let x = 0
 
         glyphs.forEach((glyph, i) => {
-          glyph.style.transform = `translateX(${(x - homes[row][i]).toFixed(2)}px)`
-          x += widths[row][i]
+          glyph.style.transform = `translateX(${(x - homes[row]![i]!).toFixed(2)}px)`
+          x += widths[row]![i]!
         })
         lengths[row] = x
       })

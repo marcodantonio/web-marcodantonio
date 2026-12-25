@@ -267,7 +267,11 @@ export async function createExplorer({
           walker.jump()
         }
       } else if (code.startsWith('Digit')) {
-        go(PLACES[Number(code.slice(5)) - 1])
+        const place = PLACES[Number(code.slice(5)) - 1]
+
+        if (place) {
+          go(place)
+        }
       } else {
         act()
       }
@@ -371,7 +375,7 @@ export async function createExplorer({
     crossing.seconds += still ? CROSS : seconds
     const { from, to, aboard } = crossing
     const part = Math.min(1, crossing.seconds / CROSS)
-    const [x, , z] = from.map((start, i) => start + (to[i] - start) * part)
+    const [x, z] = [from[0] + (to[0] - from[0]) * part, from[2] + (to[2] - from[2]) * part]
     const [boat, shore] = aboard ? [to, from] : [from, to]
     // First he goes to the side of the boat, then he walks down the gangway.
     const far = Math.hypot(x - boat[0], z - boat[2])

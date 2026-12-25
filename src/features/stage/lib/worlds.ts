@@ -35,10 +35,11 @@ export const TOYS = [
   '#0b7fe0',
 ] as const
 const [GRASS, FERN, CIRCUIT, CHASSIS, ROAD, WHITE, YELLOW, PINK, LAGOON, WOOD, SAND, CORAL, PURPLE, SKIN, GLASS, BLUE] =
-  TOYS.keys()
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] as const
 
 export type World = Shape & { parts: Uint8Array; spare: number }
 type Brick = [x: number, y: number, z: number, size: number, kind: number, part: number]
+type Place = readonly [x: number, z: number]
 
 /** Pictures for signs and icons. Each digit is a color of `ink`. */
 const PICTURES = {
@@ -95,7 +96,7 @@ class Yard {
     y: number,
     z: number,
     cell: number,
-    ink: readonly number[],
+    ink: readonly [number, number, number?],
     part = 0
   ) {
     const rows = PICTURES[name]
@@ -126,7 +127,7 @@ class Yard {
       [0.5, 2, shirt],
       [-1.4, 1.8, SKIN],
       [1.4, 1.8, SKIN],
-    ]) {
+    ] as const) {
       this.put(x + i * cell, (j + 0.5) * cell, z, cell * 0.95, kind, part)
     }
 
@@ -168,7 +169,7 @@ const RACKS = [3, 7.5, 12] as const
 /** The products on the belt of the second world. Agent 1 is the first one. */
 export const PRODUCTS = ['spray', 'pump', 'jar', 'tube', 'spray', 'jar', 'pump'] as const
 
-const onPath = (x: number, z: number, [ax, az]: readonly number[], [bx, bz]: readonly number[]) => {
+const onPath = (x: number, z: number, [ax, az]: Place, [bx, bz]: Place) => {
   const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)))
 
   return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < 0.62
@@ -201,7 +202,7 @@ function assistant(yard: Yard) {
   yard.put(0, 2.9, 0, 0.9, YELLOW, 1)
 
   DESKS.forEach(([x, z], i) => {
-    const paint = [PINK, YELLOW, GRASS, CORAL][i]
+    const paint = [PINK, YELLOW, GRASS, CORAL][i]!
 
     yard.box(x - 2, 0, z + 1.2, 4, 1, 1, WOOD)
     yard.box(-1.2, 0.3, -0.8, 3, 3, 2, paint, i + 2, 0.8)
@@ -215,7 +216,7 @@ function assistant(yard: Yard) {
   yard.picture('phone', 0, 0, 0, 0.62, [WHITE, PINK, WHITE], 6)
 
   for (let card = 7; card <= 12; card++) {
-    yard.picture('letter', 0, 0, 0, 0.36, [WHITE, WHITE, [PINK, LAGOON, YELLOW][card % 3]], card)
+    yard.picture('letter', 0, 0, 0, 0.36, [WHITE, WHITE, [PINK, LAGOON, YELLOW][card % 3]!], card)
   }
 
   yard.box(GATE[0] - 2.4, 0, GATE[1] - 0.5, 1, 4, 1, CHASSIS)
@@ -241,7 +242,7 @@ function studio(yard: Yard) {
 
   PRODUCTS.forEach((name, i) => {
     const part = i + 1
-    const paint = [LAGOON, PINK, YELLOW, PURPLE, CORAL, BLUE, GRASS][i]
+    const paint = [LAGOON, PINK, YELLOW, PURPLE, CORAL, BLUE, GRASS][i]!
 
     if (name === 'jar') {
       yard.box(-1.4, 0, -1.4, 4, 2, 4, paint, part, 0.7)
@@ -305,7 +306,7 @@ function studio(yard: Yard) {
         j + 0.5,
         -6,
         0.94,
-        i % 2 === 0 || j % 2 === 0 ? WHITE : [LAGOON, PINK, YELLOW, PURPLE, CORAL, GRASS][Math.floor(noise(at) * 6)]
+        i % 2 === 0 || j % 2 === 0 ? WHITE : [LAGOON, PINK, YELLOW, PURPLE, CORAL, GRASS][Math.floor(noise(at) * 6)]!
       )
     }
 
@@ -334,7 +335,7 @@ function homelab(yard: Yard) {
     [1, 0],
     [0, 1],
     [1, 1],
-  ]) {
+  ] as const) {
     yard.put(u - 0.5, v, 0, 0.94, YELLOW, 14)
     yard.put(u - 0.5, v, 0, 0.94, YELLOW, 15)
   }
@@ -352,12 +353,12 @@ function homelab(yard: Yard) {
         2,
         (i, j, k) =>
           k === 1 && j === 1 && i > 1
-            ? [YELLOW, WHITE][i % 2]
+            ? [YELLOW, WHITE][i % 2]!
             : [
                 [PINK, LAGOON, YELLOW],
                 [PURPLE, CORAL, GRASS],
                 [BLUE, YELLOW, PINK],
-              ][r][slot],
+              ][r]![slot]!,
         1 + r * 3 + slot,
         0.7
       )
@@ -369,7 +370,7 @@ function homelab(yard: Yard) {
   yard.box(-5.5, 5, 1, 1, 1, 5, (_, __, k) => (k % 2 ? YELLOW : PURPLE))
 
   for (let packet = 10; packet <= 13; packet++) {
-    yard.box(-0.5, 0, -0.5, 2, 2, 2, [YELLOW, LAGOON, PINK, WHITE][packet - 10], packet, 0.55)
+    yard.box(-0.5, 0, -0.5, 2, 2, 2, [YELLOW, LAGOON, PINK, WHITE][packet - 10]!, packet, 0.55)
   }
 
   yard.palm(-12.6, 5.5, 5)
@@ -379,7 +380,7 @@ function homelab(yard: Yard) {
     if (z > 3 && z < 4 && x < 13) return x < -5 ? ROAD : LAGOON
     const lane = RACKS.findIndex((rack) => Math.abs(x - rack) < 0.6)
 
-    if (lane >= 0 && z < 4) return [PINK, YELLOW, BLUE][lane]
+    if (lane >= 0 && z < 4) return [PINK, YELLOW, BLUE][lane]!
 
     return (x * 5 + z * 3) % 4 ? GRASS : FERN
   }
@@ -407,7 +408,7 @@ function rooms(yard: Yard) {
     }
 
     for (const at of [-1.4, 0, 1.4]) {
-      yard.person(at, -0.3, SHIRTS[(room + Math.round(at) + 5) % 5], room + 1, 0.42)
+      yard.person(at, -0.3, SHIRTS[(room + Math.round(at) + 5) % 5]!, room + 1, 0.42)
     }
 
     // A lamp hangs over a room in use.
@@ -420,7 +421,7 @@ function rooms(yard: Yard) {
     const room = Math.floor((x + 12) / 6) + Math.floor((z + 7) / 4) * 4
 
     return Math.abs(x) < 12 && z > -7 && z < 5
-      ? [LAGOON, SAND, BLUE][(room + Math.floor(room / 4)) % 3]
+      ? [LAGOON, SAND, BLUE][(room + Math.floor(room / 4)) % 3]!
       : (x * 3 + z) % 4
         ? GRASS
         : FERN
@@ -430,7 +431,7 @@ function rooms(yard: Yard) {
 /** Five things to do. The best match climbs to the top. */
 function podium(yard: Yard) {
   ;(['note', 'plane', 'bowl', 'peak', 'taco'] as const).forEach((name, i) => {
-    const paint = [PURPLE, BLUE, PINK, FERN, CORAL][i]
+    const paint = [PURPLE, BLUE, PINK, FERN, CORAL][i]!
 
     yard.box(-1.5, -5, -1.5, 3, 6, 3, (_, j) => (j === 5 ? WHITE : paint), i + 1)
     yard.picture(name, 0, 1.4, 0, 0.62, [WHITE, paint, name === 'peak' ? WHITE : YELLOW], i + 1)
@@ -454,15 +455,15 @@ const PLANS = [assistant, studio, homelab, podium, rooms]
 /** The island of a project, `span` units wide. `spare` counts the blocks left for the hardware below. */
 export function worldShape(world: number, n: number, span: number): World {
   const yard = new Yard()
-  const ground = PLANS[world](yard)
+  const ground = PLANS[world]!(yard)
   const cell = span / ACROSS
   const bricks: Brick[] = []
 
   for (let z = 0; z < DEEP; z++)
     for (let x = 0; x < ACROSS; x++) {
-      const at = [x - ACROSS / 2 + 0.5, z - DEEP / 2 + 0.5]
+      const [atX, atZ] = [x - ACROSS / 2 + 0.5, z - DEEP / 2 + 0.5]
 
-      bricks.push([at[0], -0.5, at[1], 1, ground(at[0], at[1]), 0])
+      bricks.push([atX, -0.5, atZ, 1, ground(atX, atZ), 0])
     }
 
   bricks.push(...yard.bricks)
@@ -500,7 +501,7 @@ export function worldShape(world: number, n: number, span: number): World {
   }
 
   for (let i = 0; i < n; i++) {
-    const [x, y, z, size, kind, part] = bricks[i]
+    const [x, y, z, size, kind, part] = bricks[i]!
 
     data.set([x * cell, y * cell, z * cell, size * cell * 0.96], i * 4)
     kinds[i] = kind
@@ -525,7 +526,7 @@ export function createWorld(world: number, random: Random = Math.random): Live {
 
   set(0, 0, 0, 0)
 
-  return { agents, update: [liveAssistant, liveStudio, liveHomelab, livePodium, liveRooms][world](set, random) }
+  return { agents, update: [liveAssistant, liveStudio, liveHomelab, livePodium, liveRooms][world]!(set, random) }
 }
 
 type Mover = (
@@ -543,7 +544,7 @@ type Mover = (
 ) => Live['update']
 
 /** Goes from one point to the next and says when it arrives. */
-function walk(at: { x: number; z: number }, [x, z]: readonly number[], step: number) {
+function walk(at: { x: number; z: number }, [x, z]: Place, step: number) {
   const gap = Math.hypot(x - at.x, z - at.z)
   const part = gap > step ? step / gap : 1
 
@@ -591,19 +592,20 @@ const liveAssistant: Mover = (set, random) => {
         })
         ring = 1.1
       } else if (card.stage >= 0 && card.wait < 0) {
-        const goal = [
+        const goals: readonly Place[] = [
           [0, 0],
-          [DESKS[card.desk][0], DESKS[card.desk][1] + 1.6],
+          [DESKS[card.desk]![0], DESKS[card.desk]![1] + 1.6],
           [0, 0],
           GATE,
           [GATE[0] + 5, GATE[1] + 0.2],
-        ][card.stage]
+        ]
+        const goal = goals[card.stage]!
 
         asks ||= card.stage === 4
 
         if (walk(card, goal, card.pace * delta)) {
           if (card.stage === 1) {
-            robots[card.desk].work = card.wait = between(random, 0.8, 3.2)
+            robots[card.desk]!.work = card.wait = between(random, 0.8, 3.2)
             card.done = true
           } else if (card.stage === 3) {
             // The gate is the check before an action goes out.
@@ -644,15 +646,15 @@ const liveAssistant: Mover = (set, random) => {
     robots.forEach((robot, i) => {
       robot.work -= delta
       const busy = robot.work > 0
-      const home = Math.atan2(-DESKS[i][0], -DESKS[i][1] + 5)
+      const home = Math.atan2(-DESKS[i]![0], -DESKS[i]![1] + 5)
 
       robot.turn +=
         ((busy ? Math.sin(time * 9) * 0.25 : home + Math.sin(time * 0.6 + i * 2) * 0.4) - robot.turn) * near(6, delta)
       set(
         i + 2,
-        DESKS[i][0],
+        DESKS[i]![0],
         busy ? Math.abs(Math.sin(time * 11 + i)) * 0.55 : Math.sin(time * 1.2 + i) * 0.12 + 0.12,
-        DESKS[i][1],
+        DESKS[i]![1],
         1,
         robot.turn,
         busy ? 0.32 : 0
@@ -691,11 +693,11 @@ const liveStudio: Mover = (set, random) => {
     time += delta
     camera.wait -= delta
     camera.flash = Math.max(0, camera.flash - delta * 2.6)
-    camera.x += (items[camera.goal].x - camera.x) * near(5, delta)
+    camera.x += (items[camera.goal]!.x - camera.x) * near(5, delta)
 
     if (camera.wait < 0) {
       // A picture of one product. Its next turn and size make a new example.
-      const shot = items[camera.goal]
+      const shot = items[camera.goal]!
 
       camera.flash = shot.hop = 1
       shot.spin = between(random, -2.6, 2.6)
@@ -764,7 +766,7 @@ const liveHomelab: Mover = (set, random) => {
           pace: between(random, 4.5, 9),
         })
       } else if (packet.leg >= 0 && packet.wait < 0) {
-        const rack = RACKS[Math.floor(packet.goal / 3)]
+        const rack = RACKS[Math.floor(packet.goal / 3)]!
         const top = 1 + (packet.goal % 3) * 2.8
 
         if (packet.leg === 0 && walk(packet, [-5, 3.5], packet.pace * delta)) {
@@ -779,7 +781,7 @@ const liveHomelab: Mover = (set, random) => {
           packet.leg === 3 &&
           Math.abs((packet.y += Math.sign(top - packet.y) * packet.pace * delta) - top) < 0.25
         ) {
-          services[packet.goal].hit = 1
+          services[packet.goal]!.hit = 1
           packet.leg = -1
           packet.wait = between(random, 0.2, 2.6)
         }
@@ -812,7 +814,7 @@ const liveHomelab: Mover = (set, random) => {
 
       set(
         i + 1,
-        RACKS[Math.floor(i / 3)],
+        RACKS[Math.floor(i / 3)]!,
         0.9 + (i % 3) * 2.8,
         -4 + service.slide + service.hit * 0.5,
         1,
@@ -852,12 +854,12 @@ const liveRooms: Mover = (set, random) => {
 
     // The arrow books a free room, then looks for another one.
     if (hand.wait < 0) {
-      rooms[hand.room].left = between(random, 4, 15)
+      rooms[hand.room]!.left = between(random, 4, 15)
       hand.tap = 1
       hand.wait = between(random, 0.8, 2.4)
       const open = rooms.flatMap((room, i) => (room.left <= 0 ? [i] : []))
 
-      hand.room = open.length ? open[Math.floor(random() * open.length)] : Math.floor(random() * 12)
+      hand.room = open.length ? open[Math.floor(random() * open.length)]! : Math.floor(random() * 12)
     }
 
     rooms.forEach((room, i) => {
@@ -904,8 +906,8 @@ const livePodium: Mover = (set, random) => {
     const order = spots.map((_, i) => i).sort((a, b) => (taste[b] ?? 0) - (taste[a] ?? 0) || a - b)
 
     order.forEach((item, rank) => {
-      const spot = spots[item]
-      const gap = seats[rank] - spot.x
+      const spot = spots[item]!
+      const gap = seats[rank]! - spot.x
 
       spot.x += gap * near(3.4, delta)
       spot.y += ((taste[item] ?? 0) * 4.2 - spot.y) * near(3, delta)
@@ -921,7 +923,7 @@ const livePodium: Mover = (set, random) => {
         rank ? 0 : 0.18
       )
     })
-    const best = spots[order[0]]
+    const best = spots[order[0]!]!
 
     set(6, Math.sin(time * 0.5) * 3, Math.abs(Math.sin(time * 4)) * 0.5, 5.4, 1, Math.PI + Math.sin(time * 0.5) * 0.7)
     hearts.forEach((heart, i) => {

@@ -26,7 +26,7 @@ export default function Missions({ now, done, onPick }: MissionsProps) {
               onClick={() => onPick(id)}
             >
               <strong>{items[id].name}</strong>
-              <span>{t.projects.items[i].title}</span>
+              <span>{t.projects.items[i]?.title}</span>
               {done.includes(id) && (
                 <small>
                   <Check aria-hidden="true" />

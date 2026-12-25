@@ -105,18 +105,18 @@ export function createDance({ world, scene, puffs, onEnd }: DanceOptions) {
     for (let i = 0; i < count; i++) {
       const falls = game?.phase === 'gap' && tints[i] !== game.tint
 
-      depths[i] += ((falls ? 1 : 0) - depths[i]) * Math.min(1, seconds * 9)
-      const size = 1 - depths[i]
+      depths[i]! += ((falls ? 1 : 0) - depths[i]!) * Math.min(1, seconds * 9)
+      const size = 1 - depths[i]!
 
       matrix
         .makeScale(size, 1, size)
         .setPosition(
           middleX + ((i % wide) - wide / 2 + 0.5) * tile,
-          top - 0.15 - depths[i] * 0.4,
+          top - 0.15 - depths[i]! * 0.4,
           middleZ + (Math.floor(i / wide) - deep / 2 + 0.5) * tile
         )
       mesh.setMatrixAt(i, matrix)
-      mesh.setColorAt(i, color.set(HEX[TINTS[tints[i]]]))
+      mesh.setColorAt(i, color.set(HEX[TINTS[tints[i]!]!]))
     }
 
     mesh.instanceMatrix.needsUpdate = true
@@ -139,7 +139,7 @@ export function createDance({ world, scene, puffs, onEnd }: DanceOptions) {
       return (
         game && {
           kind: 'dance',
-          tint: game.phase === 'look' ? TINTS[game.tint] : null,
+          tint: game.phase === 'look' ? (TINTS[game.tint] ?? null) : null,
           left: Math.max(0, game.left / game.whole),
           round: game.round,
         }

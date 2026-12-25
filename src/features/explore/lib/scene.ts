@@ -100,7 +100,7 @@ export function createScene(canvas: HTMLCanvasElement, world: World) {
 
   world.chunks.forEach(({ id, spots }, i) => {
     if (id >= FIRST_PART) {
-      parts.set(PARTS[id - FIRST_PART], geometries[i])
+      parts.set(PARTS[id - FIRST_PART]!, geometries[i]!)
 
       return
     }
@@ -111,8 +111,8 @@ export function createScene(canvas: HTMLCanvasElement, world: World) {
       box.expandByPoint(new THREE.Vector3(at & 1023, (at >> 20) & 255, (at >> 10) & 1023))
     }
 
-    geometries[i].boundingSphere = box.expandByScalar(8).getBoundingSphere(new THREE.Sphere())
-    const mesh = add(geometries[i])
+    geometries[i]!.boundingSphere = box.expandByScalar(8).getBoundingSphere(new THREE.Sphere())
+    const mesh = add(geometries[i]!)
 
     // The map is in pieces, so the pieces out of the window cost nothing.
     mesh.frustumCulled = true
@@ -173,9 +173,9 @@ export function createScene(canvas: HTMLCanvasElement, world: World) {
       const copies = Array.from({ length: count }, () => add(parts.get(part)!, material))
 
       return ({ x, y, z, turn = 0, lean = 0, roll = 0, cell = CELL }: Pose, i = 0) => {
-        copies[i].visible = cell > 0
+        copies[i]!.visible = cell > 0
         turned.setFromEuler(euler.set(lean, turn, roll, 'YXZ'))
-        copies[i].matrix.compose(place.set(x, y, z), turned, scaled.setScalar(cell)).multiply(toCenter)
+        copies[i]!.matrix.compose(place.set(x, y, z), turned, scaled.setScalar(cell)).multiply(toCenter)
       }
     },
     /** Things that other parts of the game draw. */

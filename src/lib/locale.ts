@@ -12,7 +12,7 @@ export function preferredLang(chosen: string | undefined, accepted: string | nul
     return chosen
   }
 
-  const first = accepted?.split(',')[0].trim().toLowerCase()
+  const first = accepted?.split(',')[0]?.trim().toLowerCase()
 
   return !first || first.startsWith('*') || first.startsWith('it') ? 'it' : 'en'
 }

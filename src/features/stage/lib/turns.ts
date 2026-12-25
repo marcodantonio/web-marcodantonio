@@ -5,7 +5,7 @@ import type { Space } from '@/features/stage/lib/space'
 /** How each shape turns: by itself, to the pointer, and by the hand of the visitor. */
 export function createTurns({ uniforms, camera, fit, worldSide, busy }: Space) {
   /** Turn of each shape without the pointer, and the turn that the visitor gave it. */
-  const base = TILT.map(([, y], i) => y * AWAY[i])
+  const base = TILT.map(([, y], i) => y * AWAY[i]!)
   const spin = TILT.map(() => ({ turn: 0, speed: 0 }))
   const place = new THREE.Vector3()
   /** Height of the jump of a world that was pushed. */
@@ -14,8 +14,8 @@ export function createTurns({ uniforms, camera, fit, worldSide, busy }: Space) {
   /** Marks the place of the click on the turning planet. */
   function openVent() {
     const { uTap } = uniforms
-    const middle = uniforms.uCenters.value[PLANET]
-    const turn = uniforms.uTurns.value[PLANET]
+    const middle = uniforms.uCenters.value[PLANET]!
+    const turn = uniforms.uTurns.value[PLANET]!
     const ray = new THREE.Ray(
       camera.position.clone(),
       new THREE.Vector3(uTap.value.x, uTap.value.y, 0).sub(camera.position).normalize()
@@ -44,9 +44,9 @@ export function createTurns({ uniforms, camera, fit, worldSide, busy }: Space) {
     lean += ((shows ? Math.asin(y) - 0.72 - TILT[PLANET][0] : 0) - lean) * ease
 
     if (shows && turns.held !== PLANET) {
-      const gap = 0.42 - Math.atan2(x, z) - uTurns.value[PLANET].y - uTime.value * 0.12
+      const gap = 0.42 - Math.atan2(x, z) - uTurns.value[PLANET]!.y - uTime.value * 0.12
 
-      spin[PLANET].turn += Math.atan2(Math.sin(gap), Math.cos(gap)) * ease
+      spin[PLANET]!.turn += Math.atan2(Math.sin(gap), Math.cos(gap)) * ease
     }
   }
 
@@ -57,7 +57,7 @@ export function createTurns({ uniforms, camera, fit, worldSide, busy }: Space) {
     showVent(delta)
 
     uniforms.uTurns.value.forEach((turn, i) => {
-      const own = spin[i]
+      const own = spin[i]!
 
       if (turns.held !== i) {
         own.turn += own.speed * delta
@@ -71,8 +71,8 @@ export function createTurns({ uniforms, camera, fit, worldSide, busy }: Space) {
         }
       }
 
-      turn.x = TILT[i][0] + look.x * LOOK[i] + (i === PLANET ? lean : 0)
-      turn.y = base[i] + swing * SWAY[i] + look.y * LOOK[i] + own.turn
+      turn.x = TILT[i]![0] + look.x * LOOK[i]! + (i === PLANET ? lean : 0)
+      turn.y = base[i]! + swing * SWAY[i]! + look.y * LOOK[i]! + own.turn
     })
   }
 
@@ -82,22 +82,22 @@ export function createTurns({ uniforms, camera, fit, worldSide, busy }: Space) {
     openVent,
     update,
     drag(turn: number) {
-      spin[turns.held].turn += turn
-      spin[turns.held].speed = turn * 40
+      spin[turns.held]!.turn += turn
+      spin[turns.held]!.speed = turn * 40
     },
     /** A world takes the push, turns once around and jumps. */
     push(from: number) {
-      spin[WORLD].speed = from > uniforms.uCenters.value[WORLD].x ? -11 : 11
+      spin[WORLD]!.speed = from > uniforms.uCenters.value[WORLD]!.x ? -11 : 11
       hop = 1
     },
     /** Moves the world to the free side of the page. */
     settle(ease: number) {
-      uniforms.uCenters.value[WORLD].x += (fit.worldX * worldSide() - uniforms.uCenters.value[WORLD].x) * ease
-      base[WORLD] += (-0.5 * worldSide() - base[WORLD]) * ease
+      uniforms.uCenters.value[WORLD]!.x += (fit.worldX * worldSide() - uniforms.uCenters.value[WORLD]!.x) * ease
+      base[WORLD]! += (-0.5 * worldSide() - base[WORLD]!) * ease
     },
     jump(delta: number) {
       hop = Math.max(0, hop - delta / 0.8)
-      uniforms.uCenters.value[WORLD].y = fit.worldY + Math.sin(hop * Math.PI) * 1.3
+      uniforms.uCenters.value[WORLD]!.y = fit.worldY + Math.sin(hop * Math.PI) * 1.3
     },
   }
 

@@ -64,15 +64,17 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
     shapes.needsUpdate = kinds.needsUpdate = true
   }
 
-  const center = (shape: number, x: number, y: number, z = 0) => uniforms.uCenters.value[shape].set(x, y, z)
+  const center = (shape: number, x: number, y: number, z = 0) => uniforms.uCenters.value[shape]!.set(x, y, z)
 
   /** The rows of pixels between the title of the projects and the highest project text. */
   function freeRows() {
     const list = document.querySelector<HTMLElement>('[data-part="projects"]')
     const titles = Array.from(list?.querySelectorAll<HTMLElement>('[data-part="project"] > h3') ?? [])
 
+    const [first] = titles
+
     // Where the projects are a normal list, their text scrolls over the island.
-    if (!list || !titles.length || getComputedStyle(titles[0].parentElement!).position !== 'absolute') {
+    if (!list || !first || getComputedStyle(first.parentElement!).position !== 'absolute') {
       return null
     }
 
@@ -96,7 +98,7 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
     const room = tall ? Math.min(w * 0.82, h * 0.46) : Math.min(w * 0.42, h * 0.8)
 
     center(0, 0, tall ? h * 0.14 : h * 0.13, -1)
-    center(1, x * AWAY[1], y - (tall ? 0 : h * 0.02), -1)
+    center(1, x * AWAY[1]!, y - (tall ? 0 : h * 0.02), -1)
     fit.face = room
     store(1, portraitShape(count, room * 1.08, face))
     // On a phone the timeline is wider than the screen and moves under the gate. On a low phone the text needs room.
@@ -104,15 +106,15 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
     fit.timeY = tall ? h * 0.225 : height < LOW ? 0 : h * 0.13
     uniforms.uUnit.value = tall ? fit.time / 17 : Math.min(fit.time / 17, h * 0.082)
     store(3, trackShape(count, today, fit.time, uniforms.uUnit.value))
-    center(4, (x + (tall ? 0 : w * 0.02)) * AWAY[4], y, -1)
+    center(4, (x + (tall ? 0 : w * 0.02)) * AWAY[4]!, y, -1)
     const stack = stackShape(count, skills, Math.min(room * (tall ? 1 : 1.04), h * 0.86))
 
     fit.boxes = stack.boxes
     store(4, stack)
-    center(5, x * AWAY[5], y, -1)
+    center(5, x * AWAY[5]!, y, -1)
     fit.planet = room * 0.4
     store(5, planetShape(count, fit.planet))
-    center(6, x * AWAY[6], tall ? h * 0.22 : 0, -1)
+    center(6, x * AWAY[6]!, tall ? h * 0.22 : 0, -1)
     // On a phone the text covers the lower part, so the ground is its upper edge. Elsewhere the ground
     // is the upper edge of the footer, for the blocks that fall nearest to the camera.
     const foot = document.querySelector<HTMLElement>('[data-part="site-footer"]')?.offsetHeight ?? 0
@@ -143,9 +145,9 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
 
   /** World position of a point of a shape, with the same turns as the shader. */
   function onBody(shape: number, target: THREE.Vector3) {
-    const turn = uniforms.uTurns.value[shape]
+    const turn = uniforms.uTurns.value[shape]!
 
-    return target.applyAxisAngle(UP, turn.y).applyAxisAngle(ACROSS_AXIS, turn.x).add(uniforms.uCenters.value[shape])
+    return target.applyAxisAngle(UP, turn.y).applyAxisAngle(ACROSS_AXIS, turn.x).add(uniforms.uCenters.value[shape]!)
   }
 
   /** Screen position in CSS pixels, and the scale at that depth. */
@@ -164,13 +166,13 @@ export function createSpace({ theme, mask, skills, face, touch, flat, still }: S
 
   /** The side of the body on screens with two columns: 1 is the right. */
   const bodySide = () =>
-    stageSignal.chapter === 'projects' ? worldSide() : AWAY[CHAPTERS.indexOf(stageSignal.chapter)]
+    stageSignal.chapter === 'projects' ? worldSide() : AWAY[CHAPTERS.indexOf(stageSignal.chapter)]!
 
   /** The half of the window without text: 1 is the right, and 0 means that only the top is free. */
   const freeSide = () => (stageSignal.chapter === 'home' || stageSignal.chapter === 'path' ? 0 : bodySide())
 
   /** True while the click effect of a shape runs. */
-  const busy = (shape: number) => uniforms.uTapOn.value === shape && uniforms.uTap.value.z < BUSY[shape]
+  const busy = (shape: number) => uniforms.uTapOn.value === shape && uniforms.uTap.value.z < BUSY[shape]!
 
   const space = {
     count,
