@@ -34,8 +34,8 @@ npm run dev:chat  # The same with the online model of the chat. It needs a Cloud
 npm run check     # Code rules, types, build and unit tests
 npm run format    # Writes the code in the common style
 npm test          # Only the unit tests
-npm run test:e2e  # Only the browser test, on the last build
-npm run verify:local # Everything: check and the browser test
+npm run test:e2e  # Only the browser tests, on the last build
+npm run verify:local # Everything: check and the browser tests
 npm run build     # Production build
 npm run database  # Creates the tables of the local database
 npm run deploy    # Publishes on Cloudflare. GitHub runs it, see Release

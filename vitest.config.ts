@@ -12,7 +12,7 @@ export default defineConfig({
         plugins: [cloudflareTest({ main: './worker/api.ts', config: true, remoteBindings: false })],
         test: { name: 'worker', include: ['tests/api.test.ts'] },
       },
-      { resolve, test: { name: 'site', include: ['tests/*.test.{js,ts}'], exclude: ['tests/api.test.ts'] } },
+      { resolve, test: { name: 'site', include: ['tests/*.test.ts'], exclude: ['tests/api.test.ts'] } },
     ],
   },
 })

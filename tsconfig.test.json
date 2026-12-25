@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.worker.json",
+  // A missing item makes a test fail by itself.
+  "compilerOptions": { "noUncheckedIndexedAccess": false },
+  "include": ["worker", "tests/*.ts"]
+}
