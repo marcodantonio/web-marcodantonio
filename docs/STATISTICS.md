@@ -35,7 +35,7 @@ npm run stats -- --local
 
 ## Online use
 
-The database is `portfolio-visits`. After a new file in `db/migrations`, update its tables before the deploy:
+The database is `db-prod-marcodantonio`. After a new file in `db/migrations`, update its tables before the deploy:
 
 ```bash
 npx wrangler d1 migrations apply VISITS --remote

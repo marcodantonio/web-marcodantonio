@@ -16,8 +16,8 @@ remote = true
 # Visit statistics.
 [[d1_databases]]
 binding = "VISITS"
-database_name = "portfolio-visits"
-database_id = "db82e041-3cae-48b5-a8af-0ba2fb1e10f2"
+database_name = "db-prod-marcodantonio"
+database_id = "9b5be4e6-4646-4caf-9866-edd6d8c27365"
 migrations_dir = "db/migrations"
 
 # The visitors who are on the map now. It saves nothing.
