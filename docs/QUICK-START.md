@@ -11,9 +11,9 @@ New to this portfolio? Start here to understand the DNA and add a feature withou
 
 ## The Stack
 
-- **Next.js 16** (pages + API routes)
-- **React 19** (use client for interactivity)
-- **Plain CSS** in `app/site.css`, with color tokens for each chapter
+- **Astro 7** (static pages) and **Cloudflare Workers** (server)
+- **React 19** (one island for each page)
+- **Plain CSS** in `src/styles/site.css`, with color tokens for each chapter
 - **Lenis** (smooth scroll, one rAF)
 - **Three.js** (the 3D body behind the page)
 - **GSAP** and **Motion** (type and interface motion)
@@ -21,31 +21,28 @@ New to this portfolio? Start here to understand the DNA and add a feature withou
 ## File Structure at a Glance
 
 ```
-app/
-  (it)/ (en)/ (docs)/ # Pages, one root layout each
-  site.css           # All styles
-  api/personai/      # Backend: AI chat endpoint
-
-components/
-  site-content.tsx   # Order of the chapters
-  chapters/          # One file for each chapter
-  stage/             # Canvas, elastic titles, hover detector
-
-content/
-  i18n/              # it.ts and en.ts: all UI strings
+src/
+  pages/             # One file for each address, Italian and English
+  layouts/           # Document.astro: head, fonts, styles, first theme
+  islands/           # The React entry of each page
+  components/        # The parts of the page
+    site-content.tsx   # Order of the chapters
+    chapters/          # One file for each chapter
+    stage/             # Canvas, elastic titles, hover detector
+    explore/           # Page and cards of the map
+  context/           # Theme, language and change of page
+  i18n/              # it.ts and en.ts: all visible texts
+  lib/               # Code without interface
+    stage/             # Shapes, palettes, shader and engine of the 3D body
+    explore/           # Engine of the map
+    descent/           # The way between the site and the map
+  styles/            # reset.css and site.css
   site.ts            # Facts: address, email, links, skills
-
-lib/
-  motion.ts          # Motion helpers (prefersReducedMotion(), useMotionSetting())
-  gsap.ts            # Single GSAP entry point (registers ScrollTrigger + SplitText)
-  scroll-signal.ts   # Shared scroll listener
-  stage/             # Shapes, palettes, shader, engine
-  personai.ts        # Knowledge, prompt and model call
-
-context/
-  theme-context.tsx    # Auto/light/dark + localStorage
-  language-context.tsx # IT/EN + cookie
-
+worker/              # The server: contact, chat, scores, visits, CV, live map
+migrations/          # Tables of the database
+public/              # Files that are sent as they are
+scripts/             # Tools: visit report, CV text, builder of the map
+tests/               # Tests of the server and of the shapes, texts and map
 docs/
   INDEX.md           # Doc index
   CODEBASE.md        # Architecture (this file)
@@ -58,10 +55,10 @@ docs/
 
 ## Adding a Section (The Most Common Task)
 
-### 1. Add Copy to content/i18n/
+### 1. Add Copy to src/i18n/
 
 ```ts
-// In content/i18n/index.ts, add to Copy type:
+// In src/i18n/index.ts, add to Copy type:
 mysection: {
   label: string;      // Eyebrow
   title: string;      // ElasticTitle
@@ -86,7 +83,7 @@ mysection: {
 ### 2. Create the chapter
 
 ```tsx
-// components/chapters/my-section.tsx
+// src/components/chapters/my-section.tsx
 "use client";
 
 import ElasticTitle from "@/components/stage/elastic-title";
@@ -107,11 +104,11 @@ export default function MySection() {
 
 ### 3. Add it to the page
 
-Put it in `components/site-content.tsx`. Then give it a shape and two palettes, as [ANIMATION-GUIDE.md](./ANIMATION-GUIDE.md) explains.
+Put it in `src/components/site-content.tsx`. Then give it a shape and two palettes, as [ANIMATION-GUIDE.md](./ANIMATION-GUIDE.md) explains.
 
 ### 4. Update navigation
 
-Add the ID to `SECTIONS` in `components/header.tsx`.
+Add the ID to `SECTIONS` in `src/components/header.tsx`.
 
 **Done!** The section now:
 - Appears in the one-page scroll
@@ -122,9 +119,7 @@ Add the ID to `SECTIONS` in `components/header.tsx`.
 ## Before You Finish
 
 ```bash
-npm test
-npm run lint
-npm run build
+npm run check
 ```
 
 Then check in the browser:

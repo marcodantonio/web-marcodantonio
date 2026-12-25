@@ -20,7 +20,7 @@ This file is the Claude-facing entry point for this repository.
 
 ## Non-negotiables
 
-- Style with `data-part` selectors in `app/site.css`: no classes, no inline styles, no CSS framework
+- Style with `data-part` selectors in `src/styles/site.css`: no classes, no inline styles, no CSS framework
 - Keep copy literal and concise
 - Do not reintroduce removed legacy helpers like `.surface-card`, `.section-copy`, or `.eyebrow`
 - Update docs when behavior, structure, or design-system rules change
@@ -29,6 +29,5 @@ This file is the Claude-facing entry point for this repository.
 ## Validation
 
 ```bash
-npm run lint
-npm run build
+npm run check
 ```

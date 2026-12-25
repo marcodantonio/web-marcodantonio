@@ -6,9 +6,9 @@ One body of blocks takes a new shape for each chapter, and the whole page takes 
 
 ## Files
 
-- `app/reset.css`: browser defaults that the site does not want.
-- `app/site.css`: all styles. `data-part="page"` is a page of text without the stage.
-- `lib/stage/palette.ts`: the colors.
+- `src/styles/reset.css`: browser defaults that the site does not want.
+- `src/styles/site.css`: all styles. `data-part="page"` is a page of text without the stage.
+- `src/lib/stage/palette.ts`: the colors.
 
 ## Color
 
@@ -24,7 +24,7 @@ Each chapter has its own `--ground` and `--signal` in light and dark. The tokens
 
 ## Theme
 
-The header offers Auto, Light and Dark. Auto follows the system, also while the page is open. `lib/theme.ts` holds the script that sets the theme before the first paint.
+The header offers Auto, Light and Dark. Auto follows the system, also while the page is open. `src/lib/theme.ts` holds the script that sets the theme before the first paint.
 
 ## Type
 

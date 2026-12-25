@@ -1,0 +1,150 @@
+import { useEffect, useRef } from "react";
+import { useLanguage } from "@/context/language-context";
+import { useTheme } from "@/context/theme-context";
+import { skillGroups } from "@/site";
+import { prefersReducedMotion, useMotionSetting } from "@/lib/motion";
+import { subscribeScroll } from "@/lib/scroll-signal";
+import type { Stage as Engine } from "@/lib/stage/engine";
+import { CHAPTERS, INK, PALETTES, type Chapter } from "@/lib/stage/palette";
+import { stageProgress } from "@/lib/stage/progress";
+import { stageSignal } from "@/lib/stage/signal";
+import type { Theme } from "@/lib/theme";
+
+/** Skills in each category. */
+const skillCounts = skillGroups.map((group) => group.skills.length);
+
+function paintPage(theme: Theme, chapter: Chapter) {
+  const root = document.documentElement;
+  const { ground, signal } = PALETTES[theme][chapter];
+
+  root.style.setProperty("--ground", ground);
+  root.style.setProperty("--signal", signal);
+  root.style.setProperty("--ink", INK[theme]);
+  document.querySelectorAll("meta[name='theme-color']").forEach((meta) => meta.setAttribute("content", ground));
+}
+
+/** The 3D body behind the whole page, and the link between scroll and scene. */
+export default function Stage({ word: fixed }: { word?: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frontRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<Engine | null>(null);
+  const { theme } = useTheme();
+  const { t } = useLanguage();
+  const word = fixed ?? t.stage.word;
+  const motionSetting = useMotionSetting();
+  const latest = useRef({ theme, word });
+
+  useEffect(() => {
+    latest.current = { theme, word };
+    paintPage(theme, stageSignal.chapter);
+    engineRef.current?.setTheme(theme);
+    engineRef.current?.setWord(word);
+  }, [theme, word]);
+
+  useEffect(() => {
+    const chapters = Array.from(document.querySelectorAll<HTMLElement>("main [data-chapter]"));
+    // A page can show one chapter alone, for example the 404 page.
+    const first = CHAPTERS.indexOf(chapters[0].dataset.chapter as Chapter);
+
+    const measure = () => {
+      const middle = window.innerHeight / 2;
+      const boxes = chapters.map((node) => node.getBoundingClientRect());
+
+      stageSignal.progress = first + stageProgress(0, window.innerHeight, boxes.map((box) => box.top));
+      const at = Math.max(0, boxes.findLastIndex((box) => box.top <= middle));
+      const chapter = chapters[at].dataset.chapter as Chapter;
+
+      if (chapter !== stageSignal.chapter) {
+        stageSignal.chapter = chapter;
+        paintPage(latest.current.theme, chapter);
+      }
+
+      let group = -1;
+      let nearest = Infinity;
+
+      for (const node of chapters[at].querySelectorAll<HTMLElement>("[data-group]")) {
+        const box = node.getBoundingClientRect();
+        const gap = Math.abs(box.top + box.height / 2 - middle);
+
+        if (gap < nearest) {
+          [nearest, group] = [gap, Number(node.dataset.group)];
+        }
+      }
+
+      stageSignal.group = group;
+    };
+
+    const unsubscribe = subscribeScroll(measure);
+    const resize = new ResizeObserver(measure);
+
+    resize.observe(document.body);
+
+    // A hovered category wins until the next scroll.
+    const onOver = (event: PointerEvent) => {
+      const node = (event.target as Element).closest?.<HTMLElement>("[data-group]");
+
+      if (node) {
+        stageSignal.group = Number(node.dataset.group);
+      }
+    };
+
+    document.addEventListener("pointerover", onOver);
+
+    return () => {
+      unsubscribe();
+      resize.disconnect();
+      document.removeEventListener("pointerover", onOver);
+    };
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const front = frontRef.current;
+
+    if (!canvas || !front) {
+      return;
+    }
+
+    let cancelled = false;
+    const root = document.documentElement;
+
+    const start = async () => {
+      const { createStage } = await import("@/lib/stage/engine");
+
+      await document.fonts.load('900 100px "Anybody Variable"');
+
+      if (cancelled) {
+        return;
+      }
+
+      const engine = await createStage({ canvas, front, ...latest.current, skills: skillCounts, still: prefersReducedMotion() });
+
+      if (cancelled) {
+        return engine.dispose();
+      }
+
+      engineRef.current = engine;
+      engine.setTheme(latest.current.theme);
+      engine.setWord(latest.current.word);
+      root.dataset.stage = "on";
+    };
+
+    start().catch(() => {
+      root.dataset.stage = "off";
+    });
+
+    return () => {
+      cancelled = true;
+      engineRef.current?.dispose();
+      engineRef.current = null;
+      delete root.dataset.stage;
+    };
+  }, [motionSetting]);
+
+  return (
+    <>
+      <canvas ref={canvasRef} data-part="stage" aria-hidden="true" />
+      <canvas ref={frontRef} data-part="stage-front" aria-hidden="true" width={0} height={0} />
+    </>
+  );
+}

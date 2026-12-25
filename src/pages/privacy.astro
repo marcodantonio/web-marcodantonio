@@ -1,0 +1,7 @@
+---
+import Privacy from "@/islands/privacy";
+import Document from "@/layouts/Document.astro";
+import { getPrivacyHead } from "@/lib/seo";
+---
+
+<Document lang="it" {...getPrivacyHead("it")}><Privacy client:load lang="it" /></Document>

@@ -4,12 +4,12 @@ The page has one main motion: a body of blocks that changes shape with the scrol
 
 ## The stage
 
-`components/stage/stage.tsx` mounts one fixed canvas behind the page and links the scroll to it. `lib/stage/engine.ts` draws it with Three.js.
+`src/components/stage/stage.tsx` mounts one fixed canvas behind the page and links the scroll to it. `src/lib/stage/engine.ts` draws it with Three.js.
 
 - 4,096 blocks with a mouse, 2,304 on touch. They are one instanced mesh.
 - The style is a tropical island that runs on technology. Every shape mixes nature with light that stands for data.
 - Text and body change side at each chapter and at each project. The timeline uses the full width. `TEXT_SIDE` in `palette.ts` sets the sides.
-- Each chapter owns one shape. The shape assembles while the top of the chapter crosses the viewport (`lib/stage/progress.ts`).
+- Each chapter owns one shape. The shape assembles while the top of the chapter crosses the viewport (`src/lib/stage/progress.ts`).
 - Any shape can change straight into any other shape. `route.ts` follows the scroll between neighbors. When the target is far, it makes one direct change (a leap), so the shapes between them never mix.
 
 | Chapter | Shape | Meaning |
@@ -99,7 +99,7 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 - The name in the hero trades letter width: a wide letter makes its neighbors narrow. The pointer or an idle wave drives it.
 - Transforms place the letters of the name, so their changing width does not shift the layout.
 - `ElasticTitle` opens a chapter title letter by letter with a scrubbed ScrollTrigger. It first gives each word its final width, so the lines never change.
-- `lib/decode.ts` runs the language change. `lib/scramble.ts` picks signs of about the same width, so the text does not move.
+- `src/lib/decode.ts` runs the language change. `src/lib/scramble.ts` picks signs of about the same width, so the text does not move.
 - Both change the `wdth` and `wght` axes of Anybody.
 
 ## Interface motion
@@ -110,7 +110,7 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 - Text arrives from its own side with a CSS scroll timeline. Browsers without it show the text at once.
 - CSS transitions handle project changes and small states.
 - Lenis runs on the GSAP ticker. Import GSAP only from `@/lib/gsap`.
-- Read the scroll through `lib/scroll-signal` or ScrollTrigger. Do not add scroll listeners.
+- Read the scroll through `src/lib/scroll-signal` or ScrollTrigger. Do not add scroll listeners.
 
 ## Limits
 

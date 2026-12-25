@@ -1,0 +1,57 @@
+import { type FormEvent, useEffect, useState } from "react";
+import { useLanguage } from "@/context/language-context";
+import { type Game, type Score, timeOf } from "@/lib/explore/scores";
+import { load, save } from "@/lib/explore/store";
+
+type ScoresProps = { game: Game; /** A new result that the visitor can save. */ value?: number };
+
+/** The best results of all visitors, and the form for a new one. */
+export default function Scores({ game, value }: ScoresProps) {
+  const { t } = useLanguage();
+  const { scores: text } = t.explore;
+  const [list, setList] = useState<Score[] | "loading" | "off">("loading");
+  const [sent, setSent] = useState<"no" | "sending" | "saved" | "refused">("no");
+  const show = (result: number) => (game === "race" ? timeOf(result) : `${result} ${text.rounds}`);
+
+  useEffect(() => {
+    const request = new AbortController();
+
+    // A saved result changes the list, so it loads again.
+    if (sent === "no" || sent === "saved") {
+      fetch(`/api/scores?game=${game}`, { signal: request.signal })
+        .then((answer) => (answer.ok ? (answer.json() as Promise<{ scores: Score[] }>) : Promise.reject(answer.status)))
+        .then(({ scores }) => setList(scores))
+        .catch(() => !request.signal.aborted && setList("off"));
+    }
+
+    return () => request.abort();
+  }, [game, sent]);
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get("name")).toUpperCase();
+
+    save("name", name);
+    setSent("sending");
+    const answer = await fetch("/api/scores", { method: "POST", body: JSON.stringify({ game, name, value }) }).catch(() => null);
+
+    setSent(answer?.ok ? "saved" : "refused");
+  }
+
+  return (
+    <section data-part="scores" aria-label={text[game]}>
+      {value !== undefined && sent !== "saved" && (
+        <form onSubmit={send}>
+          <label htmlFor="score-name">{text.name}</label>
+          <input id="score-name" name="name" required minLength={3} maxLength={3} pattern="[A-Za-z0-9]{3}" autoComplete="off" autoCapitalize="characters" spellCheck={false} defaultValue={load("name", "")} />
+          <button type="submit" data-part="action" disabled={sent === "sending"}>{text.save}</button>
+        </form>
+      )}
+      <p role="status">{sent === "saved" ? text.saved : sent === "refused" ? text.refused : ""}</p>
+      <h3>{text[game]}</h3>
+      {list === "off" && <p>{text.off}</p>}
+      {Array.isArray(list) && !list.length && <p>{text.empty}</p>}
+      {Array.isArray(list) && <ol>{list.map(({ name, value: result }, i) => <li key={i}><strong>{name}</strong><span>{show(result)}</span></li>)}</ol>}
+    </section>
+  );
+}

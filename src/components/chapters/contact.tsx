@@ -1,0 +1,82 @@
+import { useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import toast from "react-hot-toast";
+import Guard, { type GuardHandle } from "@/components/guard";
+import ElasticTitle from "@/components/stage/elastic-title";
+import type { ErrorCode } from "@/i18n";
+import { siteProfile, socialLinks } from "@/site";
+import { useLanguage } from "@/context/language-context";
+import { TEXT_SIDE } from "@/lib/stage/palette";
+import { spellWord } from "@/lib/stage/signal";
+
+const SOCIALS = [{ href: `mailto:${siteProfile.email}`, label: siteProfile.email }, ...socialLinks];
+
+export default function Contact() {
+  const { lang, t } = useLanguage();
+  const [pending, setPending] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const guardRef = useRef<GuardHandle>(null);
+
+  async function deliver(form: FormData): Promise<ErrorCode | undefined> {
+    const token = await guardRef.current!.getToken().catch(() => null);
+
+    if (!token) {
+      return "security";
+    }
+
+    form.set("cf-turnstile-response", token);
+
+    try {
+      const response = await fetch("/api/contact", { method: "POST", body: form });
+
+      return ((await response.json()) as { error?: ErrorCode }).error;
+    } catch {
+      return "offline";
+    }
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (pending) {
+      return;
+    }
+
+    setPending(true);
+    const error = await deliver(new FormData(event.currentTarget));
+
+    setPending(false);
+
+    if (error) {
+      toast.error(t.errors[error]);
+    } else {
+      toast.success(t.contact.sent);
+      spellWord(t.stage.thanks);
+      formRef.current?.reset();
+    }
+  }
+
+  return (
+    <section data-chapter="contact" id="contact" aria-labelledby="contact-title">
+      <div data-part="sheet" data-side={TEXT_SIDE.contact}>
+        <ElasticTitle id="contact-title" text={`${t.contact.title} ${t.contact.titleEm}`} />
+        <p key={lang} data-part="copy" data-size="large">{t.contact.sub}</p>
+        <form ref={formRef} data-part="contact-form" onFocus={() => guardRef.current?.prepare()} onSubmit={handleSubmit}>
+          <label htmlFor="contact-email">{t.contact.email}</label>
+          <input id="contact-email" name="senderEmail" type="email" required maxLength={500} autoComplete="email" />
+          <label htmlFor="contact-message">{t.contact.message}</label>
+          <textarea id="contact-message" name="message" required maxLength={5000} rows={4} />
+          <Guard id="contact-guard" ref={guardRef} />
+          <button type="submit" data-part="action" disabled={pending}>
+            {pending ? t.contact.sending : t.contact.send}<ArrowRight aria-hidden="true" />
+          </button>
+        </form>
+        <ul data-part="socials">
+          {SOCIALS.map(({ href, label }) => (
+            <li key={href}><a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">{label}</a></li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

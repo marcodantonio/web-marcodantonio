@@ -1,0 +1,7 @@
+---
+import Explore from "@/islands/explore";
+import Document from "@/layouts/Document.astro";
+import { getExploreHead } from "@/lib/seo";
+---
+
+<Document lang="en" {...getExploreHead("en")}><Explore client:load lang="en" /></Document>

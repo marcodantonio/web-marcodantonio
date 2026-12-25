@@ -14,35 +14,35 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 
 ## Architecture summary
 
-- **One-page** single-scroll site. Chapters are stacked in `components/site-content.tsx`.
+- **One-page** single-scroll site. Chapters are stacked in `src/components/site-content.tsx`.
 - **No multi-page routes** — `/about`, `/projects`, `/experience`, `/contact` do not exist.
 - **Only dynamic route**: `/api/personai` (Cloudflare Workers AI, chat endpoint).
-- **i18n**: `content/i18n/` is the source of truth for all visible text (IT + EN).
-- **Facts**: `content/site.ts` holds the address, email, links, project tools and skills.
+- **i18n**: `src/i18n/` is the source of truth for all visible text (IT + EN).
+- **Facts**: `src/site.ts` holds the address, email, links, project tools and skills.
 
 ## Important files
 
 | File | Purpose |
 |---|---|
-| `components/site-content.tsx` | One-page layout: order of all chapters |
-| `components/site-document.tsx` | Document of every page: fonts, styles and pre-paint theme script |
-| `app/site.css` | All styles |
-| `lib/stage/` | Shapes, palettes, shader and engine of the 3D body |
-| `content/i18n/` | All UI strings, one file per language |
-| `content/site.ts` | Facts without language |
-| `lib/scroll-signal.ts` | Shared rAF scroll listener — subscribe here, never add own listeners |
-| `lib/motion.ts` | Reduced motion and pointer checks |
-| `lib/personai.ts` | Knowledge, prompt and Workers AI call |
-| `content/generated-cv.ts` | CV text for personAI, written by a script |
-| `app/api/personai/route.ts` | personAI HTTP endpoint |
-| `components/chapters/`, `components/stage/` | Page sections, canvas and elastic titles |
+| `src/components/site-content.tsx` | One-page layout: order of all chapters |
+| `src/layouts/Document.astro` | Document of every page: fonts, styles and pre-paint theme script |
+| `src/styles/site.css` | All styles |
+| `src/lib/stage/` | Shapes, palettes, shader and engine of the 3D body |
+| `src/i18n/` | All UI strings, one file per language |
+| `src/site.ts` | Facts without language |
+| `src/lib/scroll-signal.ts` | Shared rAF scroll listener — subscribe here, never add own listeners |
+| `src/lib/motion.ts` | Reduced motion and pointer checks |
+| `worker/personai.ts` | Knowledge, prompt and Workers AI call |
+| `worker/cv-text.ts` | CV text for personAI, written by a script |
+| `worker/personai.ts` | personAI HTTP endpoint |
+| `src/components/chapters/`, `src/components/stage/` | Page sections, canvas and elastic titles |
 
 ## Working rules
 
 - A new section is a `section[data-chapter]` with a `data-part="sheet"`. Give it a shape and a palette.
 - Use `ElasticTitle` for chapter titles.
-- Style with `data-part` selectors in `app/site.css`. No classes and no inline styles .
-- Do not add scroll listeners. Use `lib/scroll-signal` or ScrollTrigger from `lib/gsap`.
+- Style with `data-part` selectors in `src/styles/site.css`. No classes and no inline styles .
+- Do not add scroll listeners. Use `src/lib/scroll-signal` or ScrollTrigger from `src/lib/gsap`.
 - Do not add a second canvas or isolated effects.
 - Keep copy literal and concise — no filler text, no AI hype.
 - Do not reintroduce: `.surface-card`, `.section-copy`, `.eyebrow`, `ScrambleText`, `react-parallax-tilt`.
@@ -51,9 +51,7 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 ## Checks
 
 ```bash
-npm test
-npm run lint
-npm run build
+npm run check
 ```
 
 All must pass before considering work complete.

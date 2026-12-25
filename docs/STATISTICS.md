@@ -14,7 +14,7 @@ Each row also has the page, language, theme, device type, country and two random
 
 ## Consent
 
-- `components/consent.tsx` asks once and writes the cookie `consent` for six months. "Cookie" in the footer opens it again.
+- `src/components/consent.tsx` asks once and writes the cookie `consent` for six months. "Cookie" in the footer opens it again.
 - `/api/visits` refuses a batch without `consent=yes`, so the rule does not depend on the page alone.
 - A change from yes to no deletes the rows of that visitor and both codes.
 - When you save something new, update the text of `privacy` in both languages first.
@@ -24,7 +24,7 @@ Each row also has the page, language, theme, device type, country and two random
 Create the table once, then restart `npm run dev`:
 
 ```bash
-npx wrangler d1 migrations apply VISITS --local
+npm run database
 ```
 
 Say yes on the page, click around for 15 seconds, then read the report:
@@ -35,13 +35,13 @@ npm run stats -- --local
 
 ## Online use
 
-The database is `db-prod-marcodantonio`. After a new file in `db/migrations`, update its tables before the deploy:
+The database is `db-prod-marcodantonio`. After a new file in `migrations`, update its tables before the deploy:
 
 ```bash
-npx wrangler d1 migrations apply VISITS --remote
+npx cf d1 migrations apply 9b5be4e6-4646-4caf-9866-edd6d8c27365 --dir migrations
 ```
 
-Read the report of the last 30 days. The console of D1 in the Cloudflare dashboard also accepts the queries of `db/report.sql`.
+Read the report of the last 30 days. The console of D1 in the Cloudflare dashboard also accepts the queries of `scripts/visits-report.sql`.
 
 ```bash
 npm run stats -- --remote
@@ -52,5 +52,5 @@ npm run stats -- --remote
 The stage draws a simple 2D version when the browser has no WebGL. To see it, open a separate Chrome window without WebGL:
 
 ```bash
-open -na "Google Chrome" --args --user-data-dir=/tmp/no-3d --disable-3d-apis http://localhost:3021
+open -na "Google Chrome" --args --user-data-dir=/tmp/no-3d --disable-3d-apis http://localhost:3000
 ```

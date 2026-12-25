@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-12-25 (Astro)
+
+- Moved the site from Next.js to Astro, with the same page, 3D and motion. The pages are static files now, and a small Worker answers the API. OpenNext and wrangler are gone: the site uses `cf`.
+- The code of the home page is 389 KB compressed. It was 475 KB.
+- An unknown address now has the title of the 404 page. Before, it had the title and the social picture of the home page.
+- The live map also works in local development.
+
 ## 2026-12-24 (check of all screens)
 
 - Path: the text starts below the years of the canvas in every window. Before, it touched them on large windows and left the window on low ones.

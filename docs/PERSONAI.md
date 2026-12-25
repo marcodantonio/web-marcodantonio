@@ -16,15 +16,14 @@ The user-facing promise: ask anything about Marco's experience, skills, projects
 
 ## Technical implementation
 
-- **Widget**: `components/chapters/ask.tsx` — the `#ask` chapter
-- **API route**: `app/api/personai/route.ts` — validates input, calls `answerPersonAIQuestion`
-- **Runtime logic**: `lib/personai.ts` — knowledge + prompt + Workers AI call
-- **CF binding helper**: `lib/cloudflare.ts` — `getCloudflareContext()` for AI binding
-- **Knowledge**: `content/i18n/en.ts`, `content/site.ts`, `content/generated-cv.ts`
+- **Widget**: `src/components/chapters/ask.tsx` — the `#ask` chapter
+- **API route**: `worker/personai.ts` — checks the question, builds the prompt with all the knowledge and calls the model
+- **Model answer**: `worker/workers-ai.ts` — reads the answer of the model
+- **Knowledge**: `src/i18n/en.ts`, `src/site.ts`, `worker/cv-text.ts`
 
 ## How an answer is made
 
-1. Knowledge documents come from the English dictionary, `content/site.ts` and the CV text
+1. Knowledge documents come from the English dictionary, `src/site.ts` and the CV text
 2. All of them go into the prompt. They are small, about 10 KB
 3. Phone numbers are removed first
 4. Prompt built with `messages` format (system + user) + `response_format: { type: "json_schema" }`
@@ -37,15 +36,15 @@ Language is passed explicitly from the UI (`lang: "it" | "en"`) to the API, then
 
 ## Knowledge sources
 
-- `knowledgeDocuments` in `lib/personai.ts`: profile, projects, work and studies, skills, CV
-- `content/generated-cv.ts`: rewritten from the PDF before each build
+- `knowledgeDocuments` in `worker/personai.ts`: profile, projects, work and studies, skills, CV
+- `worker/cv-text.ts`: rewritten from the PDF before each deploy
 
 ## Update flow
 
 When content changes (CV, projects, bio):
 
-1. Update `content/i18n/` or `content/site.ts`
-2. Run: `npm run lint && npm run build`
+1. Update `src/i18n/` or `src/site.ts`
+2. Run: `npm run check`
 3. redeploy: `npm run deploy`
 
 ## Model

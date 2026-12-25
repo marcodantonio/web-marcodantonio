@@ -1,8 +1,8 @@
 # web-portfolio — Windsurf Rules
 
 One-page portfolio and personAI for Marco D'Antonio.
-Stack: Next.js 16, Tailwind v4, Three.js, Lenis, Cloudflare Workers AI.
-Deployed on Cloudflare Workers via OpenNext.
+Stack: Astro 7, React 19, Three.js, Lenis, Cloudflare Workers AI.
+Deployed on Cloudflare Workers with the `cf` CLI.
 
 ## Read first
 
@@ -15,30 +15,19 @@ Deployed on Cloudflare Workers via OpenNext.
 
 ## Architecture
 
-This is a ONE-PAGE site. All sections live in `app/page.tsx`.
+This is a ONE-PAGE site. All sections live in `src/components/site-content.tsx`.
 There are NO multi-page routes for about/projects/experience/contact.
-The only dynamic API route is `/api/personai`.
-
-## Layout pattern
-
-Every section follows this exact structure:
-```tsx
-<SpotlightSection id="sectionid" className="py-24 sm:py-28">
-  <Container>
-    <YourSection />
-  </Container>
-</SpotlightSection>
-```
+The pages are static. The server in `worker/` answers `/api/*` and `/cv/*`.
 
 ## Text / i18n
 
-All visible text lives in `content/i18n.ts`.
+All visible text lives in `src/i18n/`.
 Access with: `const { t } = useLanguage()`
 Never hardcode UI strings in components.
 
 ## Scroll animation
 
-Subscribe to `lib/scroll-signal` — NEVER add your own scroll listeners:
+Subscribe to `src/lib/scroll-signal` — NEVER add your own scroll listeners:
 ```tsx
 useEffect(() => {
   return subscribeScroll(() => { /* your animation */ });
@@ -47,7 +36,7 @@ useEffect(() => {
 
 ## Non-negotiables
 
-- Section titles: use `<KineticHeading>` — not `<h2>` directly
-- Form inputs: use `components/ui/input` and `components/ui/textarea`
+- Section titles: use `<ElasticTitle>`
+- Style with `data-part` selectors in `src/styles/site.css`: no classes, no inline styles
 - Do NOT reintroduce: `.surface-card`, `.section-copy`, `.eyebrow`, `ScrambleText`
-- Run `npm run lint && npm run build` after every change
+- Run `npm run check` after every change

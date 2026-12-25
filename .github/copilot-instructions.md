@@ -11,21 +11,20 @@
 
 ## Architecture
 
-One-page portfolio (`components/site-content.tsx`). No multi-page routes. Sections: about, education, skills, projects, experience, contact. One dynamic route: `/api/personai`.
+One-page portfolio (`src/components/site-content.tsx`). No multi-page routes. Sections: about, education, skills, projects, experience, contact. One dynamic route: `/api/personai`.
 
 ## Rules
 
-- Sections are `components/chapters/*`, ordered in `components/site-content.tsx`
+- Sections are `src/components/chapters/*`, ordered in `src/components/site-content.tsx`
 - Section titles use `ElasticTitle`
-- Styles go in `app/site.css` with `data-part` selectors: no classes, no inline styles
-- All UI strings go in `content/i18n/` (IT + EN), accessed via `const { t } = useLanguage()`
-- Scroll-linked animation: subscribe to `lib/scroll-signal`, never `addEventListener('scroll')`
+- Styles go in `src/styles/site.css` with `data-part` selectors: no classes, no inline styles
+- All UI strings go in `src/i18n/` (IT + EN), accessed via `const { t } = useLanguage()`
+- Scroll-linked animation: subscribe to `src/lib/scroll-signal`, never `addEventListener('scroll')`
 - Do not reintroduce: `.surface-card`, `.section-copy`, `.eyebrow`, `ScrambleText`
 
 ## Checks
 
 ```bash
 npm test
-npm run lint
-npm run build
+npm run check
 ```

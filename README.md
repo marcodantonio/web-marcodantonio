@@ -1,6 +1,6 @@
 # web-portfolio
 
-One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and color through the page. Built with Next.js, Three.js, GSAP, Motion, Lenis and Cloudflare Workers AI.
+One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and color through the page. Built with Astro, React, Three.js, GSAP, Motion, Lenis and Cloudflare Workers AI.
 
 ## What is in this repo
 
@@ -11,19 +11,21 @@ One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and c
 - Auto, light and dark theme, with colors for each chapter
 - Reduced-motion and no-WebGL versions
 - `/api/personai` backend for live AI chat answering questions about Marco's background
-- Cloudflare Workers / OpenNext deployment setup
+- Deployment on Cloudflare Workers with the `cf` CLI
 - Full i18n: IT (default) + EN
 
 ## Main commands
 
 ```bash
-npm run dev       # Local dev (port 3000)
-npm test          # Stage, contrast and theme tests
-npm run lint      # ESLint check
+npm run dev       # Local development (port 3000)
+npm run dev:chat  # The same with the online model of the chat. It needs a Cloudflare login
+npm run check     # Code rules, types, build and tests
+npm run format    # Writes the code in the common style
+npm test          # Only the tests
 npm run build     # Production build
-npm run preview   # Cloudflare OpenNext preview
-npm run deploy    # Deploy to Cloudflare Workers
-npm run knowledge:sync  # Sync personAI knowledge base from content
+npm run database  # Creates the tables of the local database
+npm run deploy    # Publishes on Cloudflare
+npm run stats     # Report of the visits
 ```
 
 ## Deploy
@@ -32,16 +34,14 @@ npm run knowledge:sync  # Sync personAI knowledge base from content
 - Set these GitHub repository secrets:
   - `CLOUDFLARE_API_TOKEN`
   - `CLOUDFLARE_ACCOUNT_ID`
-- Cloudflare custom domains for the Worker are declared in `wrangler.toml`:
+- Cloudflare custom domains for the Worker are declared in `cloudflare.config.ts`:
   - `marcodantonio.it`
   - `www.marcodantonio.it`
-- One-time migration step: remove the old Pages binding for the domain in Cloudflare so the Worker becomes the active origin.
-- If deploy fails on `www.marcodantonio.it`, delete the old Pages custom domain or DNS record for `www` in Cloudflare first, then redeploy so Workers can claim it.
-- Locale auto-selection is server-side on the root route: Cloudflare country `IT` stays on `/`, everything else redirects to `/en`.
+- The server chooses the language only on `/`: first the cookie `lang`, then the language of the browser. A browser that does not prefer Italian goes to `/en`.
 - Worker runtime secrets now only need the email and Turnstile keys:
   - `RESEND_API_KEY`
   - `TURNSTILE_SECRET_KEY`
-- `workers.dev` and Preview URLs are disabled for this Worker in `wrangler.toml`.
+- `workers.dev` and Preview URLs are disabled for this Worker in `cloudflare.config.ts`.
 
 ## Core sections (anchor nav)
 

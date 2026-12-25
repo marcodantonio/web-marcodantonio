@@ -1,0 +1,10 @@
+.astro
+.claude
+.cloudflare
+.wrangler
+dist
+docs
+public
+package-lock.json
+*.md
+*.css

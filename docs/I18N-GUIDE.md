@@ -1,12 +1,12 @@
 # Internationalization Guide
 
-The entire portfolio is bilingual: **Italian (IT)** and **English (EN)**. All UI copy is in `content/i18n/`: `it.ts`, `en.ts`, and `index.ts` with the type.
+The entire portfolio is bilingual: **Italian (IT)** and **English (EN)**. All UI copy is in `src/i18n/`: `it.ts`, `en.ts`, and `index.ts` with the type.
 
 ## How It Works
 
 ### The Dictionary Structure
 
-`content/i18n/index.ts` exports:
+`src/i18n/index.ts` exports:
 - **`Lang`** type: `"it" | "en"`
 - **`Copy`** type: TypeScript interface for all strings (ensures type safety)
 - **`dictionary`** object: `Record<Lang, Copy>` with IT and EN translations
@@ -22,7 +22,7 @@ export const dictionary: Record<Lang, Copy> = {
 
 ### The Language Context
 
-`context/language-context.tsx` provides:
+`src/context/language-context.tsx` provides:
 ```tsx
 interface LanguageContextType {
   lang: Lang;
@@ -97,7 +97,7 @@ Decide which section (hero, about, skills, etc.) the string belongs to.
 
 ### Step 2: Add to Type Definition
 
-Update the `Copy` interface in `content/i18n/index.ts`:
+Update the `Copy` interface in `src/i18n/index.ts`:
 
 ```ts
 type Copy = {
@@ -148,7 +148,7 @@ return <p>{t.hero.newField}</p>;
 
 ## Modifying Existing Strings
 
-1. Locate the key in `content/i18n/`
+1. Locate the key in `src/i18n/`
 2. Update both `dictionary.it[key]` and `dictionary.en[key]`
 3. Component automatically re-renders when language context updates
 
@@ -172,7 +172,7 @@ en: {
 Both stay for the next visit:
 
 - **Theme:** auto, light or dark in `localStorage.theme`; `theme-context.tsx` applies the `html.dark` class
-- **Language:** cookie `lang`. `lib/locale.ts` reads it on `/`
+- **Language:** cookie `lang`. `src/lib/locale.ts` reads it on `/`
 - **Consent:** cookie `consent`, `yes` or `no`, for six months
 
 On page reload, both preferences hydrate from storage.
@@ -237,7 +237,7 @@ t.nonexistent.key;  // ❌ TS Error: Property 'nonexistent' does not exist
 
 ✗ **Don't use string concatenation** — avoid `t.first + " " + t.last` (breaks i18n tooling)
 
-✗ **Don't hardcode text** — every UI string goes in `content/i18n/`
+✗ **Don't hardcode text** — every UI string goes in `src/i18n/`
 
 ✗ **Don't use `React.createElement` in strings** — use HTML markup instead
 

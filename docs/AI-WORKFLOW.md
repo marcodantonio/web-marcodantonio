@@ -10,13 +10,13 @@ Make the repo easy for coding agents to understand, change, and maintain without
 2. Read the doc closest to the area being changed
 3. Inspect the code
 4. Implement the change
-5. Run `npm run lint` and `npm run build`
+5. Run `npm run check`
 6. Update docs if the change affects architecture, UI rules, personAI behavior, or optimization backlog
 7. Add a short note to `docs/WORKLOG.md` for meaningful changes
 
 ## If touching UI
 
-- Start from the `data-part` names in `app/site.css`
+- Start from the `data-part` names in `src/styles/site.css`
 - Keep copy literal and short
 - Avoid reintroducing legacy helpers or card soup
 

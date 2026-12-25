@@ -6,8 +6,6 @@ node_modules
 .env*.local
 .env.production
 
-# Cloudflare / Wrangler build artifacts
-.wrangler/
 
 # Editor configs (optional — remove if you want to track these)
 .cursor/
@@ -45,7 +43,7 @@ Temporary Items
 # iCloud generated files
 *.icloud
 
-### NextJS ###
+### Node ###
 # dependencies
 /node_modules
 /.pnp
@@ -54,9 +52,11 @@ Temporary Items
 # testing
 /coverage
 
-# next.js
-/.next/
-/.open-next/
+# Astro and Cloudflare
+/.astro/
+/.cloudflare/
+/.wrangler/
+/dist/
 /out/
 
 # production
@@ -76,7 +76,6 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 ### react ###
 .DS_*

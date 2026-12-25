@@ -1,0 +1,7 @@
+---
+import Home from "@/islands/home";
+import Document from "@/layouts/Document.astro";
+import { getHomeHead } from "@/lib/seo";
+---
+
+<Document lang="it" {...getHomeHead("it")}><Home client:load lang="it" /></Document>

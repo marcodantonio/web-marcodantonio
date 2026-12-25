@@ -1,126 +1,74 @@
 # Marco D'Antonio — Portfolio & personAI (full reference)
 
 > One-page portfolio and AI assistant for Marco D'Antonio, full-stack developer & AI engineer.
-> Stack: Next.js 16, Three.js, Lenis, Cloudflare Workers AI.
-> Deployed on Cloudflare Workers via OpenNext.
+> Stack: Astro 7, React 19, Three.js, Lenis, Cloudflare Workers AI.
+> Deployed on Cloudflare Workers with the `cf` CLI.
 > Live at: https://marcodantonio.it
 
 ---
 
 ## Architecture
 
-Two locale routes: `/` (Italian) and `/en` (English). Sections stacked in `app/(it)/page.tsx` and `app/(en)/en/page.tsx`, anchor-navigated:
+Two locale routes: `/` (Italian) and `/en` (English). Both show the chapters of `src/components/site-content.tsx`:
 `#about` → `#projects` → `#experience` → `#skills` → `#ask` → `#contact`
 
-Only dynamic route: `/api/personai` — chat powered by Cloudflare Workers AI.
+The pages are static files. The server in `worker/` answers `/api/*` and `/cv/*`, and chooses the language of `/`.
 
 ---
 
 ## File map
 
 ```
-app/
-  (it)/layout.tsx    # Italian root HTML/body shell + lang="it"
-  (it)/page.tsx      # Root Italian page: all sections
-  (it)/opengraph-image.jpg  # Italian social picture
-  (it)/twitter-image.tsx     # Italian Twitter preview generator
-  (en)/layout.tsx    # English root HTML/body shell + lang="en"
-  (en)/en/page.tsx   # English locale page
-  (en)/en/opengraph-image.jpg  # English social picture
-  (en)/en/twitter-image.tsx     # English Twitter preview generator
-  site.css           # All styles
-  api/personai/      # POST handler for AI chat
-
-components/
-  intro.tsx          # Hero: particle canvas + chat widget + parallax-out
-  about.tsx          # Bio + profile.json terminal card
-  education.tsx      # Degrees + radar arc SVG
-  skills.tsx         # 3D Fibonacci sphere with tagged skills
-  projects-rail.tsx  # Drag-scroll holographic card rail
-  experience.tsx     # Timeline with animated SVG line draw
-  contact.tsx        # Email form + social links + Turnstile
-  kinetic-heading.tsx  # Reusable section title (per-word mask reveal)
-  marquee.tsx        # Infinite tech-stack ticker
-  grain-overlay.tsx  # Fixed film-grain noise layer
-  system/
-    copy.tsx           # Eyebrow text primitive
-    spotlight-section.tsx  # Full-width section wrapper with cursor glow
-    smooth-scroll.tsx      # Lenis smooth-scroll provider
-
-content/
-  i18n/              # it.ts and en.ts: ALL UI strings
-  knowledge/         # personAI knowledge base
-  site.ts            # Site metadata
-
-lib/
-  data.ts            # Projects, skills, experiences (feeds i18n + personAI)
-  motion.ts          # Motion tokens + prefersReducedMotion()
-  scroll-signal.ts   # Shared single-rAF scroll listener
-  personai.ts        # knowledge + Workers AI prompt/response
-  cloudflare.ts      # getCloudflareContext() wrapper
-  utils.ts           # cn(), validateString(), getErrorMessage()
-
-context/
-  theme-context.tsx    # Light/dark + localStorage
-  language-context.tsx # IT/EN toggle + localStorage + URL routing
-
-actions/
-  sendEmail.ts       # Server action: Turnstile validation + Resend email
-
-public/
-  portrait.jpg       # Shared portrait asset used by JSON-LD and content
-
-app/
-  robots.ts          # robots.txt
-  sitemap.ts         # sitemap.xml
-  not-found.tsx      # 404 page
+src/
+  pages/             # One file for each address, Italian and English
+  layouts/           # Document.astro: head, fonts, styles, first theme
+  islands/           # The React entry of each page
+  components/        # The parts of the page
+    site-content.tsx   # Order of the chapters
+    chapters/          # One file for each chapter
+    stage/             # Canvas, elastic titles, hover detector
+    explore/           # Page and cards of the map
+  context/           # Theme, language and change of page
+  i18n/              # it.ts and en.ts: all visible texts
+  lib/               # Code without interface
+    stage/             # Shapes, palettes, shader and engine of the 3D body
+    explore/           # Engine of the map
+    descent/           # The way between the site and the map
+  styles/            # reset.css and site.css
+  site.ts            # Facts: address, email, links, skills
+worker/              # The server: contact, chat, scores, visits, CV, live map
+migrations/          # Tables of the database
+public/              # Files that are sent as they are
+scripts/             # Tools: visit report, CV text, builder of the map
+tests/               # Tests of the server and of the shapes, texts and map
 ```
 
 ---
 
-## Layout pattern for new sections
+## Layout pattern for new chapters
 
 ```tsx
-// In app/(it)/page.tsx or app/(en)/en/page.tsx
-<SpotlightSection id="sectionid" className="py-24 sm:py-28">
-  <Container>
-    <YourSection />
-  </Container>
-</SpotlightSection>
-
-// In components/your-section.tsx
-export default function YourSection() {
+// In src/components/chapters/your-chapter.tsx, then add it to src/components/site-content.tsx
+export default function YourChapter() {
   const { t } = useLanguage();
   return (
-    <div className="space-y-8">
-      <KineticHeading eyebrow={t.yoursection.label} text={t.yoursection.title} />
-      {/* content */}
-    </div>
+    <section id="yourchapter" data-chapter="yourchapter">
+      <div data-part="sheet">
+        <ElasticTitle>{t.yourchapter.title}</ElasticTitle>
+      </div>
+    </section>
   );
 }
 ```
 
-Add section ID to `SECTIONS` array in `components/header.tsx` for nav highlighting.
-Add IT + EN strings to `content/i18n/`.
+Add the ID to `SECTIONS` in `src/components/header.tsx`, a shape and two palettes in `src/lib/stage/`, and the texts in `src/i18n/`.
+Style with `data-part` selectors in `src/styles/site.css`: no classes, no inline styles.
 
 ---
 
-## Design tokens (app/site.css)
+## Design tokens
 
-```css
-/* Colors */
---background, --surface, --foreground
---accent, --accent-soft
---copy-default, --copy-muted, --copy-soft
---line, --line-subtle
-
-/* Motion */
---ease-out: cubic-bezier(0.16, 1, 0.3, 1)
---ease-inout: cubic-bezier(0.65, 0, 0.35, 1)
---dur-fast: 0.35s
---dur-base: 0.6s
---dur-slow: 0.85s
-```
+The colors are in `src/lib/stage/palette.ts`, the styles in `src/styles/site.css`. See `docs/DESIGN-SYSTEM.md`.
 
 ---
 
@@ -146,18 +94,7 @@ Never add your own `addEventListener('scroll')`.
 
 ## i18n pattern
 
-```ts
-// content/i18n/index.ts
-type Copy = {
-  mysection: { label: string; title: string; description: string }
-}
-dictionary.it = { mysection: { label: "// N — label", title: "Titolo", description: "..." } }
-dictionary.en = { mysection: { label: "// N — label", title: "Title", description: "..." } }
-
-// In component
-const { t } = useLanguage();
-<KineticHeading eyebrow={t.mysection.label} text={t.mysection.title} />
-```
+`src/i18n/index.ts` has the type, `it.ts` and `en.ts` the texts. In a component: `const { t } = useLanguage();`
 
 ---
 
@@ -165,16 +102,15 @@ const { t } = useLanguage();
 
 Chat in the `ask` chapter. Speaks about Marco in third person to recruiters/visitors.
 
-- **Widget**: `components/hero-mini-chat.tsx`
-- **API**: `app/api/personai/route.ts` — validates input + lang, calls `answerPersonAIQuestion`
-- **Logic**: `lib/personai.ts` — all knowledge → messages format → Workers AI → JSON parse
+- **Widget**: `src/components/chapters/ask.tsx`
+- **API**: `worker/personai.ts` checks the question, sends all the knowledge and reads the JSON answer
 - **Model**: `@cf/google/gemma-4-26b-a4b-it` (fixed)
 - **Output**: `response_format: { type: "json_schema" }` → `{ "answer": "..." }`
 - **Language**: passed explicitly as `lang: "it" | "en"` from UI → system message instruction
 
 Knowledge sources:
-- `knowledgeDocuments` built from `content/i18n/en.ts` and `content/site.ts`
-- `content/generated-cv.ts` — CV text
+- `knowledgeDocuments` built from `src/i18n/en.ts` and `src/site.ts`
+- `worker/cv-text.ts` — CV text
 
 ---
 
@@ -183,18 +119,16 @@ Knowledge sources:
 - Do NOT add section routes (no `/about`, `/projects`, `/experience`, `/contact`)
 - `/en` is the approved English locale route
 - Do NOT reintroduce: `.surface-card`, `.section-copy`, `.eyebrow`, `ScrambleText`, `react-parallax-tilt`
-- Do NOT add custom scroll listeners — use `lib/scroll-signal`
-- Do NOT hardcode UI strings — use `content/i18n/`
-- DO run `npm run lint && npm run build` after every change
+- Do NOT add custom scroll listeners — use `src/lib/scroll-signal`
+- Do NOT hardcode UI strings — use `src/i18n/`
+- DO run `npm run check` after every change
 
 ---
 
 ## Commands
 
 ```bash
-npm run dev          # Local dev (port 3000)
-npm run lint         # ESLint
-npm run build        # Production build
-npm run preview      # Cloudflare OpenNext preview (tests CF bindings)
-npm run deploy       # Deploy to Cloudflare Workers
+npm run dev          # Local development (port 3000)
+npm run check        # Types, build and tests
+npm run deploy       # Publishes on Cloudflare
 ```

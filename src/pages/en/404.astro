@@ -1,0 +1,7 @@
+---
+import Missing from "@/islands/missing";
+import Document from "@/layouts/Document.astro";
+import { getMissingHead } from "@/lib/seo";
+---
+
+<Document lang="en" {...getMissingHead("en")}><Missing client:load lang="en" /></Document>

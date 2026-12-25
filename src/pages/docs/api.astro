@@ -1,0 +1,15 @@
+---
+import AgentDocs from "@/islands/agent-docs";
+import Document from "@/layouts/Document.astro";
+import { agentDiscoveryLinks } from "@/lib/agent-discovery";
+import { absoluteUrl } from "@/site";
+---
+
+<Document
+  lang="en"
+  title="API for AI agents - Marco D'Antonio"
+  description="Addresses and browser tools that AI agents can use on the portfolio of Marco D'Antonio."
+  canonical={absoluteUrl(agentDiscoveryLinks.serviceDoc)}
+>
+  <AgentDocs client:load />
+</Document>

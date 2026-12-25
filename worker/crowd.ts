@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { MOST, type News, PACE, readStep, type Step } from "../lib/explore/steps";
+import { MOST, type News, PACE, readStep, type Step } from "@/lib/explore/steps";
+import { consumeRateLimit, getClientFingerprint, isSameOrigin } from "./security";
 
 /** What the server knows about one visitor. It is only in the memory of the connection, and goes away with it. */
 type Visitor = { id: string; step: Step | null; seen: number };
@@ -74,4 +75,24 @@ export class Crowd extends DurableObject {
       }
     }
   }
+}
+
+/** Opens the live connection of the map. */
+export function joinCrowd(request: Request, env: Env): Response | Promise<Response> {
+  const { headers } = request;
+  const refuse = (status: number) => new Response(null, { status });
+
+  if (headers.get("upgrade") !== "websocket") {
+    return refuse(426);
+  }
+
+  if (!isSameOrigin(headers)) {
+    return refuse(403);
+  }
+
+  if (!consumeRateLimit(`crowd:${getClientFingerprint(headers)}`, { limit: 20, windowMs: 60 * 1000 }).allowed) {
+    return refuse(429);
+  }
+
+  return env.CROWD.getByName("map").fetch(request);
 }

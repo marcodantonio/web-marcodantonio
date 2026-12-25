@@ -1,0 +1,62 @@
+---
+import "@fontsource-variable/anybody/standard.css";
+import "@fontsource-variable/instrument-sans/index.css";
+import "@/styles/reset.css";
+import "@/styles/site.css";
+import displayFont from "@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2?url";
+import textFont from "@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url";
+import type { Lang } from "@/i18n";
+import { type PageHead, themeColors } from "@/lib/seo";
+import { THEME_SCRIPT } from "@/lib/theme";
+import { SITE_URL, siteProfile } from "@/site";
+
+type Props = PageHead & { lang: Lang };
+
+const { lang, title, description, canonical, languages = {}, indexed = true, card, facts } = Astro.props;
+---
+
+<!doctype html>
+<html lang={lang} class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {themeColors.map(({ media, color }) => <meta name="theme-color" {media} content={color} />)}
+    <script is:inline set:html={THEME_SCRIPT} />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    <meta name="application-name" content={siteProfile.name} />
+    <link rel="author" href={SITE_URL} />
+    <meta name="author" content={siteProfile.name} />
+    <meta name="creator" content={siteProfile.name} />
+    <meta name="robots" content={indexed ? "index, follow, max-image-preview:large, max-snippet:-1" : "noindex"} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    {Object.entries(languages).map(([code, href]) => <link rel="alternate" hreflang={code} {href} />)}
+    {card && (
+      <Fragment>
+        <meta property="og:type" content="profile" />
+        <meta property="profile:first_name" content="Marco" />
+        <meta property="profile:last_name" content="D'Antonio" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={card.url} />
+        <meta property="og:site_name" content={siteProfile.name} />
+        <meta property="og:locale" content={card.locale} />
+        {card.otherLocales.map((locale) => <meta property="og:locale:alternate" content={locale} />)}
+        <meta property="og:image" content={card.image} />
+        <meta property="og:image:type" content="image/jpeg" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={card.imageText} />
+        <meta name="twitter:card" content="summary_large_image" />
+      </Fragment>
+    )}
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-icon.png" sizes="180x180" />
+    {/* The two fonts of the first screen. The browser asks for them before it has read the styles. */}
+    {[displayFont, textFont].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
+    {facts && <script is:inline type="application/ld+json" set:html={JSON.stringify(facts).replaceAll("<", "\\u003c")} />}
+  </head>
+  <body><slot /></body>
+</html>

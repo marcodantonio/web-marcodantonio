@@ -1,6 +1,6 @@
 # Component Catalog
 
-## Stage (`components/stage/`)
+## Stage (`src/components/stage/`)
 
 - `scene.tsx`: the canvas with everything that reads it, around `main`. The home page and the 404 page use it.
 - `stage.tsx`: the fixed 3D canvas. Mount it once, through `scene.tsx`. The `word` prop replaces the greeting.
@@ -11,7 +11,7 @@
 <ElasticTitle id="about-title" text={t.about.title} />
 ```
 
-## Chapters (`components/chapters/`)
+## Chapters (`src/components/chapters/`)
 
 | File | Content |
 |---|---|
@@ -49,5 +49,5 @@ A chapter is a `section` with `data-chapter`. Its text sits in `data-part="sheet
 
 ## Rules
 
-- Style with `data-part`, `data-chapter` and ARIA states in `app/site.css`. Do not add classes or inline styles.
-- Every visible string comes from `content/i18n/`.
+- Style with `data-part`, `data-chapter` and ARIA states in `src/styles/site.css`. Do not add classes or inline styles.
+- Every visible string comes from `src/i18n/`.
