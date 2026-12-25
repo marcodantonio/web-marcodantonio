@@ -57,7 +57,7 @@ export default function ThemeContextProvider({ children }: { children: ReactNode
   const theme = (preference === 'auto' && lent) || resolveTheme(preference, dark)
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
+    document.documentElement.dataset.theme = theme
   }, [theme])
 
   return <ThemeContext.Provider value={{ theme, preference, setPreference, lend }}>{children}</ThemeContext.Provider>

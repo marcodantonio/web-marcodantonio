@@ -171,7 +171,7 @@ en: {
 
 Both stay for the next visit:
 
-- **Theme:** auto, light or dark in `localStorage.theme`; `theme-context.tsx` applies the `html.dark` class
+- **Theme:** auto, light or dark in `localStorage.theme`; `theme-context.tsx` sets `data-theme` on `html`
 - **Language:** cookie `lang`. `src/lib/locale.ts` reads it on `/`
 - **Consent:** cookie `consent`, `yes` or `no`, for six months
 

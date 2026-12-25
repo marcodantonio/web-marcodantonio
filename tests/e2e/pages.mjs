@@ -94,7 +94,7 @@ async function checkPage(browser, address, path, viewport) {
 
 async function checkSwitches(browser, address, viewport) {
   const { name, page } = await open(browser, address, '/', viewport)
-  const isDark = () => page.evaluate(() => document.documentElement.classList.contains('dark'))
+  const isDark = () => page.evaluate(() => document.documentElement.dataset.theme === 'dark')
   const expect = (fact, text) => fact || problems.push(`${name}: ${text}`)
 
   await page.getByRole('button', { name: 'English', exact: true }).click()

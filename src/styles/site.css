@@ -21,7 +21,7 @@
   transition: --ground 1.4s ease, --ink 0.8s ease, --signal 1.2s ease;
 }
 
-html.dark {
+html[data-theme='dark'] {
   --ground: #052438;
   --ink: #f3f4fa;
   --signal: #7fe3f2;
@@ -1241,7 +1241,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 
 /* More contrast: no soft text, and an edge on each surface that only a color marks. */
 @media (prefers-contrast: more) {
-  :root, html.dark { --soft: var(--ink); }
+  :root, html[data-theme='dark'] { --soft: var(--ink); }
   input, textarea, [data-part="switch"], [data-part="action"][data-tone="quiet"], [data-part="prompts"] button { outline: 1px solid var(--ink); }
 }
 @media (forced-colors: active) {
@@ -1252,7 +1252,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 /* On paper only the text stays: black on white, without the stage and the forms. */
 @media print {
   @page { margin: 16mm; }
-  :root, html.dark { --ground: #fff !important; --ink: #000 !important; --signal: #000 !important; --soft: #333; --lift: #fff; }
+  :root, html[data-theme='dark'] { --ground: #fff !important; --ink: #000 !important; --signal: #000 !important; --soft: #333; --lift: #fff; }
   html { font-size: 11pt; }
   astro-island > :not(main), form, main [data-part="action"], [data-chapter="ask"], [data-part="taste"] { display: none !important; }
   * { transition: none !important; }

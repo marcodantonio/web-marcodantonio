@@ -13,4 +13,4 @@ export function resolveTheme(preference: ThemePreference, systemDark: boolean): 
 }
 
 /** Runs before first paint: a stored or system theme never flashes. */
-export const THEME_SCRIPT = `try{var p=localStorage.getItem("${THEME_KEY}");var d=p==="dark"||(p!=="light"&&matchMedia("${DARK_QUERY}").matches);document.documentElement.classList.toggle("dark",d)}catch(e){}`
+export const THEME_SCRIPT = `try{var p=localStorage.getItem("${THEME_KEY}");var d=p==="dark"||(p!=="light"&&matchMedia("${DARK_QUERY}").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}`
