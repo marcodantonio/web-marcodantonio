@@ -9,3 +9,4 @@ package-lock.json
 *.md
 *.css
 worker/cv-text.ts
+.tokensave
