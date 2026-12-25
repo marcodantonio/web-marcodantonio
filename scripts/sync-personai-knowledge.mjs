@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename)
 const rootDir = path.resolve(__dirname, '..')
 const fallbackPdfPath = path.join(rootDir, 'public', 'MarcoDAntonioCV.pdf')
 const cvSourceUrl = 'https://raw.githubusercontent.com/marcodantonio/curriculum/main/dist/single-column/cv-en.pdf'
-const outputPath = path.join(rootDir, 'content', 'generated-cv.ts')
+const outputPath = path.join(rootDir, 'worker', 'cv-text.ts')
 
 function normalizeText(text) {
   return text

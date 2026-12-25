@@ -64,6 +64,12 @@
     "svgo": {
       "css-select": "7.0.0",
       "css-what": "8.1.0"
+    },
+    "eslint-plugin-react": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
     }
   },
   "type": "module"
