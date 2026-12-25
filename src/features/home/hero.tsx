@@ -3,7 +3,8 @@ import { ArrowDownToLine, ArrowRight } from 'lucide-react'
 import { useLanguage } from '@/contexts/language-context'
 import { getCvDownloadPath } from '@/lib/cv'
 import { gsap } from '@/lib/gsap'
-import { isFinePointer, prefersReducedMotion, useMotionSetting } from '@/lib/motion'
+import { useMotionSetting } from '@/hooks/use-motion-setting'
+import { isFinePointer, prefersReducedMotion } from '@/lib/motion'
 
 const LINES = ['Marco', 'D’Antonio']
 

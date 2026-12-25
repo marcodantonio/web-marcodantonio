@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import Lenis from 'lenis'
 import { gsap, ScrollTrigger } from '@/lib/gsap'
-import { prefersReducedMotion, useMotionSetting } from '@/lib/motion'
+import { useMotionSetting } from '@/hooks/use-motion-setting'
+import { prefersReducedMotion } from '@/lib/motion'
 
 /**
  * Inertial smooth scrolling via Lenis driven by GSAP's ticker (official

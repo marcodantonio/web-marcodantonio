@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { gsap } from '@/lib/gsap'
-import { prefersReducedMotion, useMotionSetting } from '@/lib/motion'
+import { useMotionSetting } from '@/hooks/use-motion-setting'
+import { prefersReducedMotion } from '@/lib/motion'
 
 /**
  * A chapter title whose letters stretch open while it scrolls into view. Each

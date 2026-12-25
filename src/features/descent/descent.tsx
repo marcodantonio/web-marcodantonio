@@ -5,7 +5,8 @@ import { useTheme } from '@/contexts/theme-context'
 import { type Act, director } from '@/features/descent/lib/director'
 import { watchPull } from '@/features/descent/lib/pull'
 import { explorePath, homePath, isExplore } from '@/lib/locale'
-import { prefersReducedMotion, useMotionSetting } from '@/lib/motion'
+import { useMotionSetting } from '@/hooks/use-motion-setting'
+import { prefersReducedMotion } from '@/lib/motion'
 
 const isHome = (path: string) => path === homePath('it') || path === homePath('en')
 

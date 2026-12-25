@@ -18,7 +18,8 @@ import type { Explorer, Hud as HudState } from '@/features/explore/lib/engine'
 import type { MissionId } from '@/features/explore/lib/missions'
 import type { Game } from '@/features/explore/lib/scores'
 import { PLACES, type PlaceId } from '@/features/explore/lib/world'
-import { prefersReducedMotion, useMotionSetting } from '@/lib/motion'
+import { useMotionSetting } from '@/hooks/use-motion-setting'
+import { prefersReducedMotion } from '@/lib/motion'
 import { INK, PALETTES, type Chapter } from '@/features/stage/lib/palette'
 
 /** Each place has the page colors of a chapter. */

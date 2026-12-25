@@ -32,6 +32,7 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 | `src/site.ts` | Facts without language |
 | `src/lib/scroll-signal.ts` | Shared rAF scroll listener — subscribe here, never add own listeners |
 | `src/lib/motion.ts` | Reduced motion and pointer checks |
+| `src/hooks/` | React hooks that more than one topic uses |
 | `worker/modules/personai.ts` | Knowledge, prompt and Workers AI call |
 | `worker/modules/cv-text.ts` | CV text for personAI, written by a script |
 | `worker/modules/personai.ts` | personAI HTTP endpoint |

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { motion, MotionConfig } from 'motion/react'
 import { useLanguage } from '@/contexts/language-context'
-import { prefersReducedMotion, useMotionSetting } from '@/lib/motion'
+import { useMotionSetting } from '@/hooks/use-motion-setting'
+import { prefersReducedMotion } from '@/lib/motion'
 import { stageSignal } from '@/features/stage/lib/signal'
 
 /** How much each item matches music, travel, food and sport. */
