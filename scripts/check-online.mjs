@@ -3,7 +3,8 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { hosts } from '../worker/lib/hosts.ts'
 
 const TRIES = 6
-const BLOCKED = 'the bot protection of the domain stopped this check'
+// The Worker never answers 403 to a page. The firewall of a domain does, for example to a build machine outside Europe.
+const BLOCKED = 'the firewall of the domain stopped this check'
 const PAGES = [
   { path: '/en', status: 200, title: /<title>Marco D(?:'|&#39;)Antonio - / },
   { path: '/en/no-such-page', status: 404, title: /<title>Page not found - / },
@@ -13,7 +14,7 @@ async function findProblem(url, { status, title }) {
   try {
     const response = await fetch(url, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(10_000) })
     const text = await response.text()
-    if (response.headers.get('cf-mitigated') === 'challenge') return BLOCKED
+    if (response.status === 403) return BLOCKED
     if (response.status !== status) return `status ${response.status}, expected ${status}`
     return title.test(text) ? null : 'the title is not the expected one'
   } catch (error) {
