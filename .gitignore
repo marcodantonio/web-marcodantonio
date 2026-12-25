@@ -58,6 +58,7 @@ Temporary Items
 # Astro and Cloudflare
 /.astro/
 /.cloudflare/
+/.playwright/
 /.wrangler/
 /dist/
 /out/

@@ -10,3 +10,4 @@ package-lock.json
 *.css
 worker/modules/cv-text.ts
 .tokensave
+.playwright

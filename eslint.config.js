@@ -8,7 +8,7 @@ import { version } from 'react'
 import ts from 'typescript-eslint'
 
 export default ts.config(
-  { ignores: ['.astro', '.claude', '.cloudflare', '.wrangler', 'dist', 'public'] },
+  { ignores: ['.astro', '.claude', '.cloudflare', '.playwright', '.wrangler', 'dist', 'public'] },
   js.configs.recommended,
   ts.configs.recommended,
   astro.configs.recommended,
@@ -32,9 +32,19 @@ export default ts.config(
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
   },
   {
-    files: ['worker/**/*.ts', 'tests/**/*.ts', '*.config.ts'],
-    ignores: ['astro.config.ts'],
+    files: ['worker/**/*.ts', '*.config.ts'],
+    ignores: ['astro.config.ts', 'playwright.config.ts'],
     languageOptions: { parserOptions: { project: './tsconfig.worker.json', tsconfigRootDir: import.meta.dirname } },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
+  {
+    files: ['tests/*.ts'],
+    languageOptions: { parserOptions: { project: './tsconfig.test.json', tsconfigRootDir: import.meta.dirname } },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
+  {
+    files: ['tests/e2e/**/*.ts', 'playwright.config.ts'],
+    languageOptions: { parserOptions: { project: './tsconfig.e2e.json', tsconfigRootDir: import.meta.dirname } },
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
   }
 )
