@@ -1,4 +1,4 @@
-import AgentDocs from '@/components/agent-docs'
+import AgentDocs from '@/features/agent-docs/agent-docs'
 import SiteShell from '@/components/site-shell'
 import { agentDiscoveryLinks } from '@/lib/agent-discovery'
 

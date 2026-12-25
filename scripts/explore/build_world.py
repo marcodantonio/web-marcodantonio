@@ -31,7 +31,7 @@ TARGET = Path(__file__).resolve().parents[2] / "public/explore/world.bin"
 MARGIN = 120  # cells of open sea around the map
 TALL = 12  # free cells that the walker needs
 BOAT = slice(UNDER - 1, UNDER + 15)  # cells that the boat and its driver need
-UP, DOWN, STEEP = 2, 3, 1.55  # how the walker climbs, the same as in src/lib/explore/world.ts
+UP, DOWN, STEEP = 2, 3, 1.55  # how the walker climbs, the same as in src/features/explore/lib/world.ts
 COINS = 50
 OPEN = 255  # the sea on the small map
 

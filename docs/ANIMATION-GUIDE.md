@@ -4,12 +4,12 @@ The page has one main motion: a body of blocks that changes shape with the scrol
 
 ## The stage
 
-`src/components/stage/stage.tsx` mounts one fixed canvas behind the page and links the scroll to it. `src/lib/stage/engine.ts` draws it with Three.js.
+`src/features/stage/stage.tsx` mounts one fixed canvas behind the page and links the scroll to it. `src/features/stage/lib/engine.ts` draws it with Three.js.
 
 - 4,096 blocks with a mouse, 2,304 on touch. They are one instanced mesh.
 - The style is a tropical island that runs on technology. Every shape mixes nature with light that stands for data.
 - Text and body change side at each chapter and at each project. The timeline uses the full width. `TEXT_SIDE` in `palette.ts` sets the sides.
-- Each chapter owns one shape. The shape assembles while the top of the chapter crosses the viewport (`src/lib/stage/progress.ts`).
+- Each chapter owns one shape. The shape assembles while the top of the chapter crosses the viewport (`src/features/stage/lib/progress.ts`).
 - Any shape can change straight into any other shape. `route.ts` follows the scroll between neighbors. When the target is far, it makes one direct change (a leap), so the shapes between them never mix.
 
 | Chapter | Shape | Meaning |

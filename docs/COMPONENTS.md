@@ -1,6 +1,6 @@
 # Component Catalog
 
-## Stage (`src/components/stage/`)
+## Stage (`src/features/stage/`)
 
 - `scene.tsx`: the canvas with everything that reads it, around `main`. The home page and the 404 page use it.
 - `stage.tsx`: the fixed 3D canvas. Mount it once, through `scene.tsx`. The `word` prop replaces the greeting.
@@ -11,7 +11,7 @@
 <ElasticTitle id="about-title" text={t.about.title} />
 ```
 
-## Chapters (`src/components/chapters/`)
+## Chapters (`src/features/home/`)
 
 | File | Content |
 |---|---|

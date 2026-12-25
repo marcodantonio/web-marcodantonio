@@ -22,7 +22,7 @@ export const dictionary: Record<Lang, Copy> = {
 
 ### The Language Context
 
-`src/context/language-context.tsx` provides:
+`src/contexts/language-context.tsx` provides:
 ```tsx
 interface LanguageContextType {
   lang: Lang;
@@ -41,7 +41,7 @@ interface LanguageContextType {
 ### Using Translations in Components
 
 ```tsx
-import { useLanguage } from "@/context/language-context";
+import { useLanguage } from "@/contexts/language-context";
 
 export default function MyComponent() {
   const { t } = useLanguage();

@@ -11,7 +11,7 @@ from rows import AIR, GLOW, rows_of
 
 MIDDLE = 128
 FRONT, BACK = 1, 4  # sides
-# The order is the one of `PARTS` in src/lib/explore/world.ts.
+# The order is the one of `PARTS` in src/features/explore/lib/world.ts.
 PARTS = ("body", "arm_l", "arm_r", "leg_l", "leg_r", "boat", "dancers", "gull", "drone", "cloud", "beam", "car", "balloon", "whale", "board", "coin", "rock", "gangway")
 
 

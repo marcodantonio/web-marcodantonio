@@ -8,7 +8,7 @@ One body of blocks takes a new shape for each chapter, and the whole page takes 
 
 - `src/styles/reset.css`: browser defaults that the site does not want.
 - `src/styles/site.css`: all styles. `data-part="page"` is a page of text without the stage.
-- `src/lib/stage/palette.ts`: the colors.
+- `src/features/stage/lib/palette.ts`: the colors.
 
 ## Color
 

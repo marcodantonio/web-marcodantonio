@@ -1,4 +1,4 @@
-import Explore from '@/components/explore/explore'
+import Explore from '@/features/explore/explore'
 import SiteShell from '@/components/site-shell'
 import type { Lang } from '@/i18n'
 import { explorePath } from '@/lib/locale'

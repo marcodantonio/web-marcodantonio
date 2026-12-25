@@ -1,4 +1,4 @@
-import { PALETTES } from '@/lib/stage/palette'
+import { PALETTES } from '@/features/stage/lib/palette'
 import { siteProfile } from '@/site'
 
 export function GET() {

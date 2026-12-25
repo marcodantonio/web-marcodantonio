@@ -1,4 +1,4 @@
-"""Writes the file that `src/lib/explore/world.ts` reads."""
+"""Writes the file that `src/features/explore/lib/world.ts` reads."""
 
 import gzip
 import json

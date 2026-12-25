@@ -1,6 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { AGENTS, createWorld, PRODUCTS, TOYS, worldShape, WORLDS } from '../src/lib/stage/worlds.ts'
+import { AGENTS, createWorld, PRODUCTS, TOYS, worldShape, WORLDS } from '../src/features/stage/lib/worlds.ts'
 
 /** Repeatable random numbers. */
 const dice = (seed) => () => {

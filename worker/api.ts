@@ -1,14 +1,14 @@
 import { homePath, LANG_COOKIE, preferredLang } from '@/lib/locale'
-import { CROWD_PATH } from '@/lib/explore/steps'
-import { sendContact } from './contact'
-import { readCookie } from './cookies'
-import { joinCrowd } from './crowd'
-import { sendCv } from './cv'
-import { askPersonAI } from './personai'
-import { readScores, saveScore } from './scores'
-import { forgetVisitor, saveVisits } from './visits'
+import { CROWD_PATH } from '@/features/explore/lib/steps'
+import { sendContact } from './modules/contact'
+import { readCookie } from './lib/cookies'
+import { joinCrowd } from './modules/crowd'
+import { sendCv } from './modules/cv'
+import { askPersonAI } from './modules/personai'
+import { readScores, saveScore } from './modules/scores'
+import { forgetVisitor, saveVisits } from './modules/visits'
 
-export { Crowd } from './crowd'
+export { Crowd } from './modules/crowd'
 
 type Handler = (request: Request, env: Env) => Response | Promise<Response>
 

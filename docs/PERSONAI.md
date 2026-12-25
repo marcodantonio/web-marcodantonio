@@ -16,10 +16,10 @@ The user-facing promise: ask anything about Marco's experience, skills, projects
 
 ## Technical implementation
 
-- **Widget**: `src/components/chapters/ask.tsx` — the `#ask` chapter
-- **API route**: `worker/personai.ts` — checks the question, builds the prompt with all the knowledge and calls the model
-- **Model answer**: `worker/workers-ai.ts` — reads the answer of the model
-- **Knowledge**: `src/i18n/en.ts`, `src/site.ts`, `worker/cv-text.ts`
+- **Widget**: `src/features/home/ask.tsx` — the `#ask` chapter
+- **API route**: `worker/modules/personai.ts` — checks the question, builds the prompt with all the knowledge and calls the model
+- **Model answer**: `worker/lib/workers-ai.ts` — reads the answer of the model
+- **Knowledge**: `src/i18n/en.ts`, `src/site.ts`, `worker/modules/cv-text.ts`
 
 ## How an answer is made
 
@@ -36,8 +36,8 @@ Language is passed explicitly from the UI (`lang: "it" | "en"`) to the API, then
 
 ## Knowledge sources
 
-- `knowledgeDocuments` in `worker/personai.ts`: profile, projects, work and studies, skills, CV
-- `worker/cv-text.ts`: rewritten from the PDF before each deploy
+- `knowledgeDocuments` in `worker/modules/personai.ts`: profile, projects, work and studies, skills, CV
+- `worker/modules/cv-text.ts`: rewritten from the PDF before each deploy
 
 ## Update flow
 

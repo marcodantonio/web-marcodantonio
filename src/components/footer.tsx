@@ -1,7 +1,7 @@
 import { ArrowDown } from 'lucide-react'
 import { CONSENT_PANEL } from '@/components/consent'
-import { useLanguage } from '@/context/language-context'
-import { useNavigation } from '@/context/navigation-context'
+import { useLanguage } from '@/contexts/language-context'
+import { useNavigation } from '@/contexts/navigation-context'
 import { explorePath, homePath, isExplore, privacyPath } from '@/lib/locale'
 
 export default function Footer() {

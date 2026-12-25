@@ -1,4 +1,4 @@
-import Missing from '@/components/missing'
+import Missing from '@/features/missing/missing'
 import SiteShell from '@/components/site-shell'
 import type { Lang } from '@/i18n'
 import { missingPath } from '@/lib/locale'

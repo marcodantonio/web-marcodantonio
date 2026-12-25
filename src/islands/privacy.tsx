@@ -1,4 +1,4 @@
-import Privacy from '@/components/privacy'
+import Privacy from '@/features/privacy/privacy'
 import SiteShell from '@/components/site-shell'
 import type { Lang } from '@/i18n'
 import { privacyPath } from '@/lib/locale'

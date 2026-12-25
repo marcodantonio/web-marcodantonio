@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLanguage } from '@/context/language-context'
+import { useLanguage } from '@/contexts/language-context'
 import { isLang } from '@/i18n'
 import { siteProfile } from '@/site'
 import { prefersReducedMotion } from '@/lib/motion'

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLanguage } from '@/context/language-context'
+import { useLanguage } from '@/contexts/language-context'
 import { privacyPath } from '@/lib/locale'
 import { forgetVisits, startTracking } from '@/lib/track'
 import { type Consent as Choice, CONSENT_COOKIE, CONSENT_SECONDS } from '@/lib/visits'

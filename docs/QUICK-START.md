@@ -23,22 +23,23 @@ New to this portfolio? Start here to understand the DNA and add a feature withou
 ```
 src/
   pages/             # One file for each address, Italian and English
-  layouts/           # Document.astro: head, fonts, styles, first theme
+  layouts/           # document.astro: head, fonts, styles, first theme
   islands/           # The React entry of each page
-  components/        # The parts of the page
-    site-content.tsx   # Order of the chapters
-    chapters/          # One file for each chapter
-    stage/             # Canvas, elastic titles, hover detector
-    explore/           # Page and cards of the map
-  context/           # Theme, language and change of page
-  i18n/              # it.ts and en.ts: all visible texts
-  lib/               # Code without interface
-    stage/             # Shapes, palettes, shader and engine of the 3D body
-    explore/           # Engine of the map
+  features/          # One folder for each topic: interface, and its code in lib/
+    home/              # One file for each chapter
+    stage/             # The 3D body: canvas, elastic titles, shapes, shader
+    explore/           # The map: page, cards and engine
     descent/           # The way between the site and the map
+  components/        # Parts that every page uses
+    site-content.tsx   # Order of the chapters
+  contexts/          # Theme, language and change of page
+  i18n/              # it.ts and en.ts: all visible texts
+  lib/               # Code without interface, for every topic
   styles/            # reset.css and site.css
   site.ts            # Facts: address, email, links, skills
-worker/              # The server: contact, chat, scores, visits, CV, live map
+worker/              # The server
+  modules/             # One file for each topic: contact, chat, scores, visits, CV, live map
+  lib/                 # Code for every topic: checks, cookies, anti-bot
 migrations/          # Tables of the database
 public/              # Files that are sent as they are
 scripts/             # Tools: visit report, CV text, builder of the map
@@ -83,11 +84,11 @@ mysection: {
 ### 2. Create the chapter
 
 ```tsx
-// src/components/chapters/my-section.tsx
+// src/features/home/my-section.tsx
 "use client";
 
-import ElasticTitle from "@/components/stage/elastic-title";
-import { useLanguage } from "@/context/language-context";
+import ElasticTitle from "@/features/stage/elastic-title";
+import { useLanguage } from "@/contexts/language-context";
 
 export default function MySection() {
   const { t } = useLanguage();

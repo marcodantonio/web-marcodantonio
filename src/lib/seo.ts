@@ -1,7 +1,7 @@
 import { dictionary, type Lang } from '@/i18n'
 import { absoluteUrl, siteProfile, skillGroups, socialLinks } from '@/site'
 import { explorePath, homePath, isExplore, privacyPath } from '@/lib/locale'
-import { PALETTES } from '@/lib/stage/palette'
+import { PALETTES } from '@/features/stage/lib/palette'
 
 const TITLE = `${siteProfile.name} - Software Developer, AI & Infrastructure`
 const PERSON = absoluteUrl('/#person')

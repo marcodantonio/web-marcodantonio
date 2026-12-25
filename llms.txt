@@ -26,7 +26,7 @@ The only dynamic route is `/api/personai` — a chat endpoint powered by Cloudfl
 
 ## Key conventions
 
-- One-page layout: `src/components/chapters/*`, ordered in `src/components/site-content.tsx`
+- One-page layout: `src/features/home/*`, ordered in `src/components/site-content.tsx`
 - All UI text in `src/i18n/` (bilingual IT/EN dictionary)
 - `/en` is the English locale route; toggles should navigate the URL, not only state
 - Scroll-linked animations subscribe to `src/lib/scroll-signal` (one shared rAF listener)

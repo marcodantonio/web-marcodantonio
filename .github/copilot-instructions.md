@@ -15,7 +15,7 @@ One-page portfolio (`src/components/site-content.tsx`). No multi-page routes. Se
 
 ## Rules
 
-- Sections are `src/components/chapters/*`, ordered in `src/components/site-content.tsx`
+- Sections are `src/features/home/*`, ordered in `src/components/site-content.tsx`
 - Section titles use `ElasticTitle`
 - Styles go in `src/styles/site.css` with `data-part` selectors: no classes, no inline styles
 - All UI strings go in `src/i18n/` (IT + EN), accessed via `const { t } = useLanguage()`

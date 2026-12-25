@@ -1,13 +1,13 @@
 import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
 import Consent from '@/components/consent'
 import CrashBoundary from '@/components/crash-boundary'
-import Descent from '@/components/descent'
+import Descent from '@/features/descent/descent'
 import Footer from '@/components/footer'
 import Header from '@/components/header'
 import WebMCPTools from '@/components/webmcp-tools'
-import LanguageProvider from '@/context/language-context'
-import NavigationProvider, { useNavigation } from '@/context/navigation-context'
-import ThemeContextProvider from '@/context/theme-context'
+import LanguageProvider from '@/contexts/language-context'
+import NavigationProvider, { useNavigation } from '@/contexts/navigation-context'
+import ThemeContextProvider from '@/contexts/theme-context'
 import type { Lang } from '@/i18n'
 
 const SmoothScroll = lazy(() => import('@/components/smooth-scroll'))

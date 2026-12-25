@@ -1,7 +1,7 @@
 import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import { turnstileSiteKey } from '@/site'
-import { useTheme } from '@/context/theme-context'
+import { useTheme } from '@/contexts/theme-context'
 
 export type GuardHandle = {
   /** Loads the check early, for example when a form gets focus. */

@@ -21,22 +21,23 @@ The pages are static files. The server in `worker/` answers `/api/*` and `/cv/*`
 ```
 src/
   pages/             # One file for each address, Italian and English
-  layouts/           # Document.astro: head, fonts, styles, first theme
+  layouts/           # document.astro: head, fonts, styles, first theme
   islands/           # The React entry of each page
-  components/        # The parts of the page
-    site-content.tsx   # Order of the chapters
-    chapters/          # One file for each chapter
-    stage/             # Canvas, elastic titles, hover detector
-    explore/           # Page and cards of the map
-  context/           # Theme, language and change of page
-  i18n/              # it.ts and en.ts: all visible texts
-  lib/               # Code without interface
-    stage/             # Shapes, palettes, shader and engine of the 3D body
-    explore/           # Engine of the map
+  features/          # One folder for each topic: interface, and its code in lib/
+    home/              # One file for each chapter
+    stage/             # The 3D body: canvas, elastic titles, shapes, shader
+    explore/           # The map: page, cards and engine
     descent/           # The way between the site and the map
+  components/        # Parts that every page uses
+    site-content.tsx   # Order of the chapters
+  contexts/          # Theme, language and change of page
+  i18n/              # it.ts and en.ts: all visible texts
+  lib/               # Code without interface, for every topic
   styles/            # reset.css and site.css
   site.ts            # Facts: address, email, links, skills
-worker/              # The server: contact, chat, scores, visits, CV, live map
+worker/              # The server
+  modules/             # One file for each topic: contact, chat, scores, visits, CV, live map
+  lib/                 # Code for every topic: checks, cookies, anti-bot
 migrations/          # Tables of the database
 public/              # Files that are sent as they are
 scripts/             # Tools: visit report, CV text, builder of the map
@@ -48,7 +49,7 @@ tests/               # Tests of the server and of the shapes, texts and map
 ## Layout pattern for new chapters
 
 ```tsx
-// In src/components/chapters/your-chapter.tsx, then add it to src/components/site-content.tsx
+// In src/features/home/your-chapter.tsx, then add it to src/components/site-content.tsx
 export default function YourChapter() {
   const { t } = useLanguage();
   return (
@@ -61,14 +62,14 @@ export default function YourChapter() {
 }
 ```
 
-Add the ID to `SECTIONS` in `src/components/header.tsx`, a shape and two palettes in `src/lib/stage/`, and the texts in `src/i18n/`.
+Add the ID to `SECTIONS` in `src/components/header.tsx`, a shape and two palettes in `src/features/stage/lib/`, and the texts in `src/i18n/`.
 Style with `data-part` selectors in `src/styles/site.css`: no classes, no inline styles.
 
 ---
 
 ## Design tokens
 
-The colors are in `src/lib/stage/palette.ts`, the styles in `src/styles/site.css`. See `docs/DESIGN-SYSTEM.md`.
+The colors are in `src/features/stage/lib/palette.ts`, the styles in `src/styles/site.css`. See `docs/DESIGN-SYSTEM.md`.
 
 ---
 
@@ -102,15 +103,15 @@ Never add your own `addEventListener('scroll')`.
 
 Chat in the `ask` chapter. Speaks about Marco in third person to recruiters/visitors.
 
-- **Widget**: `src/components/chapters/ask.tsx`
-- **API**: `worker/personai.ts` checks the question, sends all the knowledge and reads the JSON answer
+- **Widget**: `src/features/home/ask.tsx`
+- **API**: `worker/modules/personai.ts` checks the question, sends all the knowledge and reads the JSON answer
 - **Model**: `@cf/google/gemma-4-26b-a4b-it` (fixed)
 - **Output**: `response_format: { type: "json_schema" }` → `{ "answer": "..." }`
 - **Language**: passed explicitly as `lang: "it" | "en"` from UI → system message instruction
 
 Knowledge sources:
 - `knowledgeDocuments` built from `src/i18n/en.ts` and `src/site.ts`
-- `worker/cv-text.ts` — CV text
+- `worker/modules/cv-text.ts` — CV text
 
 ---
 

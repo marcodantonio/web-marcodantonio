@@ -124,7 +124,7 @@ def track_line(steps=PIECES):
 
 
 def for_page(coins):
-    """What `src/lib/explore/world.ts` reads as `Plan`."""
+    """What `src/features/explore/lib/world.ts` reads as `Plan`."""
     track = [(round(x, 2), round(z, 2)) for x, z in track_line()]
 
     return {

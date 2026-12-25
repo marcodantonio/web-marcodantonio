@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'vitest'
 import { gunzipSync } from 'node:zlib'
-import { findBerth } from '../src/lib/explore/dock.ts'
-import { MISSIONS, STEPS } from '../src/lib/explore/missions.ts'
-import { DAY, ERUPTION, eruptionAt, RAIN, rainAt, skyAt, START } from '../src/lib/explore/sky.ts'
-import { readStep } from '../src/lib/explore/steps.ts'
-import { NAME, readScore, timeOf } from '../src/lib/explore/scores.ts'
-import { calmWater, waterAt } from '../src/lib/explore/whirl.ts'
-import { createLaps, trackAt } from '../src/lib/explore/track.ts'
+import { findBerth } from '../src/features/explore/lib/dock.ts'
+import { MISSIONS, STEPS } from '../src/features/explore/lib/missions.ts'
+import { DAY, ERUPTION, eruptionAt, RAIN, rainAt, skyAt, START } from '../src/features/explore/lib/sky.ts'
+import { readStep } from '../src/features/explore/lib/steps.ts'
+import { NAME, readScore, timeOf } from '../src/features/explore/lib/scores.ts'
+import { calmWater, waterAt } from '../src/features/explore/lib/whirl.ts'
+import { createLaps, trackAt } from '../src/features/explore/lib/track.ts'
 import {
   canSail,
   canStep,
@@ -22,7 +22,7 @@ import {
   PARTS,
   PLACES,
   readWorld,
-} from '../src/lib/explore/world.ts'
+} from '../src/features/explore/lib/world.ts'
 
 const file = readFileSync(new URL('../public/explore/world.bin', import.meta.url))
 const world = readWorld(new Uint8Array(gunzipSync(file)).buffer)

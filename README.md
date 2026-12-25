@@ -14,6 +14,18 @@ One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and c
 - Deployment on Cloudflare Workers with the `cf` CLI
 - Full i18n: IT (default) + EN
 
+## Folders
+
+All web projects use the same layout, one folder for each topic:
+
+- `src/pages/`: one file for each address. `src/layouts/`: the frame of a page.
+- `src/features/<topic>/`: all the interface of a topic.
+- `src/components/`: only parts that every topic uses. `src/islands/`: the React entry of each page.
+- `src/i18n/`: texts. `src/lib/`: code without interface. `src/styles/`: global CSS.
+- `worker/modules/<topic>`: all the server code of a topic. One file while it is small, a folder when it grows.
+- `worker/lib/`: server code that every topic uses.
+- File names are lowercase with hyphens.
+
 ## Main commands
 
 ```bash

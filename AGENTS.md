@@ -25,17 +25,17 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 | File | Purpose |
 |---|---|
 | `src/components/site-content.tsx` | One-page layout: order of all chapters |
-| `src/layouts/Document.astro` | Document of every page: fonts, styles and pre-paint theme script |
+| `src/layouts/document.astro` | Document of every page: fonts, styles and pre-paint theme script |
 | `src/styles/site.css` | All styles |
-| `src/lib/stage/` | Shapes, palettes, shader and engine of the 3D body |
+| `src/features/stage/lib/` | Shapes, palettes, shader and engine of the 3D body |
 | `src/i18n/` | All UI strings, one file per language |
 | `src/site.ts` | Facts without language |
 | `src/lib/scroll-signal.ts` | Shared rAF scroll listener — subscribe here, never add own listeners |
 | `src/lib/motion.ts` | Reduced motion and pointer checks |
-| `worker/personai.ts` | Knowledge, prompt and Workers AI call |
-| `worker/cv-text.ts` | CV text for personAI, written by a script |
-| `worker/personai.ts` | personAI HTTP endpoint |
-| `src/components/chapters/`, `src/components/stage/` | Page sections, canvas and elastic titles |
+| `worker/modules/personai.ts` | Knowledge, prompt and Workers AI call |
+| `worker/modules/cv-text.ts` | CV text for personAI, written by a script |
+| `worker/modules/personai.ts` | personAI HTTP endpoint |
+| `src/features/home/`, `src/features/stage/` | Page sections, canvas and elastic titles |
 
 ## Working rules
 

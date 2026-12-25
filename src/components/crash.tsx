@@ -1,5 +1,5 @@
 import { RotateCcw } from 'lucide-react'
-import { useLanguage } from '@/context/language-context'
+import { useLanguage } from '@/contexts/language-context'
 
 /** Shown when a page breaks. It has no 3D stage, because the stage can be the part that broke. */
 export default function Crash({ reset }: { reset: () => void }) {

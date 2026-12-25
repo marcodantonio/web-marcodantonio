@@ -18,22 +18,23 @@
 ```
 src/
   pages/             # One file for each address, Italian and English
-  layouts/           # Document.astro: head, fonts, styles, first theme
+  layouts/           # document.astro: head, fonts, styles, first theme
   islands/           # The React entry of each page
-  src/components/        # The parts of the page
-    site-content.tsx   # Order of the chapters
-    chapters/          # One file for each chapter
-    stage/             # Canvas, elastic titles, hover detector
-    explore/           # Page and cards of the map
-  src/context/           # Theme, language and change of page
-  i18n/              # it.ts and en.ts: all visible texts
-  src/lib/               # Code without interface
-    stage/             # Shapes, palettes, shader and engine of the 3D body
-    explore/           # Engine of the map
+  features/          # One folder for each topic: interface, and its code in lib/
+    home/              # One file for each chapter
+    stage/             # The 3D body: canvas, elastic titles, shapes, shader
+    explore/           # The map: page, cards and engine
     descent/           # The way between the site and the map
+  components/        # Parts that every page uses
+    site-content.tsx   # Order of the chapters
+  contexts/          # Theme, language and change of page
+  i18n/              # it.ts and en.ts: all visible texts
+  lib/               # Code without interface, for every topic
   styles/            # reset.css and site.css
   site.ts            # Facts: address, email, links, skills
-worker/              # The server: contact, chat, scores, visits, CV, live map
+worker/              # The server
+  modules/             # One file for each topic: contact, chat, scores, visits, CV, live map
+  lib/                 # Code for every topic: checks, cookies, anti-bot
 migrations/          # Tables of the database
 public/              # Files that are sent as they are
 scripts/             # Tools: visit report, CV text, builder of the map
@@ -42,8 +43,8 @@ tests/               # Tests of the server and of the shapes, texts and map
 
 Pages:
 
-- Each file of `src/pages/` gives its head to `src/layouts/Document.astro` and shows one island. The island has the whole page, so the 3D body, the language and the theme stay alive when the address changes.
-- `src/context/navigation-context.tsx` changes the page without a load. `src/components/site-shell.tsx` is the frame around every page.
+- Each file of `src/pages/` gives its head to `src/layouts/document.astro` and shows one island. The island has the whole page, so the 3D body, the language and the theme stay alive when the address changes.
+- `src/contexts/navigation-context.tsx` changes the page without a load. `src/components/site-shell.tsx` is the frame around every page.
 - `404.astro` is the page that is not there, one for each language.
 
 Server:
@@ -67,7 +68,7 @@ Client helpers in `src/lib/`:
 - **Content source**: `src/i18n/` holds all visible text
 - **Metadata helper**: `src/lib/seo.ts` centralizes locale metadata, `hreflang`, JSON-LD, and shared SEO constants
 - **Agent discovery**: `src/lib/agent-discovery.ts` centralizes Link header targets, the JSON api-catalog payload, and WebMCP tool metadata
-- **Security hardening**: `worker/security.ts` holds the origin check and the request limit; `public/_headers` holds the security, cache and Link headers
+- **Security hardening**: `worker/lib/security.ts` holds the origin check and the request limit; `public/_headers` holds the security, cache and Link headers
 - **personAI**: the chat reads the English dictionary, `src/site.ts` and the CV text, so it never disagrees with the page
 - **Errors**: the server sends an `ErrorCode`, and the page shows `t.errors[code]`. Technical details go only to the server log
 - **Locale routing**: `/` is Italian and `/en` is English. The cookie `lang` keeps the choice of the visitor. Without it, `/` sends a browser that does not prefer Italian to `/en`. A crawler sends no language and stays on the page that it asked for
@@ -75,7 +76,7 @@ Client helpers in `src/lib/`:
 - **Scroll**: `stage.tsx` reads chapter positions through `src/lib/scroll-signal` and writes `stageSignal`; the engine reads it on each frame
 - **Agent docs**: `/docs/api` is the service documentation entry point, and `/.well-known/api-catalog` is the machine-readable catalog advertised from the homepage via `Link` headers
 
-## Stage modules (`src/lib/stage/`)
+## Stage modules (`src/features/stage/lib/`)
 
 `engine.ts` creates the parts, connects them and draws each frame. Each part has one job:
 
@@ -118,11 +119,11 @@ A map of small blocks where a small Marco walks between nine places. Each place 
   - `terrain.py`, `buildings.py`, `bridges.py`, `landmarks.py`, `plants.py`: what stands on the map, in this order. A block that is there already stays.
   - `parts.py`: the things that move.
   - `light.py`, `rows.py`, `world_file.py`: the faces that a visitor can see, the baked sun, shade and lamp light, and the file.
-- `src/lib/explore/world.ts` reads the file: the faces, the plan, where to walk, where to sail, the tops for the camera, and the small map. It also finds the way for the walker. It has no Three.js, so the tests can use it.
+- `src/features/explore/lib/world.ts` reads the file: the faces, the plan, where to walk, where to sail, the tops for the camera, and the small map. It also finds the way for the walker. It has no Three.js, so the tests can use it.
   - The walker climbs two blocks (40 cm) and slopes up to about 37 degrees. On steeper ground he slides down, and over an edge he falls (`canStep`, `slopeAt`, `fallFrom`). `UP`, `DOWN` and `STEEP` are also in `build_world.py`: change both.
   - The build stops when a road is too steep, too narrow or not free. A test looks for places without a way back.
   - Sizes: the walker is 2.3 m tall and 1.4 m wide. A rail is about 1 m high, and leaves start above his head. The small gangway uses his blocks of 10 cm.
-- `src/lib/explore/engine.ts` connects the parts and draws each frame:
+- `src/features/explore/lib/engine.ts` connects the parts and draws each frame:
   - `scene.ts`: the renderer, the map, the sea, and the copies of things that move. `shader.ts`: one square for each visible face, and the sea as one flat square.
   - `walker.ts`: the small Marco: walk, run, jump and board. `view.ts`: the camera and the signs. `input.ts`: tap, drag, pinch, wheel, keys and the stick.
   - `vehicle.ts`: the boat that becomes a Tesla on the beach of the race island, with its collisions. `crash.ts`: the explosion of the car. `dock.ts`: the place beside the land where the boat lies. `flight.ts`: the cannons.
@@ -132,9 +133,9 @@ A map of small blocks where a small Marco walks between nine places. Each place 
   - `atmosphere.ts` moves the sky with the clocks of `sky.ts`: day, evening, night, rain and the volcano. `weather.ts` draws the rain and the lightning, `eruption.ts` the fire and the stones.
   - `sound.ts` makes every sound with Web Audio, without files. `quest.ts` shows the light of the mission that runs, and `missions.ts` holds its places. `photo.ts` makes the picture with the line of the name.
   - `figure.ts` is the body of a small person, for the walker and for the other visitors. `crowd.ts` draws the others and talks to the server with the messages of `steps.ts`.
-- `worker/index.ts` is the entry of the Worker. It also answers `/api/crowd`, the live connection of the map. `worker/crowd.ts` is the Durable Object behind it: it passes the place of each visitor to the others and saves nothing. One map shows 16 visitors. To see two visitors, open the map in two windows.
-- `src/lib/explore/scores.ts` has the rules of the shared lists, for the page and for `worker/scores.ts`. The table is in `migrations/0002_scores.sql`, in the database of the visits. The server refuses impossible results, but a skilled visitor can still send a false one.
-- `src/lib/descent/` is the way between the site and the map. `pull.ts` feels the pull on the lower edge of the page. `director.ts` holds the acts and their times. `painter.ts` draws them on a 2D canvas, so they run while the 3D of the next page loads. `src/components/descent.tsx` is in the shell, above both pages, and it changes the route behind the paint.
-- `src/lib/stage/device.ts` is shared with the home page: the check for 3D, and fewer pixels on slow devices.
-- `src/components/explore/` holds the page and its cards. The texts are in `src/i18n/`.
+- `worker/index.ts` is the entry of the Worker. It also answers `/api/crowd`, the live connection of the map. `worker/modules/crowd.ts` is the Durable Object behind it: it passes the place of each visitor to the others and saves nothing. One map shows 16 visitors. To see two visitors, open the map in two windows.
+- `src/features/explore/lib/scores.ts` has the rules of the shared lists, for the page and for `worker/modules/scores.ts`. The table is in `migrations/0002_scores.sql`, in the database of the visits. The server refuses impossible results, but a skilled visitor can still send a false one.
+- `src/features/descent/lib/` is the way between the site and the map. `pull.ts` feels the pull on the lower edge of the page. `director.ts` holds the acts and their times. `painter.ts` draws them on a 2D canvas, so they run while the 3D of the next page loads. `src/features/descent/descent.tsx` is in the shell, above both pages, and it changes the route behind the paint.
+- `src/features/stage/lib/device.ts` is shared with the home page: the check for 3D, and fewer pixels on slow devices.
+- `src/features/explore/` holds the page and its cards. The texts are in `src/i18n/`.
 - `public/explore/map.webp` is the picture for browsers without WebGL.

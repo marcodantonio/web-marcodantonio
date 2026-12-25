@@ -8,5 +8,5 @@ public
 package-lock.json
 *.md
 *.css
-worker/cv-text.ts
+worker/modules/cv-text.ts
 .tokensave
