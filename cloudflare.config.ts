@@ -1,4 +1,5 @@
 import { bindings, defineConfig, exports } from 'cf/config'
+import { hosts } from './worker/lib/hosts.ts'
 
 const NAME = 'web-portfolio'
 
@@ -8,7 +9,7 @@ export default defineConfig({
     entrypoint: './worker/index.ts',
     compatibilityDate: '2026-12-01',
     compatibilityFlags: ['nodejs_compat'],
-    domains: ['marcodantonio.it', 'www.marcodantonio.it'],
+    domains: hosts,
     workersDev: false,
     previewUrls: false,
     observability: { enabled: false },

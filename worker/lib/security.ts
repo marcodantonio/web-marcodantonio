@@ -1,8 +1,10 @@
+import { hosts } from './hosts'
+
 type HeadersLike = Pick<Headers, 'get'>
 
 const isProductionBuild = import.meta.env.PROD
 
-const allowedOrigins = new Set(['https://marcodantonio.it', 'https://www.marcodantonio.it'])
+const allowedOrigins = new Set(hosts.map((host) => `https://${host}`))
 
 function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1'

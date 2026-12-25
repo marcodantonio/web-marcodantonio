@@ -46,9 +46,10 @@ npm run stats     # Report of the visits
 - Set these GitHub repository secrets:
   - `CLOUDFLARE_API_TOKEN`
   - `CLOUDFLARE_ACCOUNT_ID`
-- Cloudflare custom domains for the Worker are declared in `cloudflare.config.ts`:
-  - `marcodantonio.it`
-  - `www.marcodantonio.it`
+- Cloudflare custom domains for the Worker are listed in `worker/lib/hosts.ts`:
+  - `marcodantonio.it` (main address for search engines) and `www.marcodantonio.it`
+  - `marcodantonio.com` and `www.marcodantonio.com`
+- The Turnstile widget on Cloudflare must list both domains, or the chat and the contact form fail there.
 - The server chooses the language only on `/`: first the cookie `lang`, then the language of the browser. A browser that does not prefer Italian goes to `/en`.
 - Worker runtime secrets now only need the email and Turnstile keys:
   - `RESEND_API_KEY`

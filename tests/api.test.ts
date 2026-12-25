@@ -113,6 +113,15 @@ test('the CV comes from its repository, or from the copy of the site', async () 
   assert.equal((await call('/cv/it')).headers.get('location'), '/MarcoDAntonioCV.pdf')
 })
 
+test('the forms work on each address of the site', async () => {
+  for (const host of ['marcodantonio.it', 'www.marcodantonio.it', 'marcodantonio.com', 'www.marcodantonio.com']) {
+    const body = form({ senderEmail: 'a@b.it', message: 'Hi' })
+    const response = await call('/api/contact', { method: 'POST', body, headers: { host, origin: `https://${host}` } })
+
+    assert.deepEqual(await response.json(), {}, host)
+  }
+})
+
 test('the contact form sends a safe message, and says what went wrong', async () => {
   const send = (fields: Record<string, string>, headers = {}) =>
     call('/api/contact', { method: 'POST', body: form(fields), headers })
