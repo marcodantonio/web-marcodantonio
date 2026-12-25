@@ -1,13 +1,13 @@
-import Modal from "@/components/explore/modal";
-import { useLanguage } from "@/context/language-context";
-import { type MissionId, MISSIONS } from "@/lib/explore/missions";
-import { homePath } from "@/lib/locale";
+import Modal from '@/components/explore/modal'
+import { useLanguage } from '@/context/language-context'
+import { type MissionId, MISSIONS } from '@/lib/explore/missions'
+import { homePath } from '@/lib/locale'
 
 /** The end of a mission: the project that it is about. */
 export default function MissionEnd({ id, onClose }: { id: MissionId; onClose: () => void }) {
-  const { lang, t } = useLanguage();
-  const { missions, close } = t.explore;
-  const { title, description, output } = t.projects.items[MISSIONS.indexOf(id)];
+  const { lang, t } = useLanguage()
+  const { missions, close } = t.explore
+  const { title, description, output } = t.projects.items[MISSIONS.indexOf(id)]
 
   return (
     <Modal title={missions.end} onClose={onClose}>
@@ -15,9 +15,17 @@ export default function MissionEnd({ id, onClose }: { id: MissionId; onClose: ()
       <p>{description}</p>
       <p>{output}</p>
       <menu>
-        <li><button type="button" data-part="action" data-tone="quiet" onClick={onClose}>{close}</button></li>
-        <li><a data-part="action" href={`${homePath(lang)}#projects`}>{missions.more}</a></li>
+        <li>
+          <button type="button" data-part="action" data-tone="quiet" onClick={onClose}>
+            {close}
+          </button>
+        </li>
+        <li>
+          <a data-part="action" href={`${homePath(lang)}#projects`}>
+            {missions.more}
+          </a>
+        </li>
       </menu>
     </Modal>
-  );
+  )
 }

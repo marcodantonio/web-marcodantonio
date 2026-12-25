@@ -1,18 +1,16 @@
 /** The text of an answer. The models do not agree on its shape. */
 export function readWorkersAIResponse(result: unknown) {
-  if (typeof result === "string") return result;
-  const r = result as Record<string, unknown>;
+  if (typeof result === 'string') return result
+  const r = result as Record<string, unknown>
   // Newer models answer in the OpenAI chat format.
-  const choices = r?.choices as Array<{ message?: { content?: unknown } }> | undefined;
-  if (typeof choices?.[0]?.message?.content === "string") return choices[0].message.content;
-  if (r?.response && typeof r.response === "object") {
-    return JSON.stringify(r.response);
+  const choices = r?.choices as Array<{ message?: { content?: unknown } }> | undefined
+  if (typeof choices?.[0]?.message?.content === 'string') return choices[0].message.content
+  if (r?.response && typeof r.response === 'object') {
+    return JSON.stringify(r.response)
   }
   if (Array.isArray(r?.output)) {
-    return (r.output as Array<Record<string, unknown>>)
-      .map((o) => o.content ?? "")
-      .join("\n");
+    return (r.output as Array<Record<string, unknown>>).map((o) => o.content ?? '').join('\n')
   }
-  if (typeof r?.response === "string") return r.response;
-  return String(result ?? "");
+  if (typeof r?.response === 'string') return r.response
+  return String(result ?? '')
 }

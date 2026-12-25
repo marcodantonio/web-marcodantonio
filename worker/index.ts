@@ -1,8 +1,8 @@
-import astro from "@astrojs/cloudflare/entrypoints/server";
-import { answer } from "./api";
+import astro from '@astrojs/cloudflare/entrypoints/server'
+import { answer } from './api'
 
-export { Crowd } from "./crowd";
+export { Crowd } from './crowd'
 
 export default {
   fetch: async (request, env, context) => (await answer(request, env)) ?? astro.fetch(request, env, context),
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Env>

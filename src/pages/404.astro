@@ -1,7 +1,9 @@
 ---
-import Missing from "@/islands/missing";
-import Document from "@/layouts/Document.astro";
-import { getMissingHead } from "@/lib/seo";
+import Missing from '@/islands/missing'
+import Document from '@/layouts/Document.astro'
+import { getMissingHead } from '@/lib/seo'
 ---
 
-<Document lang="it" {...getMissingHead("it")}><Missing client:load lang="it" /></Document>
+<Document lang="it" {...getMissingHead('it')}>
+  <Missing client:load lang="it" />
+</Document>

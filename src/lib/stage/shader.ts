@@ -395,23 +395,23 @@ void placeBlock(){
 
   vWorld = gPlace.xy;
 }
-`;
+`
 
 export const COLOR_PARS = /* glsl */ `
 uniform vec2 uNight;
 uniform vec3 uWave;
 varying vec3 vPaint, vGlow;
 varying vec2 vWorld;
-`;
+`
 
 /** Night spreads from the pointer when the theme changes. */
 export const COLOR_MAIN = /* glsl */ `
 float reached = smoothstep(uWave.z, uWave.z - 5., distance(vWorld, uWave.xy));
 float dark = mix(uNight.x, uNight.y, reached);
 diffuseColor.rgb = mix(vPaint * mix(vec3(1.), vec3(.6, .68, .95), dark), vGlow, clamp(max(vGlow.g, vGlow.r), 0., 1.) * .85);
-`;
+`
 
 /** Lamps and data shine by themselves, more at night. */
 export const GLOW_MAIN = /* glsl */ `
 totalEmissiveRadiance += vGlow * (.4 + dark * .8);
-`;
+`

@@ -1,5 +1,5 @@
-import { STEEP, THROAT } from "@/lib/explore/whirl";
-import { MIDDLE, OPEN_SEA, TILE } from "@/lib/explore/world";
+import { STEEP, THROAT } from '@/lib/explore/whirl'
+import { MIDDLE, OPEN_SEA, TILE } from '@/lib/explore/world'
 
 /** Far things melt into the color of the page, like in mist. The colors are already multiplied by the alpha. */
 const MIST = /* glsl */ `
@@ -8,7 +8,7 @@ vec4 inMist(vec3 color, float far) {
   float clear = 1.0 - smoothstep(uMist.x, uMist.y, far);
 
   return vec4(color * clear, clear);
-}`;
+}`
 
 /** The light of the sky on everything: a red evening, gray rain, a lightning, and the glow of the volcano. */
 const SKY = /* glsl */ `
@@ -22,7 +22,7 @@ vec3 inSky(vec3 lit) {
   lit = mix(lit, dot(lit, vec3(0.3, 0.55, 0.15)) * vec3(0.72, 0.82, 0.95), uRain * 0.5) * (1.0 - uRain * 0.1);
 
   return lit * (1.0 + uFlash * 0.5) + vec3(0.16, 0.2, 0.3) * uFlash;
-}`;
+}`
 
 /** Shaders of the map. One face of a block is one instance of a square. */
 export const vertexShader = (paints: number) => /* glsl */ `
@@ -87,7 +87,7 @@ void main() {
   vec4 seen = modelViewMatrix * vec4(place, 1.0);
   vFar = -seen.z;
   gl_Position = projectionMatrix * seen;
-}`;
+}`
 
 export const fragmentShader = /* glsl */ `
 ${MIST}
@@ -125,7 +125,7 @@ void main() {
   }
 
   color = inMist(inSky(lit), vFar);
-}`;
+}`
 
 /** The arms of the funnel. They turn, and the water goes to the middle with them. 1 is foam. */
 const ARMS = /* glsl */ `
@@ -136,7 +136,7 @@ float armsAt(vec2 from, float time) {
   float thin = sin(turned * 7.0 - log(far + 1.0) * 9.0 - time * 2.6);
 
   return clamp(max(wide * 1.3 - 0.45, thin * 0.9 - 0.45), 0.0, 1.0);
-}`;
+}`
 
 /** One block of water in the funnel. Its top follows the slope and the arms. */
 export const funnelVertex = /* glsl */ `
@@ -166,7 +166,7 @@ void main() {
   vec4 seen = modelViewMatrix * vec4(uWhirl.x + aTile.x + position.x, high + position.y - 0.03, uWhirl.y + aTile.y + position.z, 1.0);
   vFar = -seen.z;
   gl_Position = projectionMatrix * seen;
-}`;
+}`
 
 export const funnelFragment = /* glsl */ `
 ${MIST}
@@ -193,7 +193,7 @@ void main() {
   vec3 night = paint * vShade * (vec3(0.22, 0.32, 0.55) + vFoam * 0.4);
 
   color = inMist(inSky(mix(day, night, uNight)) * (1.0 - seam * 0.14), vFar);
-}`;
+}`
 
 /** The sea is one flat square. It draws its own tiles, foam and waves. */
 export const seaVertex = /* glsl */ `
@@ -205,7 +205,7 @@ void main() {
   vec4 seen = modelViewMatrix * vec4(position, 1.0);
   vFar = -seen.z;
   gl_Position = projectionMatrix * seen;
-}`;
+}`
 
 export const seaFragment = /* glsl */ `
 ${MIST}
@@ -269,8 +269,7 @@ void main() {
   // The end of the sea is a soft circle.
   float edge = 1.0 - smoothstep(0.62, 1.0, length((vPlace - vec2(${MIDDLE.x.toFixed(1)}, ${MIDDLE.z.toFixed(1)})) / vec2(1000.0, 900.0)));
   color *= edge;
-}`;
-
+}`
 
 /** The rain: thin blocks that fall in a box around the view. A drop that leaves the box comes back at the other side. */
 export const rainVertex = /* glsl */ `
@@ -286,7 +285,7 @@ void main() {
 
   shape.x -= shape.y * 0.15;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(place + shape, 1.0);
-}`;
+}`
 
 export const rainFragment = /* glsl */ `
 uniform float uNight;
@@ -294,4 +293,4 @@ out vec4 color;
 
 void main() {
   color = vec4(mix(vec3(0.93, 0.98, 1.0), vec3(0.5, 0.65, 0.9), uNight), 0.55);
-}`;
+}`

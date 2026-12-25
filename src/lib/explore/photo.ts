@@ -1,31 +1,33 @@
-import type { Scene } from "@/lib/explore/scene";
+import type { Scene } from '@/lib/explore/scene'
 
 /** Part of the height for the line below the picture. */
-const FOOT = 0.085;
+const FOOT = 0.085
 
 /** A picture of what the camera sees, on the colors of the page, with the name of the site below. */
 export function takePhoto({ copyTo }: Scene, canvas: HTMLCanvasElement): Promise<Blob | null> {
-  const paper = document.createElement("canvas");
-  const context = paper.getContext("2d")!;
-  const { ground, ink } = Object.fromEntries(["ground", "ink"].map((name) => [name, getComputedStyle(document.documentElement).getPropertyValue(`--${name}`)]));
+  const paper = document.createElement('canvas')
+  const context = paper.getContext('2d')!
+  const { ground, ink } = Object.fromEntries(
+    ['ground', 'ink'].map((name) => [name, getComputedStyle(document.documentElement).getPropertyValue(`--${name}`)])
+  )
 
-  Object.assign(paper, { width: canvas.width, height: canvas.height });
-  const { width, height } = paper;
-  const foot = Math.round(Math.min(height, width) * FOOT);
-  const edge = foot * 0.4;
+  Object.assign(paper, { width: canvas.width, height: canvas.height })
+  const { width, height } = paper
+  const foot = Math.round(Math.min(height, width) * FOOT)
+  const edge = foot * 0.4
 
-  context.fillStyle = ground;
-  context.fillRect(0, 0, width, height);
-  copyTo(context);
-  context.fillStyle = ground;
-  context.fillRect(0, height - foot, width, foot);
-  context.fillStyle = ink;
-  context.textBaseline = "middle";
-  context.font = `800 ${foot * 0.42}px "Anybody Variable", sans-serif`;
-  context.fillText("Marco D'Antonio", edge, height - foot / 2);
-  context.textAlign = "right";
-  context.font = `600 ${foot * 0.34}px "Instrument Sans Variable", sans-serif`;
-  context.fillText("marcodantonio.it/esplora", width - edge, height - foot / 2);
+  context.fillStyle = ground
+  context.fillRect(0, 0, width, height)
+  copyTo(context)
+  context.fillStyle = ground
+  context.fillRect(0, height - foot, width, foot)
+  context.fillStyle = ink
+  context.textBaseline = 'middle'
+  context.font = `800 ${foot * 0.42}px "Anybody Variable", sans-serif`
+  context.fillText("Marco D'Antonio", edge, height - foot / 2)
+  context.textAlign = 'right'
+  context.font = `600 ${foot * 0.34}px "Instrument Sans Variable", sans-serif`
+  context.fillText('marcodantonio.it/esplora', width - edge, height - foot / 2)
 
-  return new Promise((done) => paper.toBlob(done, "image/jpeg", 0.93));
+  return new Promise((done) => paper.toBlob(done, 'image/jpeg', 0.93))
 }

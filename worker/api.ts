@@ -1,53 +1,57 @@
-import { homePath, LANG_COOKIE, preferredLang } from "@/lib/locale";
-import { CROWD_PATH } from "@/lib/explore/steps";
-import { sendContact } from "./contact";
-import { readCookie } from "./cookies";
-import { joinCrowd } from "./crowd";
-import { sendCv } from "./cv";
-import { askPersonAI } from "./personai";
-import { readScores, saveScore } from "./scores";
-import { forgetVisitor, saveVisits } from "./visits";
+import { homePath, LANG_COOKIE, preferredLang } from '@/lib/locale'
+import { CROWD_PATH } from '@/lib/explore/steps'
+import { sendContact } from './contact'
+import { readCookie } from './cookies'
+import { joinCrowd } from './crowd'
+import { sendCv } from './cv'
+import { askPersonAI } from './personai'
+import { readScores, saveScore } from './scores'
+import { forgetVisitor, saveVisits } from './visits'
 
-export { Crowd } from "./crowd";
+export { Crowd } from './crowd'
 
-type Handler = (request: Request, env: Env) => Response | Promise<Response>;
+type Handler = (request: Request, env: Env) => Response | Promise<Response>
 
 const ROUTES: Record<string, Record<string, Handler>> = {
-  "/api/contact": { POST: sendContact },
-  "/api/personai": { POST: askPersonAI },
-  "/api/scores": { GET: readScores, POST: saveScore },
-  "/api/visits": { POST: saveVisits, DELETE: forgetVisitor },
-  "/cv/it": { GET: () => sendCv("it") },
-  "/cv/en": { GET: () => sendCv("en") },
+  '/api/contact': { POST: sendContact },
+  '/api/personai': { POST: askPersonAI },
+  '/api/scores': { GET: readScores, POST: saveScore },
+  '/api/visits': { POST: saveVisits, DELETE: forgetVisitor },
+  '/cv/it': { GET: () => sendCv('it') },
+  '/cv/en': { GET: () => sendCv('en') },
   [CROWD_PATH]: { GET: joinCrowd },
-};
+}
 
 /** The first page is Italian. A visitor who prefers English goes to the English one. */
 function chooseHome({ url, headers }: Request): Response | null {
-  const lang = preferredLang(readCookie(headers, LANG_COOKIE), headers.get("accept-language"));
+  const lang = preferredLang(readCookie(headers, LANG_COOKIE), headers.get('accept-language'))
 
-  return lang === "it" ? null : new Response(null, { status: 307, headers: { Location: homePath(lang) + new URL(url).search } });
+  return lang === 'it'
+    ? null
+    : new Response(null, { status: 307, headers: { Location: homePath(lang) + new URL(url).search } })
 }
 
 /** Answers what changes with the request. Null leaves the address to the static pages. */
 export async function answer(request: Request, env: Env): Promise<Response | null> {
-  const { pathname } = new URL(request.url);
+  const { pathname } = new URL(request.url)
 
-  if (pathname === "/") {
-    return chooseHome(request);
+  if (pathname === '/') {
+    return chooseHome(request)
   }
 
-  const methods = ROUTES[pathname];
+  const methods = ROUTES[pathname]
 
   if (!methods) {
-    return null;
+    return null
   }
 
-  const handler = methods[request.method === "HEAD" ? "GET" : request.method];
+  const handler = methods[request.method === 'HEAD' ? 'GET' : request.method]
 
-  return handler ? handler(request, env) : new Response(null, { status: 405, headers: { Allow: Object.keys(methods).join(", ") } });
+  return handler
+    ? handler(request, env)
+    : new Response(null, { status: 405, headers: { Allow: Object.keys(methods).join(', ') } })
 }
 
 export default {
   fetch: async (request, env) => (await answer(request, env)) ?? env.ASSETS.fetch(request),
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Env>
