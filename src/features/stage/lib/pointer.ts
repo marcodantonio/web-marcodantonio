@@ -184,14 +184,14 @@ export function createPointer({ space, turns, sightings, crate, visitors, arm }:
   /** The date at the horizontal place of the pointer. */
   const dateAt = (event: MouseEvent) =>
     THREE.MathUtils.clamp(
-      whenOf((event.clientX / view.width - 0.5) * view.w - uniforms.uCenters.value[TIME].x, today, fit.time),
+      whenOf((event.clientX / view.width - 0.5) * view.w - uniforms.uCenters.value[TIME]!.x, today, fit.time),
       2023,
       today
     )
 
   /** The date under the pointer, or null when it is not on the timeline. */
   function timeAt(event: MouseEvent) {
-    const y = (0.5 - event.clientY / view.height) * view.h - uniforms.uCenters.value[TIME].y
+    const y = (0.5 - event.clientY / view.height) * view.h - uniforms.uCenters.value[TIME]!.y
 
     if (
       !route.rests(TIME, 0.12) ||

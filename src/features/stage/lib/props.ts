@@ -21,7 +21,7 @@ function fill([x1, y1, z1]: Spot, [x2, y2, z2]: Spot, colors: readonly string[])
     for (let y = y1; y <= y2; y++) {
       for (let z = z1; z <= z2; z++) {
         if (x === x1 || x === x2 || y === y1 || y === y2 || z === z1 || z === z2) {
-          cells.push([x, y, z, colors[Math.floor(noise(x * 7 + y * 13 + z * 29) * colors.length)]])
+          cells.push([x, y, z, colors[Math.floor(noise(x * 7 + y * 13 + z * 29) * colors.length)]!])
         }
       }
     }
@@ -51,12 +51,14 @@ const PALM: readonly Cell[] = [
   ...fill([-3, 1, -2], [-3, 1, 3], SKIN),
   ...fill([3, 1, -2], [3, 1, 3], SKIN),
   ...fill([-2, 1, 3], [2, 1, 3], SKIN),
-  ...[
-    [-3, 6],
-    [-1, 7],
-    [1, 7],
-    [3, 5],
-  ].flatMap(([x, long]) => [
+  ...(
+    [
+      [-3, 6],
+      [-1, 7],
+      [1, 7],
+      [3, 5],
+    ] as const
+  ).flatMap(([x, long]) => [
     ...fill([x, 0, -long], [x, 0, -4], SKIN),
     ...fill([x, 1, -long - 1], [x, 1, -long - 1], SKIN),
   ]),
@@ -77,10 +79,10 @@ const FOREARM: readonly Cell[] = [
 /** A small heap in the middle of the palm. The first seeds are at the bottom, so the heap gets lower from its top. */
 const HEAP: readonly Cell[] = Array.from({ length: 44 }, (_, i): Cell => {
   const layer = i < 24 ? 0 : i < 38 ? 1 : 2
-  const reach = [4.2, 2.8, 1.2][layer] * Math.sqrt(noise(i + 40))
+  const reach = [4.2, 2.8, 1.2][layer]! * Math.sqrt(noise(i + 40))
   const angle = i * 2.4
 
-  return [Math.cos(angle) * reach, 1.4 + layer * 0.9, Math.sin(angle) * reach, SEEDS[i % SEEDS.length]]
+  return [Math.cos(angle) * reach, 1.4 + layer * 0.9, Math.sin(angle) * reach, SEEDS[i % SEEDS.length]!]
 })
 
 /** The things that the arm of the visitor holds. All are made of cubes, like the scene. */

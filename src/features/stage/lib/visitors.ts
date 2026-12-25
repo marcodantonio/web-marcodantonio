@@ -76,7 +76,7 @@ export function createVisitors(scene: THREE.Scene) {
 
   mesh.frustumCulled = false
   mesh.castShadow = true
-  mesh.setColorAt(0, colors[0])
+  mesh.setColorAt(0, colors[0]!)
   scene.add(mesh)
 
   const invite = (kind: Guest['kind'], x: number, y: number, z: number, vx: number, vy: number, size: number) => {
@@ -101,7 +101,7 @@ export function createVisitors(scene: THREE.Scene) {
   const surprise = () => {
     const kind = (['parrot', 'flock', 'drone', 'plane'] as const).filter((name) => name !== last)[
       Math.floor(Math.random() * 3)
-    ]
+    ]!
     const way = free ? -free : Math.random() < 0.5 ? 1 : -1
     const y = between(lowest, 0.3) * height
     const start = -way * (width / 2 + 2)
@@ -223,7 +223,7 @@ export function createVisitors(scene: THREE.Scene) {
       let used = 0
 
       for (let g = guests.length - 1; g >= 0; g--) {
-        const guest = guests[g]
+        const guest = guests[g]!
         const { position, speed } = guest
 
         guest.age += delta
@@ -305,7 +305,7 @@ export function createVisitors(scene: THREE.Scene) {
 
           bone.updateMatrix()
           mesh.setMatrixAt(used, matrix.multiplyMatrices(whole.matrix, bone.matrix))
-          mesh.setColorAt(used++, colors[color === -1 ? guest.paint : color === -2 ? (guest.paint + 1) % 5 : color])
+          mesh.setColorAt(used++, colors[color === -1 ? guest.paint : color === -2 ? (guest.paint + 1) % 5 : color]!)
         }
       }
 

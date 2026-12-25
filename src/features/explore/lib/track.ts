@@ -25,7 +25,7 @@ export function trackAt({ line }: Track, x: number, z: number) {
 
 /** Direction of the race at a point of the line. */
 export function directionAt({ line }: Track, index: number) {
-  const [[ax, az], [bx, bz]] = [line[index % line.length], line[(index + 1) % line.length]]
+  const [[ax, az], [bx, bz]] = [line[index % line.length]!, line[(index + 1) % line.length]!]
 
   return Math.atan2(bx - ax, bz - az)
 }

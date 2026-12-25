@@ -77,14 +77,14 @@ export function watchPull({ ready, onPull, onRelease, onTear }: PullOptions) {
   window.addEventListener(
     'touchstart',
     ({ touches }) => {
-      finger = touches.length === 1 && ready() && atBottom() ? { y: touches[0].clientY } : null
+      finger = touches.length === 1 && ready() && atBottom() ? { y: touches[0]!.clientY } : null
     },
     options
   )
   window.addEventListener(
     'touchmove',
     ({ touches: [touch] }) => {
-      if (!finger || !ready()) {
+      if (!finger || !touch || !ready()) {
         return
       }
 

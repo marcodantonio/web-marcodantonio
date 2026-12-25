@@ -32,7 +32,7 @@ export default function PlaceCard({ id, onClose }: PlaceCardProps) {
     path: [moment('netsons'), moment('aptar')],
     education: [moment('msc'), moment('thesis'), moment('bsc')],
     skills: skillGroups.map(({ category, skills }) => ({
-      title: t.skills.categories[category],
+      title: t.skills.categories[category] ?? category,
       note: skills.slice(0, 4).join(', '),
     })),
   }

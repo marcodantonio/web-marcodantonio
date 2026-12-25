@@ -12,6 +12,7 @@ export default ts.config(
   js.configs.recommended,
   ts.configs.recommended,
   astro.configs.recommended,
+  astro.configs['flat/jsx-a11y-recommended'],
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   {
     files: ['src/**/*.{ts,tsx}'],

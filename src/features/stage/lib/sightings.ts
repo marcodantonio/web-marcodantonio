@@ -15,7 +15,7 @@ export function createSightings({ space, crate, visitors, products }: SightingsO
 
   /** Screen box of one skill. */
   function skillBox(index: number) {
-    const { x, y, z, w, h } = fit.boxes[index]
+    const { x, y, z, w, h } = fit.boxes[index]!
     const at = onScreen(onBody(STACK, place.set(x, y, z)))
 
     return { x: at.x, y: at.y, width: w * at.unit, height: h * at.unit }
@@ -23,7 +23,7 @@ export function createSightings({ space, crate, visitors, products }: SightingsO
 
   /** Screen frame around a skill where the shader draws it now: nearer, larger and seen from the side. */
   function skillFrame(index: number) {
-    const { x, y, z, w, h, d, group } = fit.boxes[index]
+    const { x, y, z, w, h, d, group } = fit.boxes[index]!
     const { uTime, uGroup, uSkill, uSkillLift } = uniforms
     const lift = index === uSkill.value ? uSkillLift.value : 0
     const near = 1 - THREE.MathUtils.smoothstep(Math.abs(group - uGroup.value), 0, 0.6)
@@ -32,7 +32,8 @@ export function createSightings({ space, crate, visitors, products }: SightingsO
       near * 0.3 +
       Math.sin(uTime.value * 0.8 + group * 1.7) * 0.06 +
       (group === 3 ? Math.sin(uTime.value * 1.6 + index * 1.9) * 0.1 : 0)
-    const [xs, ys]: number[][] = [[], []]
+    const xs: number[] = []
+    const ys: number[] = []
 
     for (let corner = 0; corner < 8; corner++) {
       const at = onScreen(
@@ -73,7 +74,8 @@ export function createSightings({ space, crate, visitors, products }: SightingsO
       const agents = products()
 
       PRODUCTS.forEach((name, i) => {
-        const [x, y, z, scale] = agents.subarray((i + 1) * STRIDE)
+        const at = (i + 1) * STRIDE
+        const [x, y, z, scale] = [agents[at]!, agents[at + 1]!, agents[at + 2], agents[at + 3]!]
         const tall = name === 'jar' ? 2.2 : name === 'tube' ? 3.6 : 4.8
 
         if (scale > 0.6) {

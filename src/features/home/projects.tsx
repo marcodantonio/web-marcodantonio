@@ -93,7 +93,7 @@ export default function Projects() {
                   )}
                 </div>
                 <ul data-part="tags">
-                  {projectTags[index].map((tag) => (
+                  {projectTags[index]?.map((tag) => (
                     <li key={tag}>{tag}</li>
                   ))}
                 </ul>

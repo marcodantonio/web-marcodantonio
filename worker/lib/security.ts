@@ -63,7 +63,7 @@ export function isTrustedOrigin(origin: string | null, requestHost?: string | nu
       // there; non-browser clients can forge Origin itself, and were never
       // stopped by this check — Turnstile is the gate for them.
       if (!isProductionBuild) return true
-      return requestHost ? isLoopbackHost(requestHost.split(':')[0]) : false
+      return requestHost ? isLoopbackHost(requestHost.split(':')[0]!) : false
     }
     return false
   } catch {

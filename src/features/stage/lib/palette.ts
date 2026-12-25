@@ -60,17 +60,17 @@ export const PALETTES: Record<Theme, Record<Chapter, Palette>> = {
 }
 
 const luminance = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((at) => {
+  const channel = (at: number) => {
     const value = parseInt(hex.slice(at, at + 2), 16) / 255
 
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-  })
+  }
 
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
 }
 
 export function contrast(a: string, b: string): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  const [one, two] = [luminance(a), luminance(b)]
 
-  return (light + 0.05) / (dark + 0.05)
+  return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05)
 }

@@ -47,7 +47,7 @@ export function portraitShape(n: number, size: number, relief: Relief): Shape & 
       const [u, v] = [((i % grid) + 0.5) / grid, (Math.floor(i / grid) + 0.5) / grid]
       const at = Math.floor(v * side) * side + Math.floor(u * side)
 
-      if (relief.data[at] > 0) {
+      if (relief.data[at]! > 0) {
         dots.push([u, v, at])
       }
     }
@@ -55,11 +55,11 @@ export function portraitShape(n: number, size: number, relief: Relief): Shape & 
 
   for (let i = 0; i < n; i++) {
     if (i < dots.length) {
-      const [u, v, at] = dots[i]
+      const [u, v, at] = dots[i]!
 
       kinds[i] = PHOTO
       source[i] = at
-      put(data, i, (u - 0.5) * size, (0.5 - v) * size, (relief.data[at] - 0.42) * size * DEPTH, (size / grid) * 0.97)
+      put(data, i, (u - 0.5) * size, (0.5 - v) * size, (relief.data[at]! - 0.42) * size * DEPTH, (size / grid) * 0.97)
     } else {
       const share = (i - dots.length + 0.5) / (n - dots.length)
       const ray = i % 14
@@ -134,7 +134,7 @@ export function maskShape(n: number, mask: Mask, width: number): Shape {
   const tall = Math.max(...cells.map(([, y]) => y)) - top || 1
 
   for (let i = 0; i < n; i++) {
-    const [x, y] = cells.length ? cells[i % cells.length] : [mask.width / 2, mask.height / 2]
+    const [x, y] = cells.length ? cells[i % cells.length]! : [mask.width / 2, mask.height / 2]
     const layer = cells.length ? Math.floor(i / cells.length) : 0
 
     kinds[i] = layer ? 4 : Math.min(3, Math.floor(((y - top) / tall) * 3.4 + noise(i) * 0.6))

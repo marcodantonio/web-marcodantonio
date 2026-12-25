@@ -47,7 +47,7 @@ export function playheadAt(progress: number, now: number) {
     1,
     points.findIndex(([share]) => progress <= share)
   )
-  const [[from, start], [to, end]] = [points[at - 1], points[at]]
+  const [[from, start], [to, end]] = [points[at - 1]!, points[at]!]
 
   return start + (end - start) * ((progress - from) / (to - from))
 }
@@ -92,7 +92,7 @@ export function trackShape(n: number, now: number, span: number, unit = span / 1
 
   for (let year = Math.ceil(FIRST); year <= now; year++) {
     Array.from(String(year), Number).forEach((digit, place) =>
-      Array.from(DIGITS[digit]).forEach((dot, at) => {
+      Array.from(DIGITS[digit]!).forEach((dot, at) => {
         if (dot === '1') {
           signs.push([year, place * 4 + (at % 3), Math.floor(at / 3)])
         }
@@ -101,7 +101,7 @@ export function trackShape(n: number, now: number, span: number, unit = span / 1
   }
 
   const gate = 64
-  const bars = TRACKS.map(({ from, to }) => [xOf(from, now, span), xOf(to ?? now, now, span)])
+  const bars = TRACKS.map(({ from, to }): [number, number] => [xOf(from, now, span), xOf(to ?? now, now, span)])
   const total = bars.reduce((sum, [from, to]) => sum + to - from, 0)
   const rest = n - gate - signs.length
   const cell = Math.sqrt((total * unit * 1.25) / (rest / LAYERS))
@@ -124,7 +124,7 @@ export function trackShape(n: number, now: number, span: number, unit = span / 1
           ? [0, (at / 26 - 0.5) * 4.6 * unit, side * 1.7 * unit, 0.13 * unit]
           : [0, 2.3 * unit, side * (at - 25.5) * 0.28 * unit, 0.15 * unit]
     } else if (i < gate + signs.length) {
-      const [year, x, y] = signs[i - gate]
+      const [year, x, y] = signs[i - gate]!
       const dot = 0.135 * unit
 
       groups.push(YEARS)
@@ -134,10 +134,10 @@ export function trackShape(n: number, now: number, span: number, unit = span / 1
       const at = i - gate - signs.length
 
       const track = starts.findLastIndex((start) => start <= at)
-      const share = (starts[track + 1] ?? rest) - starts[track]
-      const { lane, tone, open } = TRACKS[track]
-      const [from, to] = bars[track]
-      const own = at - starts[track]
+      const share = (starts[track + 1] ?? rest) - starts[track]!
+      const { lane, tone, open } = TRACKS[track]!
+      const [from, to] = bars[track]!
+      const own = at - starts[track]!
       const layer = own % LAYERS
       const row = Math.floor(own / LAYERS) % ACROSS
       const column = Math.floor(own / LAYERS / ACROSS)

@@ -51,7 +51,7 @@ export function createInput({ canvas, stick, onTap, onTurn, onZoom, onKey }: Inp
   const spread = () => {
     const [a, b] = [...fingers.values()]
 
-    return Math.hypot(a.x - b.x, a.y - b.y)
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
   }
   const sum = (keys: Record<string, [number, number]>): [number, number] =>
     [...held].reduce<[number, number]>(

@@ -70,7 +70,7 @@ let stop: (() => void) | null = null
 /** `amount` is 0 for clear text and 1 for noise. */
 function draw(pieces: readonly Piece[], amount: (piece: Piece, share: number) => boolean, time: number) {
   for (const piece of pieces) {
-    const noise = piece.noise[Math.floor(time * 16 + piece.wait * 40) % 4]
+    const noise = piece.noise[Math.floor(time * 16 + piece.wait * 40) % 4]!
     const long = piece.text.length
     let next = ''
 

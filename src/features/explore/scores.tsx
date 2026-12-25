@@ -3,7 +3,7 @@ import { useLanguage } from '@/contexts/language-context'
 import { type Game, type Score, timeOf } from '@/features/explore/lib/scores'
 import { load, save } from '@/features/explore/lib/store'
 
-type ScoresProps = { game: Game; /** A new result that the visitor can save. */ value?: number }
+type ScoresProps = { game: Game; /** A new result that the visitor can save. */ value?: number | undefined }
 
 /** The best results of all visitors, and the form for a new one. */
 export default function Scores({ game, value }: ScoresProps) {

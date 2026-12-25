@@ -99,8 +99,8 @@ export function createView({ world, scene, labels, still, onOverview }: ViewOpti
         top < size.height - 20 &&
         (overview || i !== here)
 
-      labels[i].hidden = !seen
-      labels[i].style.translate = `${left.toFixed(1)}px ${top.toFixed(1)}px`
+      labels[i]!.hidden = !seen
+      labels[i]!.style.translate = `${left.toFixed(1)}px ${top.toFixed(1)}px`
     })
   }
 
@@ -179,7 +179,7 @@ export function createView({ world, scene, labels, still, onOverview }: ViewOpti
 
         // At a place the camera shows the place and the walker. From near, it stays with the walker.
         if (place >= 0) {
-          spot.fromArray(places[place].look)
+          spot.fromArray(places[place]!.look)
           look.lerp(spot, Math.min(0.6, (goal.far * 0.2) / look.distanceTo(spot)))
         }
       }

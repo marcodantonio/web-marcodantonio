@@ -9,7 +9,7 @@ const visitorOf = (socket: WebSocket) => socket.deserializeAttachment() as Visit
 
 /** The visitors who are on the map now. It passes each step to the others and saves nothing. */
 export class Crowd extends DurableObject {
-  async fetch() {
+  override async fetch() {
     const now = Date.now()
     const here = this.ctx.getWebSockets().filter((socket) => {
       const fresh = now - visitorOf(socket).seen < PACE.gone
@@ -39,7 +39,7 @@ export class Crowd extends DurableObject {
     return new Response(null, { status: 101, webSocket: page })
   }
 
-  webSocketMessage(socket: WebSocket, text: string | ArrayBuffer) {
+  override webSocketMessage(socket: WebSocket, text: string | ArrayBuffer) {
     const step = readStep(text)
     const { id, step: last, seen } = visitorOf(socket)
     const now = Date.now()
@@ -53,11 +53,11 @@ export class Crowd extends DurableObject {
     this.tell(socket, [id, step])
   }
 
-  webSocketClose(socket: WebSocket) {
+  override webSocketClose(socket: WebSocket) {
     this.leave(socket)
   }
 
-  webSocketError(socket: WebSocket) {
+  override webSocketError(socket: WebSocket) {
     this.leave(socket)
   }
 

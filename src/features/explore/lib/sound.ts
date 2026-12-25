@@ -9,7 +9,7 @@ const CHORDS = [
   [9, 12, 16],
   [5, 9, 12],
   [7, 11, 14],
-]
+] as const
 const TUNE = [28, 0, 26, 24, 0, 23, 21, 24, 0, 19, 23, 26]
 
 export type Noise = 'sea' | 'wind' | 'rain' | 'rumble'
@@ -179,7 +179,7 @@ export function createSound() {
 
     while (desk!.beat < currentTime + 0.2) {
       const { beat, count } = desk!
-      const [low, ...high] = CHORDS[Math.floor(count / 3) % CHORDS.length]
+      const [low, ...high] = CHORDS[Math.floor(count / 3) % CHORDS.length]!
       const tune = TUNE[count % TUNE.length]
 
       if (count % 3 === 0) {

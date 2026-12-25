@@ -4,6 +4,8 @@ import { type Grouped, noise } from './shapes.ts'
 export const NO_SKILL = 99
 /** Space that one skill takes, for hover and for its label, and its category. */
 export type Box = { x: number; y: number; z: number; w: number; h: number; d: number; group: number }
+/** Left, right, low, high, back, front and category of one skill, in cells. */
+type Edges = [number, number, number, number, number, number, number]
 type Cell = [x: number, y: number, z: number, kind: number, group: number, part: number, size?: number]
 
 const [GREEN, CYAN, PINK, NAVY, STEEL, MANGO] = [0, 1, 2, 3, 4, 5]
@@ -34,7 +36,7 @@ function screen(cells: Cell[], group: number, first: number, lines: number, thic
   }
 
   for (let line = 0; line < lines; line++) {
-    const indent = [0, 1, 2, 2, 1, 2, 3, 2, 1, 0, 1, 2, 0][line % 13]
+    const indent = [0, 1, 2, 2, 1, 2, 3, 2, 1, 0, 1, 2, 0][line % 13]!
     const long = 6 + Math.floor(noise(line + 40) * (8 - indent))
 
     for (let x = 0; x < long; x++) {
@@ -44,7 +46,7 @@ function screen(cells: Cell[], group: number, first: number, lines: number, thic
           x + indent - 15.2,
           tall + 1 - line,
           -0.1,
-          x < 3 ? LIVELY[line % 5] : LIVELY[(line + 2) % 5],
+          x < 3 ? LIVELY[line % 5]! : LIVELY[(line + 2) % 5]!,
           group,
           first + line,
           0.78,
@@ -70,7 +72,7 @@ function racks(cells: Cell[], group: number, first: number, units: number, deep:
           2.5 + rack * 8.5 + x,
           y,
           z - 1.5,
-          face ? (x > 3 ? MANGO : x === 0 ? CYAN : LIVELY[(unit * 2 + rack) % 5]) : NAVY,
+          face ? (x > 3 ? MANGO : x === 0 ? CYAN : LIVELY[(unit * 2 + rack) % 5]!) : NAVY,
           group,
           first + unit,
         ])
@@ -112,7 +114,7 @@ function network(cells: Cell[], group: number, first: number, count: number, lin
       const [a, b, c] = [(at % 3) - 1, (Math.floor(at / 3) % 3) - 1, Math.floor(at / 9) - 1]
 
       if (Math.abs(a) + Math.abs(b) + Math.abs(c) < 3) {
-        cells.push([x + a * 0.9, y + b * 0.9, c * 0.9, [CYAN, PINK, MANGO, GREEN][layer % 4], group, first + i, 0.9])
+        cells.push([x + a * 0.9, y + b * 0.9, c * 0.9, [CYAN, PINK, MANGO, GREEN][layer % 4]!, group, first + i, 0.9])
       }
     }
 
@@ -133,7 +135,7 @@ function bars(cells: Cell[], group: number, first: number, count: number) {
   for (let bar = 0; bar < count; bar++) {
     for (let y = 0; y < 2 + bar * 1.5; y++) {
       for (let at = 0; at < 9; at++) {
-        cells.push([4 + bar * 3.7 + (at % 3), y - 7, Math.floor(at / 3) - 1, LIVELY[bar % 5], group, first + bar])
+        cells.push([4 + bar * 3.7 + (at % 3), y - 7, Math.floor(at / 3) - 1, LIVELY[bar % 5]!, group, first + bar])
       }
     }
   }
@@ -156,7 +158,7 @@ function locks(cells: Cell[], group: number, first: number, count: number) {
       [0, 2],
       [1, 1],
       [1, 0],
-    ]) {
+    ] as const) {
       cells.push([x + a * 0.95, b * 0.9 - 14, 0.4, STEEL, group, first + lock, 0.75])
     }
   }
@@ -169,7 +171,7 @@ const GROUND = [
   [-9, -18.6, 9, 3.4, 6],
   [10.5, -8, 8, 3, 3],
   [9.6, -18.2, 9.5, 3, 6],
-]
+] as const
 
 /**
  * The tech stack as five machines: code on a screen, servers, a neural network,
@@ -184,11 +186,12 @@ export function stackShape(
   const rich = n > 3000
   const first = counts.map((_, i) => counts.slice(0, i).reduce((sum, value) => sum + value, 0))
 
-  screen(cells, 0, first[0], counts[0], rich)
-  racks(cells, 1, first[1], counts[1], rich ? 5 : 3)
-  network(cells, 2, first[2], counts[2], rich ? 7 : 4)
-  bars(cells, 3, first[3], counts[3])
-  locks(cells, 4, first[4], counts[4])
+  // There is one machine for each of the five categories.
+  screen(cells, 0, first[0]!, counts[0]!, rich)
+  racks(cells, 1, first[1]!, counts[1]!, rich ? 5 : 3)
+  network(cells, 2, first[2]!, counts[2]!, rich ? 7 : 4)
+  bars(cells, 3, first[3]!, counts[3]!)
+  locks(cells, 4, first[4]!, counts[4]!)
 
   // The islands use the blocks that are left, layer by layer.
   for (let layer = 0; layer < 6 && cells.length < n; layer++) {
@@ -221,7 +224,7 @@ export function stackShape(
   const groups: number[] = []
   const parts: number[] = []
   const unit = span / ACROSS
-  const edges = Array.from({ length: counts.reduce((sum, value) => sum + value, 0) }, () => [
+  const edges = Array.from({ length: counts.reduce((sum, value) => sum + value, 0) }, (): Edges => [
     Infinity,
     -Infinity,
     Infinity,
@@ -241,7 +244,7 @@ export function stackShape(
     parts.push(part)
 
     if (part !== NO_SKILL) {
-      const edge = edges[part]
+      const edge = edges[part]!
 
       edge[0] = Math.min(edge[0], x - size / 2)
       edge[1] = Math.max(edge[1], x + size / 2)

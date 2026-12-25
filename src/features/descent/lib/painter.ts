@@ -16,13 +16,13 @@ const CLOUD = [
   [1, 6],
   [0, 8],
   [0, 9],
-]
+] as const
 
 /** The same number between 0 and 1 for the same i. */
 const luck = (i: number, salt = 0) => Math.abs(Math.sin(i * 91.7 + salt * 47.3) * 9631.7) % 1
 const wrap = (value: number, span: number) => ((value % span) + span) % span
 const mix = (from: string, to: string, part: number) => {
-  const [a, b] = [from, to].map((hex) => parseInt(hex.slice(1), 16))
+  const [a, b] = [parseInt(from.slice(1), 16), parseInt(to.slice(1), 16)]
   const channel = (shift: number) =>
     Math.round(((a >> shift) & 255) + (((b >> shift) & 255) - ((a >> shift) & 255)) * part)
 
@@ -59,8 +59,8 @@ export function createPainter(canvas: HTMLCanvasElement) {
   /** The air: each level has the color of its chapter, and below the last one is the sky of the map. */
   function paintAir({ theme, depth }: View) {
     const level = Math.max(0, (depth / (LEDGES * GAP)) * LEVELS.length)
-    const now = LEVELS[Math.min(LEVELS.length - 1, Math.floor(level))]
-    const next = LEVELS[Math.min(LEVELS.length - 1, Math.floor(level) + 1)]
+    const now = LEVELS[Math.min(LEVELS.length - 1, Math.floor(level))]!
+    const next = LEVELS[Math.min(LEVELS.length - 1, Math.floor(level) + 1)]!
     const color = mix(PALETTES[theme][now].ground, PALETTES[theme][next].ground, level % 1)
     const air = pen.createLinearGradient(0, 0, 0, height)
 
@@ -76,7 +76,7 @@ export function createPainter(canvas: HTMLCanvasElement) {
 
     for (let n = Math.max(1, Math.ceil((depth - 0.4) / GAP)); n <= Math.min(LEDGES, (depth + 1.2) / GAP); n++) {
       const top = (n * GAP - depth) * height
-      const paints = PAINTS[LEVELS[n % LEVELS.length]]
+      const paints = PAINTS[LEVELS[n % LEVELS.length]!]
 
       for (const side of [0, 1]) {
         const long = Math.round((width / block) * (0.14 + luck(n, side) * 0.2))
@@ -91,7 +91,7 @@ export function createPainter(canvas: HTMLCanvasElement) {
               x,
               top + row * block,
               block,
-              row ? paints[2 + Math.floor(luck(i + row * 9, n) * 3)] : paints[Math.floor(luck(i, n + 3) * 2)],
+              row ? paints[2 + Math.floor(luck(i + row * 9, n) * 3)]! : paints[Math.floor(luck(i, n + 3) * 2)]!,
               row === deep - 1 ? blur : 0
             )
           }
@@ -122,13 +122,13 @@ export function createPainter(canvas: HTMLCanvasElement) {
 
     for (let i = 0; i < CUBES * (1 - inSky); i++) {
       const near = 0.35 + luck(i, 4) ** 2 * 1.3
-      const paints = PAINTS[LEVELS[i % LEVELS.length]]
+      const paints = PAINTS[LEVELS[i % LEVELS.length]!]
 
       cube(
         luck(i, 5) * width,
         wrap(luck(i, 6) * 2 - depth * near, 1.5) * height - height * 0.25,
         block * near * 0.55,
-        paints[i % 5],
+        paints[i % 5]!,
         Math.min(block * 4, Math.abs(speed) * near * block * 0.1)
       )
     }
@@ -187,7 +187,7 @@ export function createPainter(canvas: HTMLCanvasElement) {
         // The last blocks hold on less and less.
         const loose = row === deep - 1 && luck(i, 10) < 0.6 ? Math.max(0, view.gap - block * 2) * luck(i, 11) * 0.5 : 0
 
-        cube(i * size, top + row * size + loose, size, paints[row ? 3 + (Math.floor(luck(i, row) * 2) as 0 | 1) : 2])
+        cube(i * size, top + row * size + loose, size, paints[row ? 3 + (Math.floor(luck(i, row) * 2) as 0 | 1) : 2]!)
       }
     })
   }

@@ -78,24 +78,24 @@ export async function createStage({ canvas, front, theme, word, skills, still }:
   })
   const turns = createTurns(space)
   const updateMoods = createMoods(space)
-  const sightings = createSightings({ space, crate, visitors, products: () => worlds[VISION].agents })
+  const sightings = createSightings({ space, crate, visitors, products: () => worlds[VISION]!.agents })
   const carrier = crate && createCarrier(space, crate, words)
   const hand = createPointer({ space, turns, sightings, crate, visitors, arm })
 
   /** Sends the agents of one world to the shader. Slot 1 holds the world that arrives. */
   function sendAgents(slot: number, world: number) {
-    const { agents } = worlds[world]
+    const { agents } = worlds[world]!
 
     for (let i = 0; i < AGENTS; i++) {
       const at = i * STRIDE
 
-      uniforms.uAgents.value[(slot * AGENTS + i) * 2].set(
-        agents[at] * fit.cell,
-        agents[at + 1] * fit.cell,
-        agents[at + 2] * fit.cell,
-        agents[at + 3]
+      uniforms.uAgents.value[(slot * AGENTS + i) * 2]!.set(
+        agents[at]! * fit.cell,
+        agents[at + 1]! * fit.cell,
+        agents[at + 2]! * fit.cell,
+        agents[at + 3]!
       )
-      uniforms.uAgents.value[(slot * AGENTS + i) * 2 + 1].set(agents[at + 4], agents[at + 5], agents[at + 6], 0)
+      uniforms.uAgents.value[(slot * AGENTS + i) * 2 + 1]!.set(agents[at + 4]!, agents[at + 5]!, agents[at + 6]!, 0)
     }
   }
 
@@ -123,9 +123,9 @@ export async function createStage({ canvas, front, theme, word, skills, still }:
     uHold.value += (Number(stageSignal.hold === 'anchor') - uHold.value) * ease
     uNow.value += (xOf(stageSignal.when, today, fit.time) - uNow.value) * ease
     TRACKS.forEach((_, i) => {
-      uLive.value[i] += (Number(live.includes(i)) - uLive.value[i]) * ease
+      uLive.value[i]! += (Number(live.includes(i)) - uLive.value[i]!) * ease
     })
-    uCenters.value[TIME].set(view.tall ? -uNow.value : 0, fit.timeY, -1)
+    uCenters.value[TIME]!.set(view.tall ? -uNow.value : 0, fit.timeY, -1)
   }
 
   const look = new THREE.Vector2()
@@ -226,10 +226,10 @@ export async function createStage({ canvas, front, theme, word, skills, still }:
     const { uFly, uWorld } = uniforms
 
     if (Math.abs(route.at - WORLD) < 1 || (route.leap && route.goal === WORLD)) {
-      worlds[uWorld.value.x].update(delta, stageSignal.taste)
+      worlds[uWorld.value.x]!.update(delta, stageSignal.taste)
 
       if (uFly.value) {
-        worlds[uWorld.value.y].update(delta, stageSignal.taste)
+        worlds[uWorld.value.y]!.update(delta, stageSignal.taste)
       }
     }
   }
@@ -284,7 +284,7 @@ export async function createStage({ canvas, front, theme, word, skills, still }:
     uProgress.value = route.at
     uGoal.value = route.goal
     uLeap.value = route.leap
-    const { x, y, z } = fit.boxes[Math.max(0, uSkill.value)]
+    const { x, y, z } = fit.boxes[Math.max(0, uSkill.value)]!
 
     uPivot.value.set(x, y, z)
     turns.update(delta, look)

@@ -15,7 +15,7 @@ const WEIGHTS = [
 ]
 
 const scoreOf = (id: number, liked: readonly number[]) =>
-  liked.reduce((sum, tag) => sum + WEIGHTS[id][tag], 0) / Math.max(1, liked.length)
+  liked.reduce((sum, tag) => sum + (WEIGHTS[id]?.[tag] ?? 0), 0) / Math.max(1, liked.length)
 
 /** A small recommender the visitor can steer. The podium of the stage follows it. */
 export default function TasteDemo({ live }: { live: boolean }) {
@@ -44,8 +44,8 @@ export default function TasteDemo({ live }: { live: boolean }) {
 
     const timer = setTimeout(
       () => {
-        const first = Math.floor(Math.random() * WEIGHTS[0].length)
-        const second = Math.floor(Math.random() * WEIGHTS[0].length)
+        const first = Math.floor(Math.random() * WEIGHTS[0]!.length)
+        const second = Math.floor(Math.random() * WEIGHTS[0]!.length)
 
         setLiked(first === second ? [first] : [first, second])
       },

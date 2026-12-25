@@ -61,7 +61,7 @@ export function createWords(first: string, uniforms: Uniforms, still: boolean, d
       chat = between(4, 8)
       const others = GREETINGS.filter((name) => name !== current)
 
-      spell(current === home ? others[Math.floor(Math.random() * others.length)] : home)
+      spell(current === home ? others[Math.floor(Math.random() * others.length)]! : home)
     },
     update(delta: number) {
       if (!swapping) {

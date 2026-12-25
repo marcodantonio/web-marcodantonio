@@ -14,8 +14,8 @@ export function blockTraits({ count, face, skills, tracks }: Space) {
   const photo = new Float32Array(count * 3)
 
   for (let i = 0; i < count; i++) {
-    owners.set([tracks[i], groups[i], parts[i]], i * 3)
-    photo.set(face.colors.subarray(source[i] * 3, source[i] * 3 + 3), i * 3)
+    owners.set([tracks[i]!, groups[i]!, parts[i]!], i * 3)
+    photo.set(face.colors.subarray(source[i]! * 3, source[i]! * 3 + 3), i * 3)
   }
 
   return { seeds, owners, photo }

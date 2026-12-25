@@ -7,13 +7,13 @@ import { homePath } from '@/lib/locale'
 export default function MissionEnd({ id, onClose }: { id: MissionId; onClose: () => void }) {
   const { lang, t } = useLanguage()
   const { missions, close } = t.explore
-  const { title, description, output } = t.projects.items[MISSIONS.indexOf(id)]
+  const project = t.projects.items[MISSIONS.indexOf(id)]
 
   return (
     <Modal title={missions.end} onClose={onClose}>
-      <h3>{title}</h3>
-      <p>{description}</p>
-      <p>{output}</p>
+      <h3>{project?.title}</h3>
+      <p>{project?.description}</p>
+      <p>{project?.output}</p>
       <menu>
         <li>
           <button type="button" data-part="action" data-tone="quiet" onClick={onClose}>

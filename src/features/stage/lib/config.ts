@@ -3,7 +3,7 @@ import { CHAPTERS, TEXT_SIDE } from '@/features/stage/lib/palette'
 import { WORLDS } from '@/features/stage/lib/worlds'
 
 /** Places in the shape sequence. */
-export const [HOME, FACE, WORLD, TIME, STACK, PLANET, WORD] = [0, 1, 2, 3, 4, 5, 6]
+export const [HOME, FACE, WORLD, TIME, STACK, PLANET, WORD] = [0, 1, 2, 3, 4, 5, 6] as const
 /** How far each shape swings by itself, and how much it turns to the pointer. */
 export const SWAY = [0, 0.3, 0.09, 0.02, 0.07, 0.09, 0.09]
 export const LOOK = [0, 1, 0.4, 0.12, 0.3, 0.4, 0.4]
@@ -12,7 +12,7 @@ export const BUSY = [1.6, 2.6, 0, 0, 0, 8, 11]
 /** Colors of the sash after a click, in the order of its day colors. */
 export const SUNSET = ['#5a2ca0', '#d93f8f', '#ffe6b8', '#ff8f3f', '#1f2b5c', '#ffd23f']
 /** Shapes that a visitor can turn by hand. */
-export const TURNS = [WORLD, PLANET]
+export const TURNS: readonly number[] = [WORLD, PLANET]
 export const TILT = [
   [0, 0],
   [0, -0.42],
@@ -21,7 +21,7 @@ export const TILT = [
   [0.16, -0.3],
   [0.2, 0],
   [-0.08, -0.16],
-]
+] as const
 export const CONTROLS = 'a, button, input, textarea, label, dialog, select'
 /** Text that the visitor may want to select, so a drag there does not turn the body. */
 export const WORDS = 'p, h1, h2, h3, li, dl, form'

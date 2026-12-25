@@ -42,8 +42,8 @@ export function createLife(world: World, scene: Scene, track: Track) {
     boats.forEach(([x, z, wide, deep], i) => {
       const at = time * (0.09 + i * 0.012) + i * 2
 
-      const { push } = fleet[i]
-      const drift = drifts[i]
+      const { push } = fleet[i]!
+      const drift = drifts[i]!
 
       for (const axis of ['x', 'z'] as const) {
         drift[axis] = (drift[axis] + push[axis] * seconds) * Math.exp(-seconds * 0.35)
@@ -52,7 +52,7 @@ export function createLife(world: World, scene: Scene, track: Track) {
 
       const [nowX, nowZ] = [x + Math.cos(at) * wide + drift.x, z + Math.sin(at) * deep + drift.z]
 
-      Object.assign(fleet[i], { x: nowX, z: nowZ })
+      Object.assign(fleet[i]!, { x: nowX, z: nowZ })
       setBoat(
         {
           x: nowX,
@@ -73,7 +73,7 @@ export function createLife(world: World, scene: Scene, track: Track) {
 
     for (let i = 0; i < CARS; i++) {
       const at = (time * RATE + (i * line.length) / CARS) % line.length
-      const [now, next] = [line[Math.floor(at)], line[Math.floor(at + 1) % line.length]]
+      const [now, next] = [line[Math.floor(at)]!, line[Math.floor(at + 1) % line.length]!]
       const part = at % 1
 
       setCar(
@@ -130,7 +130,7 @@ export function createLife(world: World, scene: Scene, track: Track) {
 
     for (let i = 0; i < GULLS; i++) {
       const at = time * (0.24 + (i % 3) * 0.05) + i * 0.7
-      const [x, z, far] = gulls[i % 3]
+      const [x, z, far] = gulls[i % 3]!
 
       setGull(
         {
@@ -181,7 +181,7 @@ export function createLife(world: World, scene: Scene, track: Track) {
   /** The whale comes up, blows and goes down. */
   function jump(time: number) {
     const at = (time % 16) / 5
-    const [x, z] = whales[Math.floor(time / 16) % whales.length]
+    const [x, z] = whales[Math.floor(time / 16) % whales.length]!
 
     setWhale({
       x: x + at * 9,

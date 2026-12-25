@@ -30,7 +30,7 @@ type RaceOptions = {
 export function createRace({ world, track, scene, puffs, vehicle, onEnd }: RaceOptions) {
   const look = newLook()
   const setGhost = scene.flock('car', 1, look)
-  const [startX, startZ] = track.line[track.start]
+  const [startX, startZ] = track.line[track.start]!
   const side = directionAt(track, track.start)
   let ghost = load<Ghost | null>('ghost', null)
   let run: { seconds: number; laps: ReturnType<typeof createLaps>; places: Place[] } | null = null

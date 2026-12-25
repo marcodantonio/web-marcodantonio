@@ -441,18 +441,18 @@ export function createVehicle({ world, scene, puffs, track, others, still, onHit
   /** Back on the track, at the nearest point. Just after the start gate, the gate would hide the car, so the car goes before it. */
   function toTrack() {
     const { line, start } = track
-    const [startX, startZ] = line[start]
+    const [startX, startZ] = line[start]!
     let { index } = trackAt(track, at.x, at.z)
 
-    if (Math.hypot(line[index][0] - startX, line[index][1] - startZ) < GATE.near) {
+    if (Math.hypot(line[index]![0] - startX, line[index]![1] - startZ) < GATE.near) {
       index = start
 
-      while (Math.hypot(line[index][0] - startX, line[index][1] - startZ) < GATE.before) {
+      while (Math.hypot(line[index]![0] - startX, line[index]![1] - startZ) < GATE.before) {
         index = (index + line.length - 1) % line.length
       }
     }
 
-    put('car', ...line[index], directionAt(track, index))
+    put('car', ...line[index]!, directionAt(track, index))
   }
 
   /** The car flies apart, and its blocks come together on the track. */

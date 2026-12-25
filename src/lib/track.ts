@@ -21,7 +21,7 @@ function placeNow(): string {
 
   return shown < 0
     ? chapter.dataset.chapter!
-    : `${chapter.dataset.chapter}: ${dictionary.en.projects.items[shown].short}`
+    : `${chapter.dataset.chapter}: ${dictionary.en.projects.items[shown]?.short ?? ''}`
 }
 
 /** Name of what a click hit: the address of a link, the English text of a button, or the 3D scene. */
@@ -78,7 +78,7 @@ export function startTracking(): () => void {
     const body = JSON.stringify({
       page: window.location.pathname,
       lang: root.lang,
-      theme: root.classList.contains('dark') ? 'dark' : 'light',
+      theme: root.dataset.theme === 'dark' ? 'dark' : 'light',
       source,
       events: events.slice(0, 50),
     })

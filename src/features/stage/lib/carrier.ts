@@ -21,7 +21,11 @@ export function createCarrier(space: Space, crate: Crate, words: Words) {
   /** Finds a high, steady point on the body, in the space of its shape. */
   function findPerch(shape: number, size: number) {
     const from = shape === WORLD ? rowOf(uniforms.uWorld.value.x) * count : (shape - 1) * count
-    const block = (i: number) => places.subarray((from + i) * 4, (from + i) * 4 + 4)
+    const block = (i: number): [x: number, y: number, z: number, wide: number] => {
+      const at = (from + i) * 4
+
+      return [places[at]!, places[at + 1]!, places[at + 2]!, places[at + 3]!]
+    }
     const reach = size * 0.42
 
     if (shape === PLANET) {
@@ -36,7 +40,7 @@ export function createCarrier(space: Space, crate: Crate, words: Words) {
       if (
         own < 0.02 ||
         (shape === WORLD && paints[(from + i) * 2 + 1]) ||
-        (shape === TIME && (tracks[i] > 4 || x > uniforms.uNow.value - size))
+        (shape === TIME && (tracks[i]! > 4 || x > uniforms.uNow.value - size))
       ) {
         continue
       }
@@ -68,7 +72,7 @@ export function createCarrier(space: Space, crate: Crate, words: Words) {
       const [sx, sy] = [onScreen(onBody(shape, place.set(x, top, front))).x, onScreen(place).y]
 
       if (many > 2 && sx > 40 && sx < view.width - 40 && sy > 84 + (size * HEADROOM * view.height) / view.h) {
-        perch.track = shape === TIME ? tracks[i] : -1
+        perch.track = shape === TIME ? tracks[i]! : -1
 
         return perch.point.set(x, top, shape === TIME || shape === WORLD ? z : front)
       }
@@ -83,7 +87,7 @@ export function createCarrier(space: Space, crate: Crate, words: Words) {
       target.copy(perch.point)
 
       if (perch.track >= 0) {
-        target.y += uniforms.uLive.value[perch.track] * 0.3 * uniforms.uUnit.value
+        target.y += uniforms.uLive.value[perch.track]! * 0.3 * uniforms.uUnit.value
       }
 
       onBody(perch.shape, target)

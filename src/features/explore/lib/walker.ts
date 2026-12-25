@@ -187,13 +187,13 @@ export function createWalker({ world, scene, puffs, still }: WalkerOptions) {
     let left = length
 
     while (way.length && left > 0) {
-      const [x, z] = way[0]
+      const [x, z] = way[0]!
       const far = Math.hypot(x - at.x, z - at.z)
       const part = Math.min(1, left / Math.max(far, 0.001))
 
       if (far > 0.01) {
         // On the board he looks farther ahead, so the corners of the way get round.
-        const [lookX, lookZ] = way[Math.min(way.length - 1, Math.round(ride * 5))]
+        const [lookX, lookZ] = way[Math.min(way.length - 1, Math.round(ride * 5))]!
 
         turn = Math.atan2(lookX - at.x, lookZ - at.z)
       }
