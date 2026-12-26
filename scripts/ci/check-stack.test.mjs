@@ -122,6 +122,12 @@ test('compares the shared local checks only when peers are supplied, without exp
   )
 })
 
+test('compares the SQL tokenizer for every site', () => {
+  const local = { name: 'first', read: (path) => path }
+  const peer = { name: 'second', read: (path) => (path.endsWith('d1-sql-tokens.mjs') ? 'changed' : path) }
+  assert.throws(() => checkWebFiles([local, peer]), /d1-sql-tokens/u)
+})
+
 test('checks optional shared files only between sites using the corresponding tool', () => {
   const local = { name: 'site', manifest: { dependencies: {}, devDependencies: {} }, read: (path) => path }
 

@@ -55,10 +55,25 @@ function reject(sql, reason) {
 
 test('restores all project migrations and synthetic rows with read permissions only', () => {
   writeFileSync(file, dump)
-  const result = run(['--file', file], ['--permission', `--allow-fs-read=${migrations}`, `--allow-fs-read=${file}`])
+  const result = run(
+    ['--file', file],
+    [
+      '--permission',
+      '--allow-fs-read=' + join(import.meta.dirname, 'd1-sql-tokens.mjs'),
+      `--allow-fs-read=${migrations}`,
+      `--allow-fs-read=${file}`,
+    ]
+  )
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /D1 restore passed/u)
   assert.equal(readFileSync(file, 'utf8'), dump)
+})
+
+test('accepts a line break before a column separator as produced by SQLite ALTER TABLE', () => {
+  const formatted = dump.replace(/(^CREATE TABLE [^\n]+\n[^,\n]+),/mu, '$1\n,')
+  assert.notEqual(formatted, dump)
+  writeFileSync(file, formatted)
+  assert.equal(run(['--file', file]).status, 0)
 })
 
 test('requires one explicit local regular SQL file and rejects links', () => {
