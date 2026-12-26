@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright'
+import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
 import { CROWD_PATH } from '../../src/features/explore/lib/steps'
 import { dictionary, type Lang } from '../../src/i18n'
@@ -38,9 +38,8 @@ async function visit(page: Page, path: string, lang: Lang) {
 
 async function audit(page: Page) {
   // Keep the full default ruleset and add the opt-in WCAG 2.2 AA check.
-  const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
   expect.soft(await readSidewaysScroll(page), 'horizontal overflow').toBe(0)
-  expect(results.violations).toEqual([])
+  await expectAccessible(page, { targetSize: true })
 }
 
 async function openForm(page: Page, lang: Lang, chapter: 'contact' | 'ask') {

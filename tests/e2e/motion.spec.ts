@@ -1,5 +1,5 @@
 /** Verify the resting state before React starts and between native animations. */
-import AxeBuilder from '@axe-core/playwright'
+import { expectAccessible } from './axe.ts'
 import type { Locator, Page } from '@playwright/test'
 import { dictionary } from '../../src/i18n'
 import { expect, test } from './fixture'
@@ -236,8 +236,7 @@ test('chat messages rise and the waiting dots fade out before removal', async ({
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   // The text inherits the new color after the transition on the root has finished.
   await page.waitForFunction(() => !document.getAnimations().some((animation) => animation instanceof CSSTransition))
-  const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
-  expect(results.violations).toEqual([])
+  await expectAccessible(page, { targetSize: true })
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' })
   expect(await activeAnimations(log.locator('p'))).toBe(0)
 })

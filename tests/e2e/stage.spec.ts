@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright'
+import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
 import { dictionary } from '../../src/i18n'
 import { homePath } from '../../src/lib/locale'
@@ -125,8 +125,7 @@ for (const chunk of ['three.module', 'scenery']) {
     await open(page, '/en')
     expect(requested).toBe(true)
     await expectSketch(page)
-    const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
-    expect(results.violations).toEqual([])
+    await expectAccessible(page, { targetSize: true })
   })
 }
 

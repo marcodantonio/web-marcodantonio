@@ -1,5 +1,5 @@
 /** Exercise both real forms with local challenges and no network outside the preview. */
-import AxeBuilder from '@axe-core/playwright'
+import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
 import { dictionary, type Lang } from '../../src/i18n'
 import { homePath } from '../../src/lib/locale'
@@ -140,8 +140,7 @@ async function audit(page: Page) {
       page.evaluate(() => document.getAnimations().filter((animation) => animation instanceof CSSTransition).length)
     )
     .toBe(0)
-  const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
-  expect(results.violations).toEqual([])
+  await expectAccessible(page, { targetSize: true })
 }
 
 test('a cold chat and a focused contact share one script and send independent tokens', async ({ page, baseURL }) => {

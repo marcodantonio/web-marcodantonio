@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright'
+import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
 import { CROWD_PATH, readStep } from '../../src/features/explore/lib/steps'
 import { expect, readSidewaysScroll, test } from './fixture'
@@ -64,8 +64,7 @@ test('the language and the theme change and stay', async ({ page }) => {
     await Promise.all(transitions.map((transition) => transition.finished))
   })
 
-  const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
-  expect(results.violations).toEqual([])
+  await expectAccessible(page, { targetSize: true })
 
   await page.getByRole('button', { name: 'Light' }).click()
   await expect(root).not.toHaveAttribute('data-theme', 'dark')

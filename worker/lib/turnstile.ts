@@ -1,3 +1,5 @@
+import { siteverifyRequest } from './turnstile-request'
+
 /** Public Cloudflare test secret: it accepts the tokens of the test site key. Development only. */
 const TEST_SECRET = '1x0000000000000000000000000000000AA'
 
@@ -17,15 +19,11 @@ export async function verifyTurnstile(token: unknown, env: Env): Promise<boolean
   }
 
   try {
-    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
+    const { url, init } = siteverifyRequest(secret, token, 'json')
+    const res = await fetch(url, {
+      ...init,
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        secret,
-        response: token,
-      }),
     })
 
     if (!res.ok) {

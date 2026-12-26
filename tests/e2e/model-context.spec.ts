@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright'
+import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
 import { dictionary, type Lang } from '../../src/i18n'
 import { explorePath, homePath } from '../../src/lib/locale'
@@ -98,6 +98,5 @@ test('WebMCP follows the home language and releases the tools on the map', async
   const email = page.getByRole('textbox', { name: dictionary.it.contact.email, exact: true })
   await expect(email).toBeFocused()
   await expect(email).toBeInViewport()
-  const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
-  expect(results.violations).toEqual([])
+  await expectAccessible(page, { targetSize: true })
 })

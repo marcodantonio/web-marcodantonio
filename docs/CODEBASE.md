@@ -48,15 +48,21 @@ Pages:
 - `src/contexts/navigation-context.tsx` changes the page without a load. `src/components/site-shell.tsx` is the frame around every page.
 - `404.astro` is the page that is not there, one for each language.
 
+Local development and tests:
+
+- `scripts/dev.mjs` validates the optional port before running local D1 migrations and starting the Worker. See [Main commands](../README.md#main-commands).
+- `config/vitest-base.ts` disables automatic environment file loading and focused tests. `config/playwright-base.ts` configures Chrome and a dedicated loopback preview. `tests/e2e/axe.ts` checks whole pages or selected regions.
+
 Server:
 
 - `worker/index.ts` is the entry. `worker/api.ts` lists the addresses that the server answers. All other addresses are files.
-- `contact.ts` calls the Resend API with `fetch`. It reports success only for a 2xx response with a nonempty message `id`.
+- `contact.ts` calls the Resend API with `fetch`. `mail-contract.ts` requires a nonblank Resend `id` after a successful HTTP response. Local capture returns a simulated result.
 - `personai.ts` is the chat. `scores.ts` holds the lists of the games. `visits.ts` saves statistics after consent and deletes them. `cv.ts` gives the CV when GitHub does not. `crowd.ts` is the live connection of the map.
-- `security.ts` checks origins and rate limits. `worker/lib/turnstile.ts` checks the token for both forms. Neither the Turnstile nor the Resend request follows redirects.
+- `security.ts` checks origins and counts attempts per isolate. `rate-limit-decision.ts` evaluates each attempt. Both forms use `worker/lib/turnstile.ts`, with the verification request built in `turnstile-request.ts`. Neither the Turnstile nor the Resend request follows redirects.
 
 Client helpers in `src/lib/`:
 
+- `feedback.ts` keeps the localized message and its severity together. `toast-feedback.ts` passes the contact result to Sonner, which announces it once.
 - `gsap.ts`: the only place that imports GSAP. `scroll-signal.ts`: the shared scroll listener. `motion.ts` checks reduced motion. `flip.ts` animates changes in position.
 - `theme.ts`: the script that sets the theme before the first paint. `locale.ts`: the choice of the first language.
 - `seo.ts`: head, `hreflang` and structured data of each page.

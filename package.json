@@ -9,8 +9,8 @@
     "workerd@1.20261217.1": true
   },
   "scripts": {
-    "dev": "cf dev",
-    "dev:chat": "CHAT=1 cf dev",
+    "dev": "node scripts/dev.mjs",
+    "dev:chat": "CHAT=1 node scripts/dev.mjs",
     "build": "astro build",
     "typegen": "astro sync && cf workers types",
     "format:check": "prettier --check .",
@@ -44,7 +44,9 @@
     "audit:outbound-fetch:check": "node scripts/ci/check-outbound-fetch.mjs",
     "cloudflare:config:check": "node scripts/ci/check-cloudflare-config.mjs",
     "db:restore:check": "node scripts/ci/d1-restore.mjs",
-    "db:migrate:local": "node scripts/cf.mjs"
+    "db:migrate:local": "node scripts/cf.mjs",
+    "db:backup": "node scripts/backup.mjs",
+    "deploy:check": "npm run cloudflare:config:check"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",

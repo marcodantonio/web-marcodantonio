@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright'
+import { expectAccessible } from './axe.ts'
 import { dictionary } from '../../src/i18n'
 import { privacyPath } from '../../src/lib/locale'
 import { expect, test } from './fixture'
@@ -57,8 +57,7 @@ for (const lang of ['it', 'en'] as const) {
     await settings.click()
     await expect(panel).toHaveAccessibleName(consent.title)
     await expect(panel).toContainText(consent.now.no)
-    const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
-    expect(results.violations).toEqual([])
+    await expectAccessible(page, { targetSize: true })
     expect(methods).toEqual(['DELETE'])
 
     await panel.getByRole('button', { name: consent.yes, exact: true }).click()

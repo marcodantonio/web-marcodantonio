@@ -1,31 +1,19 @@
 import { defineConfig } from '@playwright/test'
+import { localBrowser, localServer, playwrightBase } from './config/playwright-base.ts'
 
-const port = Number(process.env['E2E_PORT'] ?? '8790')
-
-if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-  throw new Error('Invalid E2E_PORT')
-}
-
-const baseURL = `http://127.0.0.1:${port}`
+const { port, baseURL, use } = localBrowser()
 
 export default defineConfig({
-  testDir: 'tests/e2e',
-  outputDir: '.playwright',
-  forbidOnly: true,
+  ...playwrightBase,
   fullyParallel: true,
   workers: 4,
   timeout: 45_000,
   expect: { timeout: 20_000 },
-  reporter: 'list',
   use: {
-    baseURL,
-    channel: 'chrome',
-    launchOptions: { args: ['--use-angle=metal'] },
+    ...use,
     // The language of the browser must not send "/" to "/en".
     locale: 'it-IT',
     colorScheme: 'light',
-    screenshot: 'only-on-failure',
-    trace: 'retain-on-failure',
   },
   projects: [
     { name: 'phone', use: { viewport: { width: 390, height: 844 } } },
@@ -42,7 +30,6 @@ export default defineConfig({
       RESEND_API_KEY: crypto.randomUUID(),
       TURNSTILE_SECRET_KEY: crypto.randomUUID(),
     },
-    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
-    reuseExistingServer: false,
+    ...localServer,
   },
 })

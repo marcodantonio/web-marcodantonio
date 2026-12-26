@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/toast-feedback'
 import Guard, { type GuardHandle } from '@/components/guard'
 import ElasticTitle from '@/features/stage/elastic-title'
 import type { Copy, ErrorCode } from '@/i18n'
@@ -14,11 +14,11 @@ const SOCIALS = [{ href: `mailto:${siteProfile.email}`, label: siteProfile.email
 /** Keep the message available for a retry unless delivery succeeded. */
 export function showContactResult(t: Copy, error: ErrorCode | undefined, form: Pick<HTMLFormElement, 'reset'> | null) {
   if (error) {
-    toast.error(t.errors[error])
+    notify('error', t.errors[error])
     return
   }
 
-  toast.success(t.contact.sent)
+  notify('success', t.contact.sent)
   spellWord(t.stage.thanks)
   form?.reset()
 }
