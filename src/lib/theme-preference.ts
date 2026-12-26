@@ -42,6 +42,13 @@ export function systemDark() {
 /** Observe the same media query until the caller unsubscribes. */
 export function watchSystemTheme(onChange: () => void) {
   const media = systemQuery()
+
+  if (media && typeof media.addEventListener !== 'function') {
+    media.addListener?.(onChange)
+
+    return () => media.removeListener?.(onChange)
+  }
+
   media?.addEventListener('change', onChange)
 
   return () => media?.removeEventListener('change', onChange)

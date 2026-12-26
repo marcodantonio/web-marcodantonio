@@ -16,3 +16,10 @@ test('detects missing keys, changed interpolation syntax and mismatched lists', 
   expect(keys).not.toEqual(translationKeys({ other: ['{name} {count}'] }))
   expect(translationKeys({ total: 0 })).not.toEqual(translationKeys({ total: '0' }))
 })
+
+test('rejects broken placeholders and distinguishes null from empty groups', () => {
+  expect(() => translationKeys({ message: '{{name}' })).toThrow(/message/)
+  expect(() => translationKeys({ message: '{name}}' })).toThrow(/message/)
+  expect(translationKeys({ item: null })).not.toEqual(translationKeys({ item: {} }))
+  expect(translationKeys('{user-id}')).not.toEqual(translationKeys('{other-id}'))
+})

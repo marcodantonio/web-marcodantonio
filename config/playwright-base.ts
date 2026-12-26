@@ -5,6 +5,11 @@ export const playwrightBase = {
   testDir: 'tests/e2e',
   outputDir: '.playwright',
   forbidOnly: true,
+  fullyParallel: true,
+  workers: 4,
+  retries: 0,
+  timeout: 45_000,
+  expect: { timeout: 20_000 },
   reporter: 'list',
 } satisfies PlaywrightTestConfig
 

@@ -1,15 +1,19 @@
 import js from '@eslint/js'
+import { defineConfig } from 'eslint/config'
 import { dirname } from 'node:path'
 import ts from 'typescript-eslint'
-import { importChecks } from '../scripts/ci/import-rules.mjs'
+import { importChecks, importProject } from '../scripts/ci/import-rules.mjs'
 
-/** @param {string[]} workerTests */
-export function eslintBase(workerTests) {
-  return [js.configs.recommended, ...importChecks(workerTests)]
+/** Compose the shared checks with the framework and runtime scopes of this site. */
+export function webConfig({ workerTests, ignores, typescriptFiles }, ...overrides) {
+  return defineConfig(
+    { ignores: ['.cloudflare', '.playwright', 'dist', ...ignores] },
+    js.configs.recommended,
+    importChecks(workerTests),
+    typescriptFiles ? { files: typescriptFiles, extends: ts.configs.recommended } : ts.configs.recommended,
+    ...overrides
+  )
 }
-
-/** Apply the recommended TypeScript rules to the scopes selected by the project. */
-export const typescriptRecommended = ts.configs.recommended
 
 /**
  * @param {string[]} files
@@ -17,7 +21,7 @@ export const typescriptRecommended = ts.configs.recommended
  */
 export function typedProject(files, project) {
   return {
-    files,
+    ...importProject(files, project),
     languageOptions: { parserOptions: { project, tsconfigRootDir: dirname(import.meta.dirname) } },
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
   }

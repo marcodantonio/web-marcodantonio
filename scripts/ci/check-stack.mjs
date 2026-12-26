@@ -159,6 +159,7 @@ export function checkWebBaseline({ name, manifest, has }) {
     'audit:dependencies': 'npm audit --audit-level=moderate',
     'deploy:check': 'npm run cloudflare:config:check',
     'db:prune': 'node scripts/ci/d1-prune.mjs',
+    'd1:preflight:local': 'node scripts/d1-preflight.mjs',
     'db:backup': 'node scripts/backup.mjs',
     'db:restore:check': 'node scripts/ci/d1-restore.mjs',
     'bundle:check': 'node scripts/ci/enforce-bundle-gate.mjs' + (astro ? '' : ' --assets-dir dist/assets'),
@@ -246,6 +247,7 @@ export function checkWebFiles(projects) {
     projects.filter(({ manifest }) => manifest?.dependencies?.[tool] || manifest?.devDependencies?.[tool])
   const checks = [
     'cf-command',
+    'cloudflare-release',
     'check-stack',
     'check-tracked-secrets',
     'web-options',
@@ -277,6 +279,13 @@ export function checkWebFiles(projects) {
     'config/eslint-base.mjs',
     'config/prettier-base.mjs',
     'tsconfig.base.json',
+    'scripts/d1-preflight.mjs',
+    'scripts/ci/eslint-typescript.test.mjs',
+    'tests/application-log.test.ts',
+    'worker/lib/http-adapters.ts',
+    'worker/lib/input-limit.ts',
+    'tests/http-adapters.test.ts',
+    'tests/input-limit.test.ts',
     'scripts/ci/web-config.test.mjs',
     'scripts/ci/coverage-runner.mjs',
     'scripts/ci/coverage-reporter.mjs',
@@ -308,6 +317,7 @@ export function checkWebFiles(projects) {
   ])
   const astro = compareFiles(using('astro'), ['scripts/ci/astro-fetch.mjs'])
   const openapi = compareFiles(using('@apidevtools/swagger-parser'), [
+    'scripts/ci/generate-openapi.mjs',
     'scripts/ci/validate-openapi.mjs',
     'scripts/ci/validate-openapi.test.mjs',
   ])
@@ -322,7 +332,10 @@ export function checkWebFiles(projects) {
     'src/components/ui/select.tsx',
     'src/components/ui/sheet.tsx',
     'src/components/ui/checkbox.tsx',
-    'src/components/ui/legacy-props.ts',
+    'src/components/ui/alert-dialog-parts.ts',
+    'src/components/ui/badge-parts.ts',
+    'src/components/ui/card-parts.ts',
+    'src/components/ui/dialog-parts.ts',
     'src/components/ui/dropdown-menu.css',
     'src/components/ui/dropdown-menu-shortcut.css',
     'src/components/ui/label.tsx',
@@ -358,6 +371,10 @@ export function checkWebFiles(projects) {
     'config/eslint-react.mjs',
     'scripts/ci/outbound-fetch-turnstile.mjs',
     'tests/passkey-login.test.ts',
+    'src/lib/password-feedback.ts',
+    'tests/password-feedback.test.ts',
+    'src/lib/turnstile-token.ts',
+    'tests/turnstile-token.test.ts',
     'tests/password-record.test.ts',
     'tests/session-cookie.test.ts',
     'tests/three-lifecycle.test.ts',

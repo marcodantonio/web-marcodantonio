@@ -56,3 +56,22 @@ test('uses the supplied deployment environment only for the CLI and waits for it
   await publish(['--target', 'production'], actions)
   assert.deepEqual(actions.calls, ['prepare', 'production', ['deploy', '--no-provision'], 'check'])
 })
+
+test('checks configuration and schema even in dry runs and forwards validated release values', async () => {
+  const actions = observed()
+  const env = { SITE_URL: 'https://example.test' }
+  actions.validate = () => {
+    actions.calls.push('config')
+
+    return env
+  }
+
+  actions.verify = () => actions.calls.push('schema')
+  actions.runCf = (args, options) => {
+    assert.equal(options.env, env)
+    actions.calls.push(args)
+  }
+
+  await publish(['--dry-run'], actions)
+  assert.deepEqual(actions.calls, ['config', 'schema', ['deploy', '--no-provision', '--dry-run']])
+})

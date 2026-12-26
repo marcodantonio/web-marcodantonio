@@ -9,19 +9,6 @@ export default defineConfig({
   ...vitestBase,
   test: {
     ...vitestBase.test,
-    coverage: {
-      ...vitestBase.test.coverage,
-      reportsDirectory: 'node_modules/.cache/coverage',
-      include: ['src/**/*.{ts,tsx}', 'worker/**/*.ts', 'public/**/*.js'],
-      // Full-suite percentages rounded down. Site gains must not mask Worker regressions.
-      thresholds: {
-        statements: 24,
-        branches: 26,
-        functions: 24,
-        lines: 22,
-        'worker/**/*.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
-      },
-    },
     projects: [
       {
         resolve,

@@ -67,3 +67,13 @@ test('listens only to local theme changes, clears and system changes, then detac
   expect(media.removeEventListener).toHaveBeenCalledWith('change', changed)
   expect(browser.removeEventListener).toHaveBeenCalledWith('storage', listener)
 })
+
+test('subscribes and detaches on older media query lists', () => {
+  const media = { matches: true, addListener: vi.fn(), removeListener: vi.fn() }
+  vi.stubGlobal('window', { matchMedia: () => media })
+  const changed = vi.fn()
+  const stop = watchSystemTheme(changed)
+  expect(media.addListener).toHaveBeenCalledWith(changed)
+  stop()
+  expect(media.removeListener).toHaveBeenCalledWith(changed)
+})

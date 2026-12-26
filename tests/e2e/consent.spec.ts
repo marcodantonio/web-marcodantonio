@@ -1,4 +1,3 @@
-import { mockVisits } from './browser-fixtures.ts'
 import { expectAccessible } from './axe.ts'
 import { dictionary } from '../../src/i18n'
 import { privacyPath } from '../../src/lib/locale'
@@ -11,11 +10,11 @@ for (const lang of ['it', 'en'] as const) {
     page,
     context,
     baseURL,
+    visitMethods,
   }) => {
     const { consent } = dictionary[lang]
 
     await context.addCookies([{ name: 'consent', value: 'yes', url: baseURL ?? '' }])
-    const methods = await mockVisits(context, baseURL)
 
     // Freeze before navigation so hydration and actionability checks cannot consume the delay.
     await page.clock.install()
@@ -28,7 +27,7 @@ for (const lang of ['it', 'en'] as const) {
     await settings.click()
     await panel.getByRole('button', { name: consent.no, exact: true }).click()
     await expect(panel).toBeHidden()
-    await expect.poll(() => methods).toEqual(['DELETE'])
+    await expect.poll(() => visitMethods).toEqual(['DELETE'])
     await page.clock.fastForward(1500)
     await expect(panel).toBeHidden()
     await page.clock.resume()
@@ -42,13 +41,13 @@ for (const lang of ['it', 'en'] as const) {
     await expect(panel).toHaveAccessibleName(consent.title)
     await expect(panel).toContainText(consent.now.no)
     await expectAccessible(page, { targetSize: true })
-    expect(methods).toEqual(['DELETE'])
+    expect(visitMethods).toEqual(['DELETE'])
 
     await panel.getByRole('button', { name: consent.yes, exact: true }).click()
-    await expect.poll(() => methods).toEqual(['DELETE', 'POST'])
+    await expect.poll(() => visitMethods).toEqual(['DELETE', 'POST'])
     await settings.click()
     await expect(panel).toContainText(consent.now.yes)
     await panel.getByRole('button', { name: consent.no, exact: true }).click()
-    await expect.poll(() => methods).toEqual(['DELETE', 'POST', 'DELETE'])
+    await expect.poll(() => visitMethods).toEqual(['DELETE', 'POST', 'DELETE'])
   })
 }

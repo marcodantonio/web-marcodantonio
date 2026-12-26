@@ -1,3 +1,4 @@
+import { preflight } from './cloudflare-release.mjs'
 import { spawnSync } from 'node:child_process'
 import { linkSync, lstatSync, mkdtempDisposableSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -11,7 +12,6 @@ import { parseArgs } from 'node:util'
 
 const timeoutMessage = 'D1 export did not finish in time'
 const identifier = /^[A-Za-z0-9_-]{1,64}$/u
-const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu
 
 class ExportError extends Error {}
 
@@ -180,20 +180,11 @@ function parse(args) {
 export async function backup(targets, args, credentials = process.env) {
   try {
     const { target, path } = parse(args)
-    const database = target === 'production' ? targets.production() : targets.staging?.()
+    const database = preflight(targets, target)
     const accountId = credentials.CLOUDFLARE_ACCOUNT_ID
     const apiToken = credentials.CLOUDFLARE_API_TOKEN
 
-    if (
-      !database ||
-      typeof database.name !== 'string' ||
-      (target === 'staging' && database.id?.toLowerCase() === targets.production().id.toLowerCase()) ||
-      !identifier.test(database.name) ||
-      !uuid.test(database.id) ||
-      !accountId ||
-      !identifier.test(accountId) ||
-      !apiToken?.trim()
-    ) {
+    if (!accountId || !identifier.test(accountId) || !apiToken?.trim()) {
       throw new Error('Invalid configuration')
     }
 

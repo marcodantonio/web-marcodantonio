@@ -150,3 +150,12 @@ test('SQLite blocks file operations even without Node permission flags', () => {
     assert.equal(existsSync(target), false)
   }
 })
+
+test('allows SQLite internal catalog access during table renames without allowing temporary tables', () => {
+  writeFileSync(
+    file,
+    dump + 'ALTER TABLE d1_migrations RENAME TO history_copy; ALTER TABLE history_copy RENAME TO d1_migrations;'
+  )
+  assert.equal(run(['--file', file]).status, 0)
+  reject(dump + 'CREATE TEMP TABLE hidden(id);', /SQL/u)
+})

@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { createCatalog, createCatalogLoader, serverCatalog } from '../src/i18n/catalog'
 
 describe('i18next catalogs', () => {
+  it('requires nested text resources for synchronous and lazy catalogs', () => {
+    type Invalid = { it: { title: number } }
+    expectTypeOf<Invalid>().not.toMatchTypeOf<Parameters<typeof createCatalog>[0]>()
+    expectTypeOf<{ it: () => Promise<Invalid> }>().not.toMatchTypeOf<Parameters<typeof createCatalogLoader>[0]>()
+  })
+
   it('uses the requested language even when server renders alternate and repeat', () => {
     const it = { title: 'Ciao {name}', steps: [{ label: 'Primo' }, { label: 'Secondo' }] }
     const en = { title: 'Hello {name}', steps: [{ label: 'First' }, { label: 'Second' }] }
@@ -38,6 +44,41 @@ describe('i18next catalogs', () => {
     expect(() => serverCatalog({})).toThrow('A server catalog needs a language')
     const single = serverCatalog<string>({ it: { title: 'Pagina' } })
     expect(() => single('constructor')).toThrow('Unsupported server language')
+  })
+
+  it('defers bundled resources until a supported language is requested', () => {
+    let reads = 0
+    const read = createCatalog<string, { title: string }>({
+      get it() {
+        reads += 1
+
+        return { title: 'Pagina' }
+      },
+    })
+    expect(() => read('unknown')).toThrow(RangeError)
+    expect(reads).toBe(0)
+    expect(read('it').title).toBe('Pagina')
+    expect(reads).toBe(1)
+  })
+
+  it('shares concurrent imports per language and allows a retry after failure', async () => {
+    let attempts = 0
+    const load = createCatalogLoader({
+      it: async () => {
+        attempts += 1
+
+        if (attempts === 1) {
+          throw new Error('offline')
+        }
+
+        return { title: 'Pagina' }
+      },
+      en: async () => ({ title: 'Page' }),
+    })
+    const requests = await Promise.allSettled([load('it'), load('it'), load('en')])
+    expect(requests.map(({ status }) => status)).toEqual(['rejected', 'rejected', 'fulfilled'])
+    await expect(load('it')).resolves.toEqual({ translation: { title: 'Pagina' } })
+    expect(attempts).toBe(2)
   })
 
   it('loads only the requested resource and rejects inherited loaders', async () => {

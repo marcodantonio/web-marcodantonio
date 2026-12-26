@@ -1,4 +1,17 @@
-import type { BrowserContext, Page } from '@playwright/test'
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
+
+export { expect }
+
+/** Only tests requesting visitMethods intercept traffic. Each context gets its own log. */
+export const test = base.extend<{ visitMethods: string[] }>({
+  visitMethods: async ({ context, baseURL }, run) => {
+    if (!baseURL) {
+      throw new Error('The visits fixture requires a local baseURL')
+    }
+
+    await run(await mockVisits(context, baseURL))
+  },
+})
 
 /** Allow local assets only. Record consent changes without writing visit data. */
 export async function mockVisits(context: BrowserContext, baseURL: string | undefined) {

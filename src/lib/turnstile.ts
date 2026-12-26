@@ -1,6 +1,6 @@
 /** Native Turnstile in explicit mode, shared by the two forms. */
 import type { Theme } from './theme'
-import { watchTurnstileScript } from './turnstile-script'
+import { turnstileEvents, watchTurnstileScript } from './turnstile-script'
 import { turnstileSiteKey } from '@/site'
 
 const LOAD_LIMIT = 15_000
@@ -14,14 +14,7 @@ type TurnstileApi = {
       theme: Theme
       execution: 'execute'
       appearance: 'execute'
-      retry: 'never'
-      'refresh-expired': 'never'
-      'refresh-timeout': 'never'
-      callback: (token: string) => void
-      'error-callback': () => void
-      'expired-callback': () => void
-      'timeout-callback': () => void
-    }
+    } & ReturnType<typeof turnstileEvents>
   ) => string | null | undefined
   reset: (id: string) => void
   execute: (id: string) => void
@@ -88,25 +81,13 @@ export function createTurnstile(theme: Theme) {
       theme,
       execution: 'execute',
       appearance: 'execute',
-      retry: 'never',
-      'refresh-expired': 'never',
-      'refresh-timeout': 'never',
-      callback(token) {
-        if (widget !== current || !pending?.executing) {
-          return
+      ...turnstileEvents((token) => {
+        if (widget === current && pending?.executing) {
+          clearTimeout(timer)
+          pending.resolve(token)
+          pending = undefined
         }
-
-        if (!token.trim()) {
-          return fail()
-        }
-
-        clearTimeout(timer)
-        pending.resolve(token)
-        pending = undefined
-      },
-      'error-callback': failed,
-      'expired-callback': failed,
-      'timeout-callback': failed,
+      }, failed),
     })
 
     if (!id) {

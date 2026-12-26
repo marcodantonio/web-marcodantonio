@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-26 (Shared configuration)
+
+- ESLint, TypeScript, coverage and browser fixtures now use common defaults. The portfolio keeps its renderer, GSAP and Lenis.
+- Run `npm run d1:preflight:local -- --target production` to validate the configured database binding offline. The check does not query D1.
+
 ## 2026-12-26 (Worker and local checks)
 
 - Explore requests now share timeout handling. The Worker uses common helpers for HTTP security, health checks and sanitized error logs.
