@@ -111,6 +111,22 @@ test('switches move from their current position and respect changes to reduced m
   await expect(header.locator('i[style], i[class]')).toHaveCount(0)
 })
 
+test('reduced motion keeps the language switch still from the first frame', async ({ page, baseURL }) => {
+  await open(page, baseURL)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const english = page.getByRole('banner').getByRole('button', { name: 'EN, English' })
+  // Inspect the same task as the click so even a one-frame color transition is visible.
+  const state = await english.evaluate((button: HTMLButtonElement) => {
+    button.click()
+
+    return {
+      selected: button.ariaPressed,
+      animations: button.getAnimations({ subtree: true }).length,
+    }
+  })
+  expect(state).toEqual({ selected: 'true', animations: 0 })
+})
+
 test('the chapter underline travels between links of different widths', async ({ page, baseURL }) => {
   await open(page, baseURL)
   const nav = page.locator('header nav:not([popover])')

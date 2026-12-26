@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { DatabaseSync, constants } from 'node:sqlite'
 import { isDeepStrictEqual } from 'node:util'
+import { sqlTokens } from './d1-sql-tokens.mjs'
 
 const migrations = resolve(import.meta.dirname, '../../migrations')
 const pragmas = new Set([
@@ -53,6 +54,14 @@ function schema(db) {
     )) ORDER BY type, name`
     )
     .all()
+    .map(({ type, name, sql }) => {
+      if (typeof sql !== 'string') {
+        throw new Error('Missing D1 definition')
+      }
+
+      // ALTER TABLE can move commas onto a new line. Preserve values and token boundaries.
+      return { type, name, tokens: [...sqlTokens(sql)] }
+    })
 }
 
 // foreign_key_check alone misses empty child tables with an absent parent.

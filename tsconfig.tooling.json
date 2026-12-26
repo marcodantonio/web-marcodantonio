@@ -16,6 +16,7 @@
     "scripts/ci/check-outbound-fetch.mjs",
     "scripts/ci/d1-restore.mjs",
     "scripts/ci/d1-result.mjs",
+    "scripts/ci/d1-sql-tokens.mjs",
     "scripts/ci/enforce-bundle-gate.mjs",
     "scripts/ci/preview.mjs",
     "scripts/ci/validate-openapi.mjs",

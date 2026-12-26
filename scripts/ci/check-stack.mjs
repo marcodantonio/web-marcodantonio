@@ -233,6 +233,7 @@ export function checkWebFiles(projects) {
     'check-tracked-secrets',
     'd1-restore',
     'd1-result',
+    'd1-sql-tokens',
     'enforce-bundle-gate',
     'outbound-fetch-ast',
   ]
