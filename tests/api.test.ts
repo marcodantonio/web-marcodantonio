@@ -1,8 +1,18 @@
+/// <reference types="@cloudflare/vitest-plugin/types" />
+import { createExecutionContext, runInDurableObject } from 'cloudflare:test'
 import { env as local } from 'cloudflare:workers'
-import { expect, afterAll, beforeAll, beforeEach, test } from 'vitest'
+import { expect, afterAll, beforeAll, beforeEach, onTestFinished, test, vi } from 'vitest'
+import { MOST, PACE } from '@/features/explore/lib/steps'
+import { siteProfile } from '@/site'
 import events from '../migrations/0001_events.sql?raw'
 import scores from '../migrations/0002_scores.sql?raw'
-import { answer } from '../worker/api'
+import reportSql from '../scripts/visits-report.sql?raw'
+import api, { answer, type Crowd } from '../worker/api'
+import worker from '../worker/index'
+import { readWorkersAIResponse } from '../worker/lib/workers-ai'
+
+const render = vi.hoisted(() => vi.fn())
+vi.mock('@astrojs/cloudflare/entrypoints/server', () => ({ default: { fetch: render } }))
 
 const ORIGIN = 'https://marcodantonio.it'
 const realFetch = globalThis.fetch
@@ -11,19 +21,16 @@ let asked: { host: string; body: string }[] = []
 let checkPasses = true
 let cvExists = true
 let mailStatus = 200
-let prompts: unknown[] = []
+const runModel = vi.fn<(model: string, input: unknown) => Promise<unknown>>()
 let visitor = 0
 
-const env = {
-  ...local,
+// The deployed configuration infers literal strings. Override only known binding names on a test copy.
+const env: Env = { ...local }
+Object.assign(env, {
+  TURNSTILE_SECRET_KEY: 'test-challenge',
   RESEND_API_KEY: 're_test',
-  AI: {
-    run: async (_model: string, input: unknown) => (
-      prompts.push(input),
-      { response: '{"answer":"**Marco** knows Java."}' }
-    ),
-  },
-} as unknown as Env
+  AI: { run: runModel },
+} satisfies Partial<Record<keyof Env, unknown>>)
 
 /** Each call comes from a new address, so the request limits do not mix the tests. */
 async function call(path: string, { headers, ...init }: RequestInit = {}) {
@@ -38,7 +45,9 @@ async function call(path: string, { headers, ...init }: RequestInit = {}) {
   })
   const response = await answer(request, env)
 
-  if (!response) throw new Error(`${path} has no answer`)
+  if (!response) {
+    throw new Error(`${path} has no answer`)
+  }
 
   return response
 }
@@ -84,8 +93,11 @@ afterAll(() => {
   globalThis.fetch = realFetch
 })
 
-beforeEach(() => {
-  ;[asked, prompts, checkPasses, cvExists, mailStatus] = [[], [], true, true, 200]
+beforeEach(async () => {
+  ;[asked, checkPasses, cvExists, mailStatus] = [[], true, true, 200]
+  runModel.mockReset().mockResolvedValue({ response: '{"answer":"**Marco** knows Java."}' })
+  // The local D1 binding is shared even when a test fails before it can revoke consent.
+  await env.VISITS.prepare('DELETE FROM events').run()
 })
 
 test('the first page sends a visitor who prefers English to the English page, and keeps the source of the visit', async () => {
@@ -98,18 +110,65 @@ test('the first page sends a visitor who prefers English to the English page, an
   expect(await home({ 'accept-language': 'en-US', cookie: 'a=1; lang=it' })).toBe(null)
 })
 
-test('other addresses stay with the static pages, and a wrong method is refused', async () => {
-  expect(await answer(new Request(`${ORIGIN}/privacy`), env)).toBe(null)
-  expect((await call('/api/personai')).status).toBe(405)
+test('both entrypoints answer API requests before delegating static pages', async () => {
+  const assets = vi.fn()
+  const bindings = { ...env, ASSETS: { ...env.ASSETS, fetch: assets } }
+  const context = createExecutionContext()
+  const incoming = (path: string) => new Request(ORIGIN + path) as Parameters<typeof api.fetch>[0]
+  const wrongMethod = incoming('/api/personai')
+
+  expect((await api.fetch(wrongMethod, bindings)).status).toBe(405)
+  expect((await worker.fetch(wrongMethod, bindings, context)).status).toBe(405)
+  expect(assets).not.toHaveBeenCalled()
+  expect(render).not.toHaveBeenCalled()
+
+  const page = incoming('/privacy?lang=it')
+  const asset = new Response('asset')
+  const rendered = new Response('page')
+  assets.mockResolvedValueOnce(asset)
+  render.mockResolvedValueOnce(rendered)
+  expect(await api.fetch(page, bindings)).toBe(asset)
+  expect(assets).toHaveBeenCalledExactlyOnceWith(page)
+  expect(await worker.fetch(page, bindings, context)).toBe(rendered)
+  expect(render).toHaveBeenCalledExactlyOnceWith(page, bindings, context)
+})
+
+test.each([
+  ['/api/contact', 'POST'],
+  ['/api/personai', 'POST'],
+  ['/api/scores', 'GET, POST'],
+  ['/api/visits', 'POST, DELETE'],
+  ['/api/crowd', 'GET'],
+  ['/cv/en', 'GET'],
+])('an unsupported method on %s advertises the available handlers', async (path, allowed) => {
+  const response = await call(path, { method: 'PUT' })
+  expect(response.status).toBe(405)
+  expect(response.headers.get('allow')).toBe(allowed)
+  expect(response.body).toBeNull()
+  expect(asked).toHaveLength(0)
 })
 
 test('the CV comes from its repository, or from the copy of the site', async () => {
   const cv = await call('/cv/en')
 
-  expect(await cv.text()).toBe('%PDF')
+  expect(cv.status).toBe(200)
+  expect(cv.headers.get('content-type')).toBe('application/pdf')
+  expect(new Uint8Array(await cv.arrayBuffer())).toEqual(new TextEncoder().encode('%PDF'))
   expect(cv.headers.get('content-disposition')!).toMatch(/Marco-DAntonio-CV-en\.pdf/)
   cvExists = false
-  expect((await call('/cv/it')).headers.get('location')).toBe('/MarcoDAntonioCV.pdf')
+  const fallback = await call('/cv/it')
+  expect(fallback.status).toBe(302)
+  expect(fallback.headers.get('location')).toBe('/MarcoDAntonioCV.pdf')
+})
+
+test('a HEAD request still gets the local CV redirect when the upstream is offline', async () => {
+  const offline = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'))
+  onTestFinished(() => offline.mockRestore())
+
+  const response = await call('/cv/it', { method: 'HEAD' })
+  expect(response.status).toBe(302)
+  expect(response.headers.get('location')).toBe('/MarcoDAntonioCV.pdf')
+  expect(response.body).toBeNull()
 })
 
 test('the forms work on each address of the site', async () => {
@@ -117,6 +176,7 @@ test('the forms work on each address of the site', async () => {
     const body = form({ senderEmail: 'a@b.it', message: 'Hi' })
     const response = await call('/api/contact', { method: 'POST', body, headers: { host, origin: `https://${host}` } })
 
+    expect(response.status, host).toBe(200)
     expect(await response.json(), host).toStrictEqual({})
   }
 })
@@ -130,20 +190,292 @@ test('the contact form sends a safe message, and says what went wrong', async ()
   const mail = asked.find(({ host }) => host === 'api.resend.com')!.body
 
   expect(mail).toMatch(/&lt;b&gt;Hi&lt;\/b&gt;<br>Marco/)
-  expect(await (await send({ ...good, senderEmail: 'a' })).json()).toStrictEqual({ error: 'invalid' })
-  expect(await (await send(good, { origin: 'https://other.example' })).json()).toStrictEqual({ error: 'security' })
+  const invalid = await send({ ...good, senderEmail: 'a' })
+  expect(invalid.status).toBe(400)
+  expect(await invalid.json()).toStrictEqual({ error: 'invalid' })
+  const untrusted = await send(good, { origin: 'https://other.example' })
+  expect(untrusted.status).toBe(403)
+  expect(await untrusted.json()).toStrictEqual({ error: 'security' })
+  expect(asked.filter(({ host }) => host === 'api.resend.com')).toHaveLength(1)
   mailStatus = 422
   expect(await (await send(good)).json()).toStrictEqual({ error: 'failed' })
   checkPasses = false
   expect(await (await send(good)).json()).toStrictEqual({ error: 'security' })
 })
 
-test('the chat answers in plain text, and never reads a phone number', async () => {
-  const ask = (headers = {}) =>
-    post('/api/personai', { question: 'Java?', lang: 'en', turnstileToken: 'token' }, headers)
+test('Turnstile refuses an error status even if the body contains a success flag', async () => {
+  const transport = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ success: true }, { status: 503 }))
+  onTestFinished(() => transport.mockRestore())
+  const body = form({ senderEmail: 'contact@example.test', message: 'Hello' })
+  const response = await call('/api/contact', { method: 'POST', body })
 
-  expect(((await (await ask()).json()) as { answer: string }).answer).toBe('Marco knows Java.')
-  expect(JSON.stringify(prompts)).not.toMatch(/\+39/)
+  expect(response.status).toBe(403)
+  expect(await response.json()).toStrictEqual({ error: 'security' })
+  expect(transport).toHaveBeenCalledTimes(1)
+})
+
+const contact = { senderEmail: "o'brien@example.test", message: '<b>"Hi"</b> & you\r\nNext\rLast' }
+
+test('a malformed form or an empty challenge fails before contacting the providers', async () => {
+  for (const body of ['unreadable', form({ ...contact, 'cf-turnstile-response': '   ' })]) {
+    const response = await call('/api/contact', { method: 'POST', body })
+    expect(response.status).toBe(403)
+    expect(await response.json()).toStrictEqual({ error: 'security' })
+  }
+
+  expect(asked).toHaveLength(0)
+})
+
+test.each([
+  ['non-boolean success', () => Response.json({ success: 'true' })],
+  ['empty result', () => Response.json(null)],
+  ['invalid JSON', () => new Response('{')],
+  ['timeout', () => Promise.reject(new DOMException('offline', 'TimeoutError'))],
+] as const)('Turnstile blocks delivery without a retry on %s', async (_reason, verify) => {
+  const transport = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => verify())
+  onTestFinished(() => transport.mockRestore())
+
+  const response = await call('/api/contact', { method: 'POST', body: form(contact) })
+  expect(response.status).toBe(403)
+  expect(await response.json()).toStrictEqual({ error: 'security' })
+  expect(transport).toHaveBeenCalledTimes(1)
+})
+
+test('the fourth contact attempt is rate limited before any provider call', async () => {
+  const headers = { 'cf-connecting-ip': '192.0.2.21' }
+  const send = () => call('/api/contact', { method: 'POST', body: form(contact), headers })
+
+  for (let i = 0; i < 3; i++) {
+    expect((await send()).status).toBe(200)
+  }
+
+  const limited = await send()
+  expect(limited.status).toBe(429)
+  expect(await limited.json()).toStrictEqual({ error: 'limit' })
+  expect(asked).toHaveLength(6)
+})
+
+async function submitContact(deliver: () => Response, from?: string, key = 're_test') {
+  const bindings = { ...env, RESEND_API_KEY: key }
+
+  if (from) {
+    bindings.CONTACT_FROM_EMAIL = from
+  } else {
+    delete bindings.CONTACT_FROM_EMAIL
+  }
+
+  onTestFinished(() => {
+    vi.restoreAllMocks()
+  })
+
+  const transport = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ success: true }))
+    .mockImplementationOnce(async () => deliver())
+  const request = new Request(`${ORIGIN}/api/contact`, {
+    method: 'POST',
+    headers: { origin: ORIGIN, host: 'marcodantonio.it', 'cf-connecting-ip': `10.0.0.${++visitor}` },
+    body: form(contact),
+  })
+  const response = await answer(request, bindings)
+
+  if (!response) {
+    throw new Error('Missing contact route')
+  }
+
+  expect(transport.mock.calls[0][0]).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify')
+  expect(new Request(transport.mock.calls[0][0], transport.mock.calls[0][1]).redirect).toBe('error')
+  expect(transport.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
+
+  return { response, calls: transport.mock.calls }
+}
+
+test.each([undefined, 'Contact <contact@example.test>'])(
+  'contact sends a single JSON POST with sender %s',
+  async (from) => {
+    const deadline = vi.spyOn(AbortSignal, 'timeout')
+    const { response, calls } = await submitContact(() => Response.json({ id: 'accepted' }), from)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toStrictEqual({})
+    expect(calls).toHaveLength(2)
+    const [url, init] = calls[1]
+    const mail = new Request(url, init)
+    expect(mail.url).toBe('https://api.resend.com/emails')
+    expect(mail.method).toBe('POST')
+    expect(mail.redirect).toBe('manual')
+    expect(deadline).toHaveBeenCalledWith(10_000)
+    expect(calls[0][1]?.signal).toBe(deadline.mock.results[0].value)
+    expect(init?.signal).toBe(deadline.mock.results[1].value)
+    expect(mail.headers.get('authorization')).toBe('Bearer re_test')
+    expect(mail.headers.get('content-type')).toBe('application/json')
+    expect(await mail.json()).toStrictEqual({
+      from: from ?? 'Portfolio Contact <onboarding@resend.dev>',
+      to: siteProfile.email,
+      subject: `New message from ${contact.senderEmail}`,
+      reply_to: contact.senderEmail,
+      html: expect.stringMatching(
+        /o&#039;brien@example\.test[\s\S]*&lt;b&gt;&quot;Hi&quot;&lt;\/b&gt; &amp; you<br>Next<br>Last/
+      ),
+    })
+  }
+)
+
+// Pull one chunk at a time so workerd cannot buffer the whole reply before cancellation.
+function mailStream(...chunks: Uint8Array[]) {
+  const cancel = vi.fn()
+  const stream = new ReadableStream(
+    {
+      pull(controller) {
+        const chunk = chunks.shift()
+
+        if (chunk) {
+          controller.enqueue(chunk)
+        } else {
+          controller.close()
+        }
+      },
+      cancel,
+    },
+    { highWaterMark: 0 }
+  )
+
+  return { stream, cancel }
+}
+
+test('delivery accepts a split UTF-8 acknowledgment at the 16 KiB byte limit', async () => {
+  const bytes = new Uint8Array(16 * 1024).fill(32)
+  bytes.set(new TextEncoder().encode('{"id":"é"}'))
+  const split = bytes.indexOf(0xc3) + 1
+  const { stream } = mailStream(bytes.slice(0, split), bytes.slice(split))
+  const { response } = await submitContact(() => new Response(stream))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toStrictEqual({})
+})
+
+test('delivery stops reading when the combined chunks exceed 16 KiB', async () => {
+  const first = new TextEncoder().encode('{"id":"accepted"}'.padEnd(16 * 1024))
+  const { stream, cancel } = mailStream(first, new Uint8Array([32]))
+  const { response, calls } = await submitContact(() => new Response(stream))
+
+  expect(response.status).toBe(502)
+  expect(await response.json()).toStrictEqual({ error: 'failed' })
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(calls).toHaveLength(2)
+})
+
+test('delivery cancels a rejected response without trusting an ID in its body', async () => {
+  const { stream, cancel } = mailStream(new TextEncoder().encode('{"id":"ignored"}'))
+  const { response } = await submitContact(() => new Response(stream, { status: 503 }))
+  expect(response.status).toBe(502)
+  expect(cancel).toHaveBeenCalledOnce()
+})
+
+test.each([
+  ['missing ID', () => Response.json({})],
+  ['primitive', () => Response.json('accepted')],
+  ['invalid UTF-8 in the ID', () => new Response(new TextEncoder().encode('{"id":"x"}').with(7, 0xff))],
+  ['empty ID', () => Response.json({ id: '' })],
+  ['blank ID', () => Response.json({ id: '  ' })],
+  ['non-string ID', () => Response.json({ id: 1 })],
+  ['null', () => Response.json(null)],
+  ['invalid JSON', () => new Response('{')],
+  ['empty body', () => new Response(null, { status: 204 })],
+  ['oversized body', () => Response.json({ id: 'ignored', extra: 'x'.repeat(16 * 1024) })],
+  ['redirect', () => Response.redirect('https://other.example', 307)],
+  ['provider refusal', () => Response.json({ message: contact.senderEmail }, { status: 422 })],
+  ['provider failure', () => Response.json({ id: 'ignored' }, { status: 503 })],
+  [
+    'timeout',
+    () => {
+      throw new DOMException(contact.message, 'TimeoutError')
+    },
+  ],
+] as const)('contact returns only a generic 502 without retrying on %s', async (_reason, deliver) => {
+  const errors = vi.spyOn(console, 'error')
+  const { response, calls } = await submitContact(deliver)
+
+  expect(response.status).toBe(502)
+  expect(await response.json()).toStrictEqual({ error: 'failed' })
+  expect(calls).toHaveLength(2)
+  expect(errors.mock.calls).toStrictEqual([['contact: delivery failed']])
+})
+
+test('contact fails before sending mail without a configured key', async () => {
+  const { response, calls } = await submitContact(() => Response.json({ id: 'ignored' }), undefined, '  ')
+
+  expect(response.status).toBe(502)
+  expect(await response.json()).toStrictEqual({ error: 'failed' })
+  expect(calls).toHaveLength(1)
+})
+
+const question = { question: 'Java?', lang: 'en', turnstileToken: 'token' }
+
+test('chat and contact keep separate limits and reset on their own schedules', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(0)
+  onTestFinished(() => clock.mockRestore())
+  const headers = { 'cf-connecting-ip': '192.0.2.77' }
+  const ask = () => post('/api/personai', question, headers)
+  const send = () => call('/api/contact', { headers, method: 'POST', body: form(contact) })
+
+  for (let i = 0; i < 3; i++) {
+    expect((await ask()).status).toBe(200)
+  }
+
+  for (let i = 0; i < 3; i++) {
+    expect((await send()).status).toBe(200)
+  }
+
+  for (let i = 3; i < 8; i++) {
+    expect((await ask()).status).toBe(200)
+  }
+
+  expect((await send()).status).toBe(429)
+  const blocked = await ask()
+  expect(blocked.status).toBe(429)
+  expect(blocked.headers.get('retry-after')).toBe('300')
+  clock.mockReturnValue(5 * 60_000)
+  expect((await ask()).status).toBe(200)
+  expect((await send()).status).toBe(429)
+  clock.mockReturnValue(15 * 60_000)
+  expect((await send()).status).toBe(200)
+})
+
+test.each(['{', '', 'null', '[]', '"text"'])('invalid chat request %# fails before verification', async (body) => {
+  const response = await call('/api/personai', { method: 'POST', body })
+  expect(response.status).toBe(400)
+  expect(await response.json()).toStrictEqual({ error: 'invalid' })
+  expect(asked).toHaveLength(0)
+  expect(runModel).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['blank structured answer', { response: { answer: '   ' } }],
+  ['empty structured answer', '{"answer":""}'],
+  ['wrong answer type', '{"answer":123}'],
+  ['missing answer', '{"unexpected":"diagnostic"}'],
+  ['missing response', null],
+  ['truncated empty answer', '{"answer":"   '],
+  ['truncated envelope', '{"answer":'],
+  ['blank text', '   '],
+  ['only formatting', '** **'],
+] as const)('the chat returns a generic error for %s', async (_label, result) => {
+  runModel.mockResolvedValueOnce(result)
+  const response = await post('/api/personai', question)
+  expect(response.status).toBe(500)
+  expect(await response.json()).toStrictEqual({ error: 'failed' })
+  expect(runModel).toHaveBeenCalledOnce()
+})
+
+test('the chat answers in plain text, and never reads a phone number', async () => {
+  const ask = (headers = {}) => post('/api/personai', question, headers)
+  const reply = await ask()
+  expect(reply.status).toBe(200)
+  expect(await reply.json()).toMatchObject({ answer: 'Marco knows Java.', provider: 'workers-ai' })
+  expect(JSON.stringify(runModel.mock.calls).includes('+39')).toBe(false)
+  expect(JSON.stringify(runModel.mock.calls).includes('respond in English')).toBe(true)
 
   const same = { 'cf-connecting-ip': '10.9.9.9' }
 
@@ -151,29 +483,268 @@ test('the chat answers in plain text, and never reads a phone number', async () 
     await ask(same)
   }
 
-  expect((await ask(same)).status).toBe(429)
+  const limited = await ask(same)
+  expect(limited.status).toBe(429)
+  expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+  expect(await limited.json()).toEqual({ error: 'limit' })
+  expect(runModel).toHaveBeenCalledTimes(9)
 })
 
+test.each([
+  ['untrusted origin', {}, { origin: 'https://other.example' }, 403, 'security'],
+  ['missing proof', { turnstileToken: null }, {}, 403, 'security'],
+  ['empty question', { question: ' ' }, {}, 400, 'invalid'],
+  ['long question', { question: 'a'.repeat(501) }, {}, 400, 'invalid'],
+] as const)('the chat rejects %s before asking the model', async (_label, fields, headers, status, error) => {
+  const response = await post('/api/personai', { ...question, ...fields }, headers)
+  expect(response.status).toBe(status)
+  expect(await response.json()).toStrictEqual({ error })
+  expect(runModel).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['plain text', '  **Java**  ', 'Java'],
+  ['numeric text', '  2026  ', '2026'],
+  ['multiline truncated text', '{"answer":"Java\nSQL\tand Type', 'Java\nSQL\tand Type'],
+  ['truncated after an escaped quote', '{"answer":"Java\\n\\"SQL\\"', 'Java\n"SQL"'],
+  ['missing closing brace', '{"answer":"Java \\"SQL\\""', 'Java "SQL"'],
+  ['literal backslash and a truncated Unicode escape', '{"answer":"C:\\\\new\\u00e8\\u00', 'C:\\newè'],
+  ['structured answer', { response: { answer: '  Java  ' } }, 'Java'],
+  ['chat choices', { choices: [{ message: { content: '* Java' } }] }, '- Java'],
+  ['content blocks', { output: [{ content: 'Java' }, {}, { content: 'SQL' }] }, 'Java\n\nSQL'],
+  ['truncated JSON', '{"answer":"Java\\n\\"SQL\\" and Type', 'Java\n"SQL" and Type'],
+] as const)('the chat extracts a readable answer from %s', async (_format, result, answer) => {
+  runModel.mockResolvedValueOnce(result)
+  const response = await post('/api/personai', { ...question, lang: 'unknown' })
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({ answer })
+  expect(JSON.stringify(runModel.mock.calls).includes('respond in Italian')).toBe(true)
+})
+
+test('missing model output is not converted into the word null', () => {
+  expect(readWorkersAIResponse(null)).toBe('')
+})
+
+test('a provider exception returns a generic chat error', async () => {
+  runModel.mockRejectedValueOnce(new Error('offline'))
+  const response = await post('/api/personai', question)
+  expect(response.status).toBe(500)
+  expect(await response.json()).toStrictEqual({ error: 'failed' })
+  expect(runModel).toHaveBeenCalledOnce()
+})
+
+const batch = { page: '/', lang: 'it', theme: 'dark', events: [{ kind: 'open', name: '/' }] }
+const score = { game: 'dance', name: 'ABC', value: 10 }
+
 test('the statistics need a yes, keep the codes of the visitor, and go away on request', async () => {
-  const body = { page: '/', lang: 'it', theme: 'dark', events: [{ kind: 'open', name: '/' }] }
+  const body = { ...batch, source: 'cv?to=reader@example.test' }
   const count = async () => (await env.VISITS.prepare('SELECT count(*) AS n FROM events').first<{ n: number }>())!.n
 
   expect((await post('/api/visits', body)).status).toBe(403)
+  expect((await post('/api/visits', body, { cookie: 'consent=yes; consent=no' })).status).toBe(403)
+  expect((await post('/api/visits', body, { cookie: 'consent=no; consent=yes' })).status).toBe(403)
   const saved = await post('/api/visits', body, { cookie: 'consent=yes' })
   const cookies = saved.headers.getSetCookie()
 
   expect(saved.status).toBe(204)
   expect(cookies.map((cookie) => cookie.split('=')[0])).toStrictEqual(['visitor', 'visit'])
   expect(cookies.every((cookie) => cookie.includes('HttpOnly; SameSite=Lax'))).toBeTruthy()
+  expect(cookies[0]).toContain('Max-Age=15552000')
+  expect(cookies[1]).toContain('Max-Age=1800')
   expect(await count()).toBe(1)
+  expect(await env.VISITS.prepare('SELECT source FROM events').first('source')).toBe('other')
 
   const known = cookies.map((cookie) => cookie.split(';')[0]).join('; ')
   const again = await post('/api/visits', body, { cookie: `consent=yes; ${known}` })
 
-  expect(again.headers.getSetCookie().length).toBe(1)
+  expect(again.headers.getSetCookie()).toEqual([cookies[1]])
   expect(await count()).toBe(2)
-  expect((await call('/api/visits', { method: 'DELETE', headers: { cookie: known } })).status).toBe(204)
+  const forgotten = await call('/api/visits', { method: 'DELETE', headers: { cookie: known } })
+  expect(forgotten.status).toBe(204)
+  expect(forgotten.headers.getSetCookie()).toEqual([
+    expect.stringContaining('visitor=; Path=/; Max-Age=0'),
+    expect.stringContaining('visit=; Path=/; Max-Age=0'),
+  ])
   expect(await count()).toBe(0)
+})
+
+test('click targets discard private URL data before storage', async () => {
+  const links = [
+    ['/profile?email=reader@example.test', 'other'],
+    ['/cv/en?source=private#reader', '/cv/en'],
+    ['/privacy#reader', '/privacy'],
+    ['https://github.com/marcodantonio?ref=private', 'https://github.com/marcodantonio'],
+    ['https://reader:pass@example.test/account', 'other'],
+    ['//example.test/reader', 'other'],
+    ['mailto:reader@example.test?subject=private', 'mailto'],
+    ['blob:https://example.test/unique-id', 'blob'],
+    ['data:text/plain,private', 'other'],
+    ['#reader', 'other'],
+    ['#contact', '#contact'],
+    ['/en#projects', '/en#projects'],
+    ['/#experience', '/#experience'],
+    ['Send message', 'Send message'],
+    ['What are his skills?', 'What are his skills?'],
+    ['3D scene', '3D scene'],
+    ['reader%40example.test', 'other'],
+    ['play\0private', 'other'],
+  ]
+  const events = links.map(([name]) => ({ kind: 'click', name, place: 'projects: AI agents' }))
+  events.push({ kind: 'click', name: 'play', place: '/?email=reader@example.test' })
+  const headers = { cookie: 'consent=yes; visitor=clicks' }
+  const response = await post('/api/visits', { ...batch, events }, headers)
+  expect(response.status).toBe(204)
+  const { results } = await env.VISITS.prepare(
+    "SELECT name, place FROM events WHERE visitor = 'clicks' ORDER BY rowid"
+  ).all()
+  expect(results).toEqual([
+    ...links.map(([, name]) => ({ name, place: 'projects: AI agents' })),
+    { name: 'play', place: 'other' },
+  ])
+  const report = await env.VISITS.prepare(reportSql.split(';')[3]).all()
+  expect(report.results).toContainEqual({
+    clicked: 'other',
+    place: 'projects: AI agents',
+    clicks: links.filter(([, target]) => target === 'other').length,
+    visits: 1,
+  })
+  expect(report.results).toContainEqual({ clicked: 'play', place: 'other', clicks: 1, visits: 1 })
+  expect((await call('/api/visits', { method: 'DELETE', headers })).status).toBe(204)
+})
+
+test('views and opens store public categories even if the client submits raw URLs', async () => {
+  const headers = { cookie: 'consent=yes; visitor=views' }
+  const events = [
+    { kind: 'open', name: '/en?email=private', place: 'private#reader' },
+    { kind: 'view', name: 'projects: Vision', seconds: 4 },
+    { kind: 'view', name: 'projects: Vision#private', seconds: 5 },
+    { kind: 'view', name: '/en/privacy?private#reader', seconds: 6 },
+    { kind: 'view', name: 'https://reader:private@example.test/account', seconds: 7 },
+    { kind: 'view', name: '/en\0private', seconds: 1 },
+    { kind: 'view', name: 'home', seconds: 3 },
+    { kind: 'open', name: '/private#reader' },
+  ]
+  const response = await post('/api/visits', { ...batch, page: '/en/explore?ref=private', events }, headers)
+  expect(response.status).toBe(204)
+  const saved = await env.VISITS.prepare(
+    "SELECT name, place, page FROM events WHERE visitor = 'views' ORDER BY rowid"
+  ).all()
+  const report = await env.VISITS.prepare(reportSql.split(';')[2]).all()
+  expect((await call('/api/visits', { method: 'DELETE', headers })).status).toBe(204)
+  expect(saved.results).toEqual([
+    { name: '/en', place: 'other', page: '/en/explore' },
+    ...['projects: Vision', 'projects: Vision', '/en/privacy', 'other', 'other', 'home', 'other'].map((name) => ({
+      name,
+      place: '',
+      page: '/en/explore',
+    })),
+  ])
+  expect(report.results).toEqual([
+    { seen: 'projects: Vision', visits: 1, seconds_each: 9 },
+    { seen: 'other', visits: 1, seconds_each: 8 },
+    { seen: '/en/privacy', visits: 1, seconds_each: 6 },
+    { seen: 'home', visits: 1, seconds_each: 3 },
+  ])
+})
+
+test('opening statistics keep country codes but never store free-form header values', async () => {
+  const headers = { cookie: 'consent=yes; visitor=countries' }
+  const codes = ['', 'IT', 'T1', 'XX', 'IT?email=private', 'private#reader']
+
+  for (const code of codes) {
+    const saved = await post('/api/visits', batch, { ...headers, 'cf-ipcountry': code })
+    expect(saved.status).toBe(204)
+  }
+
+  const { results } = await env.VISITS.prepare(
+    "SELECT country FROM events WHERE visitor = 'countries' ORDER BY rowid"
+  ).all()
+  expect((await call('/api/visits', { method: 'DELETE', headers })).status).toBe(204)
+  expect(results.map(({ country }) => country)).toEqual(['', 'IT', 'T1', 'XX', 'other', 'other'])
+})
+
+test('revoking consent without a visitor ID clears the cookies without touching the database', async () => {
+  const prepare = vi.spyOn(env.VISITS, 'prepare')
+  onTestFinished(() => prepare.mockRestore())
+  const response = await call('/api/visits', { method: 'DELETE', headers: { cookie: 'consent=no; visit=session' } })
+  expect(response.status).toBe(204)
+  expect(response.headers.getSetCookie().map((cookie) => cookie.split(';')[0])).toEqual(['visitor=', 'visit='])
+  expect(prepare).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['POST', '/api/visits', batch],
+  ['DELETE', '/api/visits', undefined],
+  ['POST', '/api/scores', score],
+] as const)('refuses cross-site %s %s even with consent', async (method, path, body) => {
+  const headers = { origin: 'https://other.example', cookie: 'consent=yes; visitor=known' }
+  const response = await call(path, { method, headers, body: JSON.stringify(body) })
+  expect(response.status).toBe(403)
+  expect(response.headers.getSetCookie()).toEqual([])
+})
+
+test.each([
+  ['POST', '/api/visits', batch],
+  ['DELETE', '/api/visits', undefined],
+  ['POST', '/api/scores', score],
+  ['GET', '/api/scores?game=dance', undefined],
+] as const)('D1 failure on %s %s returns 503 and preserves cookies for a retry', async (method, path, body) => {
+  const offline = new Error('D1 offline')
+  const operation =
+    method === 'POST'
+      ? vi.spyOn(env.VISITS, 'batch').mockRejectedValueOnce(offline)
+      : vi.spyOn(env.VISITS, 'prepare').mockImplementationOnce(() => {
+          throw offline
+        })
+  onTestFinished(() => operation.mockRestore())
+
+  const headers = { cookie: 'consent=yes; visitor=known' }
+  const response = await call(path, { method, headers, body: JSON.stringify(body) })
+  expect(response.status).toBe(503)
+  expect(operation).toHaveBeenCalledOnce()
+  expect(response.body).toBeNull()
+  expect(response.headers.getSetCookie()).toEqual([])
+})
+
+test.each([
+  ['/api/visits', 60],
+  ['/api/scores', 12],
+] as const)('invalid batches on %s still count towards the rate limit', async (path, limit) => {
+  const headers = { cookie: 'consent=yes', 'cf-connecting-ip': '192.0.2.44' }
+
+  for (let i = 0; i < limit; i++) {
+    expect((await post(path, {}, headers)).status).toBe(400)
+  }
+
+  const response = await post(path, {}, headers)
+  expect(response.status).toBe(429)
+  expect(response.headers.getSetCookie()).toEqual([])
+})
+
+test('a visit expires after a year and revoking consent only erases that visitor from the report', async () => {
+  const record = (visitor: string, source: string) =>
+    post('/api/visits', { ...batch, source }, { cookie: `consent=yes; visitor=${visitor}` })
+  const forget = (visitor: string) =>
+    call('/api/visits', { method: 'DELETE', headers: { cookie: `visitor=${visitor}` } })
+  const sources = async () => {
+    const { results } = await env.VISITS.prepare(reportSql.split(';')[1]).all<{ came_from: string }>()
+
+    return results.map((row) => row.came_from).sort()
+  }
+
+  expect((await record('old', 'newsletter')).status).toBe(204)
+  await env.VISITS.prepare("UPDATE events SET at = ? WHERE visitor = 'old'")
+    .bind(Date.now() - 366 * 86_400_000)
+    .run()
+  expect((await record('first', 'cv?email=reader@example.test')).status).toBe(204)
+  expect((await record('second', ' LinkedIn ')).status).toBe(204)
+  expect(await env.VISITS.prepare("SELECT count(*) AS n FROM events WHERE visitor = 'old'").first('n')).toBe(0)
+  expect(await sources()).toEqual(['linkedin', 'other'])
+
+  expect((await forget('first')).status).toBe(204)
+  expect(await sources()).toEqual(['linkedin'])
+  expect((await forget('second')).status).toBe(204)
+  expect(await sources()).toEqual([])
 })
 
 test('the scores keep the best results first, and refuse an impossible one', async () => {
@@ -182,7 +753,10 @@ test('the scores keep the best results first, and refuse an impossible one', asy
   expect((await save('AAA', 90_000)).status).toBe(204)
   expect((await save('BBB', 80_000)).status).toBe(204)
   expect((await save('CCC', 1)).status).toBe(400)
-  expect(await (await call('/api/scores?game=race')).json()).toStrictEqual({
+  const ranking = await call('/api/scores?game=race')
+  expect(ranking.status).toBe(200)
+  expect(ranking.headers.get('cache-control')).toBe('no-store')
+  expect(await ranking.json()).toStrictEqual({
     scores: [
       { name: 'BBB', value: 80_000 },
       { name: 'AAA', value: 90_000 },
@@ -196,4 +770,95 @@ test('the live connection of the map needs a WebSocket from this site', async ()
   expect(
     (await call('/api/crowd', { headers: { upgrade: 'websocket', origin: 'https://other.example' } })).status
   ).toBe(403)
+})
+
+function accept(response: Response) {
+  expect(response.status).toBe(101)
+  const socket = response.webSocket
+
+  if (!socket) {
+    throw new Error('Missing map WebSocket')
+  }
+
+  socket.accept()
+  onTestFinished(() => socket.close())
+
+  return socket
+}
+
+async function nextMessage(socket: WebSocket) {
+  const text = await new Promise<string>((resolve) => {
+    socket.addEventListener('message', (event) => resolve(String(event.data)), { once: true })
+  })
+
+  return JSON.parse(text)
+}
+
+async function joinRoom(room: DurableObjectStub) {
+  return accept(await room.fetch(`${ORIGIN}/api/crowd`, { headers: { upgrade: 'websocket' } }))
+}
+
+test('the map broadcasts steps, replays the last position and announces a departure', async () => {
+  const room = env.CROWD.getByName('test-steps')
+  const walker = await joinRoom(room)
+  const watcher = await joinRoom(room)
+  const step = [10, 0, 20, 1, 0, 1]
+  const update = nextMessage(watcher)
+  walker.send('invalid')
+  walker.send(JSON.stringify(step))
+  const news = await update
+  expect(news).toEqual([expect.any(String), step])
+
+  const newcomer = await joinRoom(room)
+  expect(await nextMessage(newcomer)).toEqual(news)
+  const departure = nextMessage(watcher)
+  walker.close()
+  expect(await departure).toEqual([news[0], null])
+})
+
+test('the map ignores rapid updates, evicts silent visitors and frees failed sockets', async () => {
+  const room = env.CROWD.getByName('test-expiry')
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1000)
+  onTestFinished(() => clock.mockRestore())
+  const silent = await joinRoom(room)
+  await runInDurableObject<Crowd, void>(room, (crowd, state) => {
+    const [socket] = state.getWebSockets()
+    const step = [10, 0, 20, 1, 0, 1]
+    crowd.webSocketMessage(socket, JSON.stringify(step))
+    crowd.webSocketMessage(socket, '[20,0,20,1,0,1]')
+    expect(socket.deserializeAttachment()).toMatchObject({ step })
+  })
+
+  const closed = new Promise((resolve) => silent.addEventListener('close', resolve, { once: true }))
+  clock.mockReturnValue(1000 + PACE.gone)
+  const replacement = await joinRoom(room)
+  await closed
+  const failed = new Promise((resolve) => replacement.addEventListener('close', resolve, { once: true }))
+  await runInDurableObject<Crowd, void>(room, (crowd, state) => {
+    const [socket] = state.getWebSockets()
+    crowd.webSocketError(socket)
+  })
+  await failed
+  expect(replacement.readyState).toBe(WebSocket.CLOSED)
+})
+
+test('the live map distinguishes full capacity from too many connection attempts', async () => {
+  const headers = { upgrade: 'websocket', 'cf-connecting-ip': '192.0.2.45' }
+  const join = () => call('/api/crowd', { headers })
+
+  for (let i = 0; i < MOST; i++) {
+    accept(await join())
+  }
+
+  for (let i = MOST; i < 20; i++) {
+    expect((await join()).status).toBe(503)
+  }
+
+  expect((await join()).status).toBe(429)
+})
+
+test('the Worker accepts a request that rejects provider redirects', () => {
+  const request = new Request('https://provider.example/verify', { method: 'POST', redirect: 'error' })
+
+  expect(request.redirect).toBe('error')
 })

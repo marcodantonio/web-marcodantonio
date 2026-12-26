@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { publish } from '../publish.mjs'
+
+function observed() {
+  const calls = []
+
+  return {
+    calls,
+    prepare: () => calls.push('prepare'),
+    migrate: (target) => calls.push(target),
+    runCf: (args) => calls.push(args),
+    check: () => calls.push('check'),
+  }
+}
+
+test('dry runs validate the build without syncing external inputs, migrating D1 or calling live routes', async () => {
+  const actions = observed()
+  await publish(['--dry-run'], actions)
+  assert.deepEqual(actions.calls, [['deploy', '--no-provision', '--dry-run']])
+})
+
+test('an unsupported deployment option fails before any operation', async () => {
+  for (const args of [['--dryrun'], ['staging'], ['--target', 'staging']]) {
+    const actions = observed()
+    await assert.rejects(publish(args, actions))
+    assert.deepEqual(actions.calls, [])
+  }
+})
+
+test('production prepares the site, migrates, deploys and verifies it in order', async () => {
+  const actions = observed()
+  await publish([], actions)
+  assert.deepEqual(actions.calls, ['prepare', 'production', ['deploy', '--no-provision'], 'check'])
+})
+
+test('a failed migration stops the release', async () => {
+  const actions = observed()
+  actions.migrate = () => {
+    throw new Error('D1 did not migrate')
+  }
+
+  await assert.rejects(publish([], actions), /D1 did not migrate/u)
+  assert.deepEqual(actions.calls, ['prepare'])
+})

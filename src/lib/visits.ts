@@ -1,11 +1,5 @@
 import { dictionary, isLang, type Lang } from '../i18n/index.ts'
 
-/** Cookie with the answer of the visitor. The page writes it, and the server refuses every batch without a yes. */
-export const CONSENT_COOKIE = 'consent'
-/** An answer stays for six months. Then the page asks again. */
-export const CONSENT_SECONDS = 180 * 24 * 60 * 60
-
-export type Consent = 'yes' | 'no'
 export type VisitEvent = { kind: 'open' | 'view' | 'click'; name: string; place: string; seconds: number }
 export type Batch = { page: string; lang: Lang; theme: 'light' | 'dark'; source: string; events: VisitEvent[] }
 
@@ -83,6 +77,7 @@ export function stableName(text: string): string {
   return english.get(text) ?? text
 }
 
+/** Classifies the device for aggregate reports without storing its user agent. */
 export function deviceOf(userAgent: string | null): 'phone' | 'tablet' | 'desktop' {
   const agent = userAgent ?? ''
 

@@ -4,7 +4,7 @@ The page has one main motion: a body of blocks that changes shape with the scrol
 
 ## The stage
 
-`src/features/stage/stage.tsx` mounts one fixed canvas behind the page and links the scroll to it. `src/features/stage/lib/engine.ts` draws it with Three.js.
+`src/features/stage/stage.tsx` mounts one fixed canvas behind the page and links the scroll to it. It loads `engine.ts` and the font for the greeting in parallel. When `has3d()` in `device.ts` finds WebGL 2, the stage also loads `scenery.ts` and the Three.js WebGL renderer at the same time.
 
 - 4,096 blocks with a mouse, 2,304 on touch. They are one instanced mesh.
 - The style is a tropical island that runs on technology. Every shape mixes nature with light that stands for data.
@@ -12,46 +12,46 @@ The page has one main motion: a body of blocks that changes shape with the scrol
 - Each chapter owns one shape. The shape assembles while the top of the chapter crosses the viewport (`src/features/stage/lib/progress.ts`).
 - Any shape can change straight into any other shape. `route.ts` follows the scroll between neighbors. When the target is far, it makes one direct change (a leap), so the shapes between them never mix.
 
-| Chapter | Shape | Meaning |
-|---|---|---|
-| `home` | Shore ribbon | Sand, foam, lagoon and deep water. Data packets run along its rows |
-| `about` | Portrait | A bust with real depth: photo colors, shaded by the relief, in front of turning sun rays. A scan line reads it |
-| `projects` | One small world for each project | Working scenes: an assistant with its robots, a product belt with a camera, a home lab, a podium, university rooms |
-| `path` | Timeline | One floating track for each job or degree, as long as its real time. A gate of light follows the scroll or the pointer and builds the tracks. Tracks side by side happen at the same time |
-| `skills` | Five machines | Code on a screen, servers, a neural network, sorted data, locks. One line, unit, neuron, bar or lock for each skill |
-| `ask` | Planet | Sea, beaches and jungle with network nodes. Pulses when a question or an answer arrives |
-| `contact` | Word | `stage.word` in the active language |
+| Chapter    | Shape                 | Meaning                                                                                                                                                                                    |
+| ---------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `home`     | Shore ribbon          | Sand, foam, lagoon and deep water. Data packets run along its rows.                                                                                                                        |
+| `about`    | Portrait              | A bust with real depth: photo colors, shaded by the relief, in front of turning sun rays. A scan line reads it.                                                                            |
+| `projects` | One world per project | Scenes include an assistant with robots and a product belt with a camera. The others show a home lab, a podium and university rooms.                                                       |
+| `path`     | Timeline              | One floating track for each job or degree, as long as its real time. A gate of light follows the scroll or the pointer and builds the tracks. Tracks side by side happen at the same time. |
+| `skills`   | Five machines         | Code on a screen, servers, a neural network, sorted data, locks. One line, unit, neuron, bar or lock for each skill.                                                                       |
+| `ask`      | Planet                | Sea, beaches and jungle with network nodes. Pulses when a question or an answer arrives.                                                                                                   |
+| `contact`  | Word                  | `stage.word` in the active language.                                                                                                                                                       |
 
 ### Reactions
 
-| Action | Effect |
-|---|---|
-| Pointer or click on a chapter | See "One answer for each chapter" |
-| Click a link to the next or previous chapter | A slow glide of about three seconds |
-| Click a link to a far chapter | The text fades, the page moves at once, and the body changes straight to its goal |
-| Change project | The world comes apart and its blocks build the next one on the other side |
-| Choose a taste | The podium changes order |
-| Hover or tap a skill, in the list or on the canvas | Its part comes forward with its name, the rest goes dark, and the list marks the same skill |
-| Wait for a chat answer | The planet stirs until the answer arrives |
-| Click the crate | It breaks. A coin flies to the counter under the header, with fruit or parrots. Every fifth coin turns the scene to gold for some seconds |
-| Click a drone | An arm with a rifle comes from below, aims and shoots. The drone explodes |
-| Click a bird | A hand with seeds comes from below. The birds land on it, eat, and fly out of the window. A bird alone gets two friends |
-| Send an email | The blocks spell `stage.thanks` |
-| Change language | The text turns into code and settles in the new language. The blocks spell the new word |
+| Action                                             | Effect                                                                                                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Pointer or click on a chapter                      | See "One answer for each chapter".                                                                                                         |
+| Click a link to the next or previous chapter       | A slow glide of about three seconds.                                                                                                       |
+| Click a link to a far chapter                      | The text fades, the page moves at once, and the body changes straight to its goal.                                                         |
+| Change project                                     | The world comes apart and its blocks build the next one on the other side.                                                                 |
+| Choose a taste                                     | The podium changes order.                                                                                                                  |
+| Hover or tap a skill, in the list or on the canvas | Its part comes forward with its name. The rest goes dark and the list marks the same skill.                                                |
+| Wait for a chat answer                             | The planet stirs until the answer arrives.                                                                                                 |
+| Click the crate                                    | It breaks. A coin flies to the counter under the header, with fruit or parrots. Every fifth coin turns the scene to gold for some seconds. |
+| Click a drone                                      | An arm with a rifle comes from below, aims and shoots. The drone explodes.                                                                 |
+| Click a bird                                       | A hand with seeds comes from below. The birds land on it, eat, and fly out of the window. A bird alone gets two friends.                   |
+| Send an email                                      | The blocks spell `stage.thanks`.                                                                                                           |
+| Change language                                    | The text turns into code and settles in the new language. The blocks spell the new word.                                                   |
 
 ### One answer for each chapter
 
 `feel()` and `shapeAt()` in `shader.ts` hold these effects. No two chapters share a kind of motion. A click during an effect waits for its end (`BUSY` in `config.ts`). The header, the footer and all controls never start one.
 
-| Chapter | Pointer | Click |
-|---|---|---|
-| `home` | A hollow with foam | The tiles turn over one after the other, from day colors to sunset. The next click brings the day back |
-| `about` | The head follows, and a lens lifts the blocks | The head comes apart in slices. Each one turns around, and its neighbors turn the other way |
-| `projects` | Drag turns the world. It comes back to its front | The world jumps and turns once around |
-| `path` | The gate follows the pointer | The gate snaps to a start, an end or a month and stays there, and the tracks shake like strings. A second click frees it. Drag moves it. A clear scroll takes it back. On touch, each tap fixes it again |
-| `skills` | The skill in focus comes forward | The skill turns around. Other blocks go down like keys |
-| `ask` | A tide follows. Drag turns the planet | The ground shakes and a volcano grows there, with lava, bombs and smoke. The planet turns to show it from the side |
-| `contact` | Letters stick to the pointer | The word blows up. The blocks fall, bounce and lie on the ground, above the footer, for some seconds. Then they climb back. The pointer digs in the pile |
+| Chapter    | Pointer                                          | Click                                                                                                                                                                                 |
+| ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `home`     | A hollow with foam                               | The tiles turn over one after the other, from day colors to sunset. The next click brings the day back.                                                                               |
+| `about`    | The head follows, and a lens lifts the blocks    | The head comes apart in slices. Each one turns around, and its neighbors turn the other way.                                                                                          |
+| `projects` | Drag turns the world. It comes back to its front | The world jumps and turns once around.                                                                                                                                                |
+| `path`     | The gate follows the pointer                     | The gate locks on a start, an end or a month. The tracks shake like strings. A second click frees it. Drag moves it. A clear scroll takes it back. On touch, each tap fixes it again. |
+| `skills`   | The skill in focus comes forward                 | The skill turns around. Other blocks go down like keys.                                                                                                                               |
+| `ask`      | A tide follows. Drag turns the planet            | The ground shakes and a volcano grows there, with lava, bombs and smoke. The planet turns to show it from the side.                                                                   |
+| `contact`  | Letters stick to the pointer                     | The word blows up. The blocks fall, bounce and lie on the ground, above the footer, for some seconds. Then they climb back. The pointer digs in the pile.                             |
 
 ### Files
 
@@ -71,11 +71,11 @@ The page has one main motion: a body of blocks that changes shape with the scrol
 1. Write a function in `shapes.ts` that returns `x, y, z, size` and a paint number from 0 to 5 for each block.
 2. Store it in `layout()` in `space.ts`, and set its center and turn.
 3. Add the chapter to `CHAPTERS` and to both palettes, `PAINTS` and `TEXT_SIDE`.
-4. Extend `tests/stage.test.mjs`, then run `npm test`.
+4. Extend `tests/stage.test.ts`, then run `npm test`.
 
 ### Nothing repeats
 
-- `moods.ts` starts a random event every few seconds. `uMoment` holds its progress and its seed. Each shape has its own event: a breaker, a breath of depth on the face, a shiver along a track, a part that jumps, an eruption, letters that somersault.
+- `moods.ts` starts a random event every few seconds. `uMoment` holds its progress and its seed. Each shape has its own event. These include a breaker, a breath of depth on the face, a shiver along a track, a jump, an eruption and somersaulting letters.
 - `uMood` changes the ribbon slowly. `uFlight` gives each trip between two chapters its own path.
 - The crate always comes under a parachute of blocks: a melon, a palm leaf, a toucan or a hibiscus. It chooses its time, support, size, sign and glide. After the landing the canopy comes apart into petals. The crate always stands on something: a letter, a button, or a high point of the body. It moves with its support and leaves when the support goes away.
 - Guests cross at random and stay out of the text. Without a pointer, the portrait looks at them.
@@ -92,7 +92,7 @@ A world has a ground and up to 15 agents. `worldShape()` places the blocks and g
 
 ### Change the portrait
 
-The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half is the photo. The right half is its height map: black is background, white is the tip of the nose. A new photo needs a new height map. The eyes are drawn by hand, because the sun hides them in the photo. `public/portrait.jpg` is only the fallback without WebGL.
+The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half is the photo. The right half is its height map: black is background, white is the tip of the nose. A new photo needs a new height map. The eyes are drawn by hand, because the sun hides them in the photo. `public/portrait.jpg` appears when the stage cannot draw.
 
 ## Type in motion
 
@@ -104,20 +104,22 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 
 ## Interface motion
 
-- Motion (`motion/react`) handles state changes: header markers and the reorder in the recommender demo.
+- The header markers and recommendation rows use the Web Animations API through `src/lib/flip.ts`. They move from their last visible positions to the new layout.
+- `src/styles/interface-motion.css` animates the SVG score bars, chat messages and waiting dots. The first render already shows the scores.
+- Turning on reduced motion cancels these animations. `tests/e2e/motion.spec.ts` covers rapid changes and interrupted transitions.
 - `Detector` draws a box around the hovered control, with its kind and size.
 - `Tracker` keeps detection boxes on the face, the crate and the skill in focus. The box of a skill follows the part as the shader draws it: nearer, larger and turned. The engine reports their place in `stageSignal.seen`.
 - Text arrives from its own side with a CSS scroll timeline. Browsers without it show the text at once.
 - CSS transitions handle project changes and small states.
-- Lenis runs on the GSAP ticker. Import GSAP only from `@/lib/gsap`.
+- `site-shell.tsx` checks the motion setting before loading `smooth-scroll.tsx` on idle or after a short delay. With reduced motion it skips the download and keeps native scrolling. Turning reduced motion off starts Lenis on the GSAP ticker. Turning it back on stops Lenis and restores native scrolling.
+- Import GSAP only from `@/lib/gsap`.
 - Read the scroll through `src/lib/scroll-signal` or ScrollTrigger. Do not add scroll listeners.
 
 ## Limits
 
-- **Reduced motion:** the stage shows each finished shape with no travel, Lenis is off, and projects and the timeline become normal lists.
-- **No WebGL:** `sketch.ts` draws the same scene on a 2D canvas, with 2,304 blocks, 30 pictures in a second, no shadows and fewer effects. `poses.ts` is the simple twin of the block shader. Change both when a shape moves in a new way. Clicks, crates and guests work as in 3D.
-- **No WebGL and no 2D canvas:** `html[data-stage="off"]` shows the portrait photo. All content stays readable.
-- **Reduced motion:** the stage, titles, name and smooth scroll restart when the system setting changes while the page is open.
+- **Reduced motion:** the stage shows each finished shape with no travel. Projects and the timeline become normal lists. The stage, titles and name respond to changes in the system setting while the page is open.
+- **2D fallback:** without WebGL 2, the stage skips the renderer download and uses `sketch.ts` to draw on a 2D canvas. The same sketch runs if `scenery.ts` or the WebGL renderer module fails to load. It uses 2,304 blocks at 30 frames per second, with fewer effects and no shadows. `poses.ts` is the simple twin of the block shader. Change both when a shape moves in a new way. Clicks, crates and guests work as in 3D.
+- **Static portrait:** both renderers need the shared `three-core` module. If it fails to load or the stage cannot start, `html[data-stage="off"]` shows the portrait photo. All content stays readable.
 - **Slow device:** the engine lowers the pixel ratio first, then removes shadows.
 - **Hidden tab:** drawing stops.
 - **Low window (599px or less):** projects and the timeline are not pinned.
@@ -126,9 +128,9 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 
 - The map is far below the site. At the end of the home page, more scrolling does not move the page: it pulls the lower edge up. A short pull goes back like a spring. A long pull tears the page, and the visitor falls through all chapters to the clouds. The link in the footer does the same, for the keyboard and for screen readers.
 - The clouds are the preloader. The meters and the bar show the real download. Then the clouds open and the camera falls to the visitor at the pier.
-- Every link from the map to the site plays the same way in reverse: the camera rises, then the clouds, the chapters, and the page closes over its torn edge.
+- Every link from the map to the site plays the sequence in reverse. The camera rises past the clouds and chapters. The page closes over its torn edge.
 - With reduced motion there is no pull and no fall: the links open the other page, with still clouds while the map loads.
-- Keys: WASD walks or drives, Shift runs, the arrows turn the camera, Space jumps, E uses the thing that is near, M opens the map, I opens the card of the place, Escape closes the card or the map, 1 to 9 go to a place. After 1.4 seconds of running the hoverboard comes. It leans in turns, flips in a jump, steers around things, and stops before a wall.
+- WASD walks or drives, Shift runs and the arrows turn the camera. Space jumps and E uses a nearby object. M opens the map and I opens the place card. Escape closes either. Keys 1 to 9 go to a place. After 1.4 seconds of running the hoverboard comes. It leans in turns, flips in a jump, steers around things, and stops before a wall.
 - By touch: a stick for the thumb (its edge runs), drag to turn, two fingers to zoom, a tap to go to a point.
 - A quick trip takes the walker apart block by block and builds him again at the other place.
 - The boat waits at the pier. It can go 110 meters out of the map in each direction. On the beach of the race island it becomes a Tesla, and at the water the car becomes a boat again. Behind a vehicle the camera follows by itself. After three seconds without a way out, the car goes back to the track and the boat to the pier.

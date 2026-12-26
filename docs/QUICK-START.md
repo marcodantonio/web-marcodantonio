@@ -4,19 +4,19 @@ New to this portfolio? Start here to understand the DNA and add a feature withou
 
 ## The Vibe
 
-- **One-page, smooth, cinematic** — single scroll descent with linked animations
-- **Dark-first, recruiter-friendly** — clear hierarchy, no gimmicks blocking reading
-- **Modular, optimal** — reuse components + patterns, one shared scroll listener
-- **Bilingual i18n** — all text in one place, toggleable language
+- **One-page, smooth, cinematic** - single scroll descent with linked animations.
+- **Dark-first, recruiter-friendly** - clear hierarchy, no gimmicks blocking reading.
+- **Modular, optimal** - reuse components + patterns, one shared scroll listener.
+- **Bilingual i18n** - all text in one place, toggleable language.
 
 ## The Stack
 
 - **Astro 7** (static pages) and **Cloudflare Workers** (server)
 - **React 19** (one island for each page)
 - **Plain CSS** in `src/styles/site.css`, with color tokens for each chapter
-- **Lenis** (smooth scroll, one rAF)
-- **Three.js** (the 3D body behind the page)
-- **GSAP** and **Motion** (type and interface motion)
+- **Lenis** smooths scrolling when reduced motion is off.
+- **Three.js** draws the 3D body behind the page, with a [2D fallback](./ANIMATION-GUIDE.md#limits).
+- **GSAP** and **ScrollTrigger** for type. The Web Animations API and CSS handle interface motion.
 
 ## File Structure at a Glance
 
@@ -35,18 +35,18 @@ src/
   contexts/          # Theme, language and change of page
   i18n/              # it.ts and en.ts: all visible texts
   lib/               # Code without interface, for every topic
-  styles/            # reset.css and site.css
+  styles/            # reset.css, site.css and interface-motion.css
   site.ts            # Facts: address, email, links, skills
 worker/              # The server
   modules/             # One file for each topic: contact, chat, scores, visits, CV, live map
   lib/                 # Code for every topic: checks, cookies, anti-bot
 migrations/          # Tables of the database
 public/              # Files that are sent as they are
-scripts/             # Tools: visit report, CV text, builder of the map
-tests/               # Tests of the server and of the shapes, texts and map
+scripts/             # Checks and preview in ci/, D1 reports, CV sync, map builder and release.
+tests/               # Vitest for the site and Worker, Playwright in e2e/
 docs/
   INDEX.md           # Doc index
-  CODEBASE.md        # Architecture (this file)
+  CODEBASE.md        # Architecture and data flow.
   DESIGN-SYSTEM.md   # Tokens + primitives
   COMPONENTS.md      # Component catalog
   ANIMATION-GUIDE.md # Motion patterns
@@ -85,10 +85,8 @@ mysection: {
 
 ```tsx
 // src/features/home/my-section.tsx
-"use client";
-
-import ElasticTitle from "@/features/stage/elastic-title";
-import { useLanguage } from "@/contexts/language-context";
+import ElasticTitle from '@/features/stage/elastic-title'
+import { useLanguage } from '@/contexts/language-context'
 
 export default function MySection() {
   const { t } = useLanguage();
@@ -99,7 +97,7 @@ export default function MySection() {
         <p data-part="copy">{t.mysection.description}</p>
       </div>
     </section>
-  );
+  )
 }
 ```
 
@@ -111,7 +109,8 @@ Put it in `src/components/site-content.tsx`. Then give it a shape and two palett
 
 Add the ID to `SECTIONS` in `src/components/header.tsx`.
 
-**Done!** The section now:
+Check the result. The section should meet these conditions.
+
 - Appears in the one-page scroll
 - Has an anchor link (#mysection) in the nav
 - Highlights active section as you scroll
@@ -120,10 +119,10 @@ Add the ID to `SECTIONS` in `src/components/header.tsx`.
 ## Before You Finish
 
 ```bash
-npm run check
+npm run verify:local
 ```
 
-Then check in the browser:
+This runs `check` and Playwright in Chrome. For [individual browser tests](../README.md#browser-tests), run `npm run build` first. Then inspect the new section in the browser.
 
 1. Auto, light and dark theme
 2. Italian and English

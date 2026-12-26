@@ -1,6 +1,9 @@
-import { CONSENT_COOKIE, CONSENT_SECONDS, deviceOf, readBatch } from '@/lib/visits'
+import { CONSENT_SECONDS, readChoice } from '@/lib/consent-policy'
+import { deviceOf, readBatch } from '@/lib/visits'
 import { readCookie, writeCookie } from '../lib/cookies'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
+import { clickPlace, clickTarget, visitPage, visitView } from './visit-click.ts'
+import { visitSource } from './visit-source.ts'
 
 /** Random code of a browser. Only the server reads it. */
 const VISITOR_COOKIE = 'visitor'
@@ -8,6 +11,7 @@ const VISITOR_COOKIE = 'visitor'
 const VISIT_COOKIE = 'visit'
 const VISIT_SECONDS = 30 * 60
 const KEEP_MS = 365 * 24 * 60 * 60 * 1000
+
 const COLUMNS = [
   'at',
   'visitor',
@@ -24,6 +28,7 @@ const COLUMNS = [
   'source',
 ]
 const INSERT = `INSERT INTO events (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')})`
+const eventName = { open: visitPage, view: visitView, click: clickTarget }
 
 const answer = (status: number, cookies: string[] = []) =>
   new Response(null, { status, headers: cookies.map((cookie): [string, string] => ['Set-Cookie', cookie]) })
@@ -52,7 +57,7 @@ export async function saveVisits(request: Request, { VISITS }: Env) {
     return refused
   }
 
-  if (readCookie(headers, CONSENT_COOKIE) !== 'yes') {
+  if (readChoice(headers.get('cookie') ?? '') !== 'yes') {
     return answer(403)
   }
 
@@ -67,8 +72,11 @@ export async function saveVisits(request: Request, { VISITS }: Env) {
   const visit = readCookie(headers, VISIT_COOKIE) ?? crypto.randomUUID()
   const now = Date.now()
   const device = deviceOf(headers.get('user-agent'))
-  const country = headers.get('cf-ipcountry') ?? ''
-  const { page, lang, theme, source, events } = batch
+  const code = headers.get('cf-ipcountry') ?? ''
+  const country = /^(?:[A-Z]{2}|T1)?$/u.test(code) ? code : 'other'
+  const { lang, theme, events } = batch
+  const page = visitPage(batch.page)
+  const source = visitSource(batch.source)
 
   try {
     await VISITS.batch([
@@ -79,8 +87,8 @@ export async function saveVisits(request: Request, { VISITS }: Env) {
           visitor,
           visit,
           kind,
-          name,
-          place,
+          eventName[kind](name),
+          clickPlace(place),
           seconds,
           page,
           lang,

@@ -157,13 +157,13 @@ export default function Descent() {
       <p data-part="tug" aria-hidden="true">
         {t.explore.tug}
       </p>
-      <div data-part="altitude">
+      <section data-part="altitude" aria-label={t.explore.loading}>
         <p aria-hidden="true">
           <strong ref={metersRef}>1000</strong> m
         </p>
         <progress ref={barRef} max={1000} defaultValue={0} aria-label={t.explore.loading} />
         <p role="status">{act === 'wait' ? t.explore.loading : ''}</p>
-      </div>
+      </section>
     </div>
   )
 }

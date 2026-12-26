@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { checkStacks, checkWebBaseline, checkWebFiles } from './check-stack.mjs'
+
+const has = (file) => existsSync(new URL('../../' + file, import.meta.url))
+
+function project(name, dependencies, devDependencies = {}) {
+  const versions = { ...dependencies, ...devDependencies }
+  const packages = { '': { dependencies, devDependencies } }
+
+  for (const [key, spec] of Object.entries(versions)) {
+    const [target, version] = spec.startsWith('npm:')
+      ? [spec.slice(4, spec.lastIndexOf('@')), spec.split('@').at(-1)]
+      : [key, spec]
+    packages['node_modules/' + key] = { name: target, version }
+  }
+
+  return { name, node: '26.15.1', npm: '12.2.3', manifest: { dependencies, devDependencies }, packages }
+}
+
+test('compares only shared dependencies, including npm aliases and packages absent from the first site', () => {
+  const first = project('one', { react: '19.3.1' })
+  const second = project('two', { react: '19.3.1', typescript: 'npm:@typescript/typescript6@6.0.2' })
+  const third = project('three', {}, { typescript: 'npm:@typescript/typescript6@6.0.2' })
+  assert.equal(checkStacks([first, second, third]), 2)
+  const outdated = project('four', {}, { typescript: 'npm:@typescript/typescript6@6.0.1' })
+  assert.throws(() => checkStacks([first, second, outdated]), /typescript.*two.*four/u)
+})
+
+test('rejects ranges, stale manifests and mismatched lockfile versions and alias targets', () => {
+  assert.throws(() => checkStacks([project('app', { some: '^3.0.0' })]), /some/u)
+  const current = project('app', { renderer: '1.0.0' })
+  current.manifest.dependencies = { renderer: '1.1.0' }
+  assert.throws(() => checkStacks([current]), /renderer/u)
+  const app = project('app', { compiler: 'npm:typescript@7.1.2' })
+  app.packages['node_modules/compiler'].version = '7.0.0'
+  assert.throws(() => checkStacks([app]), /compiler/u)
+  app.packages['node_modules/compiler'] = { name: 'other', version: '7.1.2' }
+  assert.throws(() => checkStacks([app]), /compiler/u)
+})
+
+test('reports different pinned Node versions', () => {
+  const other = { ...project('other', {}), node: '24.0.0' }
+  assert.throws(() => checkStacks([project('base', {}), other]), /Node/u)
+})
+
+test('the real local gate rejects missing tools, late checks and omitted browser tests', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+  const project = { name: 'site', manifest, has }
+  checkWebBaseline(project)
+  const { scripts, devDependencies } = manifest
+  const axe = devDependencies['@axe-core/playwright']
+  delete devDependencies['@axe-core/playwright']
+  assert.throws(() => checkWebBaseline(project), /@axe-core\/playwright/u)
+  devDependencies['@axe-core/playwright'] = axe
+  const check = scripts.check
+  scripts.check = check.replace('npm run build && npm run bundle:check', 'npm run bundle:check && npm run build')
+  assert.throws(() => checkWebBaseline(project), /bundle:check/u)
+  scripts.check = check
+  scripts['verify:local'] = 'npm run check'
+  assert.throws(() => checkWebBaseline(project), /Playwright/u)
+})
+
+test('requires a local database command and a Cloudflare config check before build', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+  const project = { name: 'site', manifest, has }
+  const { scripts } = manifest
+  checkWebBaseline(project)
+  const migrate = scripts['db:migrate:local']
+  delete scripts['db:migrate:local']
+  assert.throws(() => checkWebBaseline(project), /db:migrate:local/u)
+  scripts['db:migrate:local'] = migrate
+  scripts.check = scripts.check.replace('npm run cloudflare:config:check && ', '')
+  assert.throws(() => checkWebBaseline(project), /cloudflare:config:check/u)
+})
+
+test('rejects partial test suites, empty bundle checks, no coverage and repeated type generation', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+  const project = { name: 'site', manifest, has }
+  checkWebBaseline(project)
+  const { scripts } = manifest
+
+  for (const [step, invalid] of [
+    ['stack:check', 'node --version'],
+    ['typecheck:tooling', 'node --version'],
+    ['typecheck:code', 'tsc --noEmit'],
+    ['test:tooling', 'node --test scripts/ci/check-stack.test.mjs'],
+    ['bundle:check', 'node --version'],
+    ['verify:test', 'npm test'],
+    ['test:coverage', 'vitest run'],
+    ['lint:code', 'eslint .'],
+    ['audit:dependencies', 'npm config list'],
+    ['secrets:tracked:check', 'git status'],
+    ['worker:smoke', 'node --version'],
+    ['db:restore:check', 'node --version'],
+  ]) {
+    const original = scripts[step]
+    scripts[step] = invalid
+    assert.throws(() => checkWebBaseline(project), new RegExp(step, 'u'))
+    scripts[step] = original
+  }
+
+  scripts.check = scripts.check.replace('npm run typegen', 'npm run typegen && npm run typegen')
+  assert.throws(() => checkWebBaseline(project), /typegen/u)
+})
+
+test('compares the shared local checks only when peers are supplied, without exposing file contents', () => {
+  const local = { name: 'first', read: (path) => path }
+  const peer = { name: 'second', read: (path) => path + (path.includes('d1-restore.mjs') ? 'local-change' : '') }
+  const isolated = { name: 'self', read: () => assert.fail('Unexpected comparison') }
+  assert.equal(checkWebFiles([isolated]), 0)
+  assert.ok(checkWebFiles([local, { ...local, name: 'second' }]) > 0)
+  assert.throws(
+    () => checkWebFiles([local, peer]),
+    (error) => {
+      assert.match(error.message, /d1-restore.mjs.*first.*second/u)
+      assert.doesNotMatch(error.message, /local-change/u)
+
+      return true
+    }
+  )
+})
+
+test('checks optional shared files only between sites using the corresponding tool', () => {
+  const local = { name: 'site', manifest: { dependencies: {}, devDependencies: {} }, read: (path) => path }
+
+  for (const [section, tool, expected] of [
+    ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/validate-openapi.mjs'],
+    ['dependencies', 'astro', 'scripts/ci/astro-fetch.mjs'],
+    ['dependencies', 'radix-ui', 'src/components/ui/label.tsx'],
+  ]) {
+    const manifest = { ...local.manifest, [section]: { [tool]: '1.0.0' } }
+    const first = { ...local, name: 'first', manifest }
+    const peer = { name: 'peer', manifest, read: (path) => path + (path === expected ? 'changed' : '') }
+    assert.ok(checkWebFiles([local, peer]) > 0)
+    assert.throws(
+      () => checkWebFiles([local, first, peer]),
+      (error) => {
+        assert.ok(error.message.includes(expected))
+
+        return true
+      }
+    )
+  }
+})
+
+test('compares the outbound request analyzer as well as its behavior tests', () => {
+  for (const changed of ['outbound-fetch-ast.mjs', 'outbound-fetch-ast.test.mjs']) {
+    const one = { name: 'one', read: (path) => path }
+    const two = { name: 'two', read: (path) => path + (path.endsWith(changed) ? 'edited' : '') }
+    assert.throws(() => checkWebFiles([one, two]), /outbound-fetch-ast/u)
+  }
+})
+
+test('pins npm and compares installation policies without exposing project configuration', () => {
+  const local = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+  const base = project('left', {})
+  const peer = project('right', {})
+  peer.npm = '1.2.3'
+  assert.throws(() => checkStacks([base, peer]), /npm version/u)
+  assert.throws(() => checkStacks([{ ...base, npm: 'latest' }]), /npm version/u)
+  assert.equal(Object.hasOwn(local, 'packageManager'), false)
+  const npm = readFileSync(new URL('../../.npm-version', import.meta.url), 'utf8').trim()
+  assert.match(npm, /^\d+\.\d+\.\d+$/u)
+  peer.npm = base.npm
+  base.manifest.allowScripts = { 'example@1.0.0': true }
+  peer.manifest.allowScripts = { example: true }
+  assert.throws(() => checkStacks([base, peer]), /install script/u)
+  const unpinned = { ...local, allowScripts: { example: true } }
+  assert.throws(() => checkWebBaseline({ name: 'site', manifest: unpinned, has }), /install script/u)
+  assert.equal(local.allowScripts.fsevents, false)
+  const lock = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'))
+
+  for (const name of ['esbuild', 'workerd']) {
+    const version = lock.packages['node_modules/' + name].version
+    assert.equal(local.allowScripts[name + '@' + version], true)
+  }
+})
+
+test('compares Turnstile, the menu and the statistics implementation only where adopted', () => {
+  const absent = { name: 'absent', read: (path) => path }
+  const enabled = {
+    ...absent,
+    name: 'enabled',
+    manifest: { dependencies: { 'radix-ui': '1.10.0' }, scripts: { stats: 'node report.mjs' } },
+    has: (file) => ['src/lib/turnstile-script.ts', 'src/lib/model-context.ts', 'scripts/publish.mjs'].includes(file),
+  }
+
+  for (const file of [
+    'src/lib/turnstile-script.ts',
+    'src/components/ui/dropdown-menu-shortcut.css',
+    'scripts/cf.mjs',
+    'scripts/ci/database.test.mjs',
+    'scripts/ci/check-public.mjs',
+    'scripts/ci/preview.mjs',
+    'scripts/ci/preview.test.mjs',
+    'scripts/ci/publish.test.mjs',
+    'scripts/ci/deploy-dry-run.test.mjs',
+    'src/lib/consent-state.ts',
+    'src/lib/consent-policy.ts',
+    'src/lib/model-context.ts',
+    'src/lib/visit-tracking.ts',
+    'worker/modules/visit-source.ts',
+  ]) {
+    const changed = { ...enabled, name: 'changed', read: (path) => path + (path === file ? 'drift' : '') }
+    assert.ok(checkWebFiles([absent, changed]) > 0)
+    assert.throws(
+      () => checkWebFiles([absent, enabled, changed]),
+      (error) => error.message.includes(file)
+    )
+  }
+})
+
+test('standalone lint and typecheck keep every check, including application and test types', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+  const { scripts } = manifest
+  const project = { name: 'site', manifest, has }
+  assert.equal(scripts.lint, 'npm run typegen && npm run lint:code && npm run format:check')
+  assert.equal(scripts.typecheck, 'npm run typegen && npm run typecheck:code && npm run typecheck:tests')
+
+  for (const [step, invalid] of [
+    ['format:check', 'node --version'],
+    ['typecheck:code', 'npm run typecheck:tooling && node --version'],
+    ['typecheck:code', 'npm run typecheck:tooling && astro check'],
+    ['typecheck:tests', 'tsc --noEmit'],
+  ]) {
+    const original = scripts[step]
+    scripts[step] = invalid
+    assert.throws(() => checkWebBaseline(project), new RegExp(step, 'u'))
+    scripts[step] = original
+  }
+
+  scripts.check = scripts.check.replace('npm run typecheck:tests && ', '')
+  assert.throws(() => checkWebBaseline(project), /typecheck:tests/u)
+})

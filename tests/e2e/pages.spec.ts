@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, readSidewaysScroll, test } from './fixture'
 
@@ -14,6 +15,7 @@ for (const path of ['/', '/en']) {
     await open(page, path)
     const chapters = await page.locator('main [data-chapter]').all()
     expect(chapters.length).toBeGreaterThan(0)
+
     for (const [index, chapter] of chapters.entries()) {
       await chapter.evaluate((element) => element.scrollIntoView({ behavior: 'instant' }))
       await page.waitForTimeout(250)
@@ -36,7 +38,8 @@ test('the language and the theme change and stay', async ({ page }) => {
   const root = page.locator('html')
   await open(page, '/')
 
-  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await expect(page.getByRole('link', { name: "MD, Marco D'Antonio, home", exact: true })).toHaveText('MD')
+  await page.getByRole('button', { name: 'EN, English', exact: true }).click()
   await page.waitForURL('**/en')
   await expect(root).toHaveAttribute('lang', 'en')
   await expect(page.getByRole('link', { name: 'Skip' }).first()).toBeAttached()
@@ -46,10 +49,21 @@ test('the language and the theme change and stay', async ({ page }) => {
   await page.reload()
   await expect(root).toHaveAttribute('data-theme', 'dark')
   await waitForReact(page)
+  await expect(root).toHaveAttribute('data-stage', 'on')
+  // Hydration changes the active timeline entries. Measure contrast once the fades end.
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    const transitions = document.getAnimations().filter((animation) => animation instanceof CSSTransition)
+    await Promise.all(transitions.map((transition) => transition.finished))
+  })
+
+  const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
+  expect(results.violations).toEqual([])
+
   await page.getByRole('button', { name: 'Light' }).click()
   await expect(root).not.toHaveAttribute('data-theme', 'dark')
 
-  await page.getByRole('button', { name: 'Italiano', exact: true }).click()
+  await page.getByRole('button', { name: 'IT, Italiano', exact: true }).click()
   await expect(root).toHaveAttribute('lang', 'it')
   await expect(page).toHaveURL('/')
 })

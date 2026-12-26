@@ -3,11 +3,9 @@ import { createArm } from '@/features/stage/lib/arm'
 import { createCarrier } from '@/features/stage/lib/carrier'
 import { DISTANCE, TIME, VISION, WORD, WORLD } from '@/features/stage/lib/config'
 import { createCrate } from '@/features/stage/lib/crate'
-import { has3d } from '@/features/stage/lib/device'
 import { createMoods } from '@/features/stage/lib/moods'
 import { drawWord, readPortrait } from '@/features/stage/lib/pictures'
 import { createPointer } from '@/features/stage/lib/pointer'
-import { createScenery } from '@/features/stage/lib/scenery'
 import { createSightings } from '@/features/stage/lib/sightings'
 import { COIN_EVENT, GOLD, PULSE_EVENT, stageSignal, WORD_EVENT } from '@/features/stage/lib/signal'
 import { createSketch } from '@/features/stage/lib/sketch'
@@ -22,24 +20,25 @@ import type { Theme } from '@/lib/theme'
 type Options = {
   canvas: HTMLCanvasElement
   /** A clear canvas in front of the text. */ front: HTMLCanvasElement
+  webgl: typeof import('@/features/stage/lib/scenery').createScenery | undefined
   theme: Theme
   word: string
   skills: readonly number[]
   still: boolean
 }
+
 export type Stage = { setTheme(theme: Theme): void; setWord(word: string): void; dispose(): void }
 
 /** Builds the parts of the stage, connects them, and draws them in each frame. Without WebGL, a flat sketch takes the place of the 3D scenery. */
-export async function createStage({ canvas, front, theme, word, skills, still }: Options): Promise<Stage> {
+export async function createStage({ canvas, front, webgl, theme, word, skills, still }: Options): Promise<Stage> {
   const touch = !window.matchMedia('(hover: hover) and (pointer: fine)').matches
-  const flat = !has3d()
   const face = await readPortrait().catch(() => ({
     side: 1,
     colors: new Float32Array(3).fill(0.5),
     data: new Float32Array(1),
   }))
-  const space = createSpace({ theme, mask: drawWord(word), skills, face, touch, flat, still })
-  const scenery = (flat ? createSketch : createScenery)(canvas, front, space)
+  const space = createSpace({ theme, mask: drawWord(word), skills, face, touch, flat: !webgl, still })
+  const scenery = (webgl ?? createSketch)(canvas, front, space)
   const { scene } = scenery
   const { uniforms, route, camera, view, fit, today } = space
   const crate = still ? null : createCrate(scene, onCoin)
@@ -60,11 +59,11 @@ export async function createStage({ canvas, front, theme, word, skills, still }:
   const worlds = Array.from({ length: WORLDS }, (_, i) => createWorld(i))
 
   // A world is already busy when the visitor meets it.
-  worlds.forEach((world) => {
+  for (const world of worlds) {
     for (let i = 0; i < 400; i++) {
       world.update(1 / 30, stageSignal.taste)
     }
-  })
+  }
 
   const layout = () => {
     const { width, height } = scenery.resize()
@@ -72,6 +71,7 @@ export async function createStage({ canvas, front, theme, word, skills, still }:
     space.layout(width, height)
     view.below = Math.max(0, window.innerHeight - height)
   }
+
   const words = createWords(word, uniforms, still, (next) => {
     space.mask = drawWord(next)
     layout()
@@ -122,9 +122,11 @@ export async function createStage({ canvas, front, theme, word, skills, still }:
 
     uHold.value += (Number(stageSignal.hold === 'anchor') - uHold.value) * ease
     uNow.value += (xOf(stageSignal.when, today, fit.time) - uNow.value) * ease
-    TRACKS.forEach((_, i) => {
+
+    for (let i = 0; i < TRACKS.length; i++) {
       uLive.value[i]! += (Number(live.includes(i)) - uLive.value[i]!) * ease
-    })
+    }
+
     uCenters.value[TIME]!.set(view.tall ? -uNow.value : 0, fit.timeY, -1)
   }
 

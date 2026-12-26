@@ -59,9 +59,6 @@ const knowledgeDocuments: KnowledgeDocument[] = [
 /** Everything the assistant knows. It is small enough to send whole. */
 const context = knowledgeDocuments.map((document) => `## ${document.title}\n${document.content}`).join('\n\n')
 
-// The structured shape we expect from the model.
-type PersonAIResponse = { answer: string }
-
 const LANG_LABEL: Record<Lang, string> = {
   it: 'Italian',
   en: 'English',
@@ -100,32 +97,32 @@ function buildMessages(question: string, lang: Lang): ChatMessage[] {
 }
 
 function parseStructuredResponse(raw: string): string {
-  // 1. Standard JSON parse — expected path with json_schema structured output.
+  const text = raw.trim()
+
   try {
-    const parsed = JSON.parse(raw) as Partial<PersonAIResponse>
-    if (typeof parsed.answer === 'string' && parsed.answer.trim()) {
-      return parsed.answer.trim()
+    const parsed: unknown = JSON.parse(text)
+
+    if (typeof parsed === 'object') {
+      return parsed !== null && 'answer' in parsed && typeof parsed.answer === 'string' ? parsed.answer.trim() : ''
     }
   } catch {
-    /* fall through */
+    // At the token limit, keep complete JSON escapes up to the first unescaped quote.
+    const partial = /"answer"\s*:\s*"((?:[^"\\]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*)/u.exec(text)?.[1]
+
+    if (partial !== undefined) {
+      // Some providers split the answer across blocks with literal line breaks.
+      const escaped = partial.replaceAll(/\p{Cc}/gu, (char) => JSON.stringify(char).slice(1, -1))
+      const answer: string = JSON.parse(`"${escaped}"`)
+
+      return answer.trim()
+    }
+
+    if (text.startsWith('{')) {
+      return ''
+    }
   }
 
-  // 2. Truncated JSON — max_tokens cut the response mid-string.
-  //    Extract everything after "answer": " and unescape JSON sequences.
-  const truncated = raw.match(/"answer"\s*:\s*"([\s\S]+)/)
-  if (truncated) {
-    let text = truncated[1]!
-    text = text
-      .replace(/"\s*\}?\s*$/, '')
-      .replace(/\\n/g, '\n')
-      .replace(/\\t/g, '\t')
-      .replace(/\\"/g, '"')
-      .replace(/\\\\/g, '\\')
-    if (text.trim()) return text.trim()
-  }
-
-  // 3. Last resort: raw text (e.g. plain-text response without JSON wrapper).
-  return raw.trim()
+  return text
 }
 
 async function answerQuestion(question: string, lang: Lang, AI: Env['AI']): Promise<PersonAIAnswer> {
@@ -157,8 +154,9 @@ async function answerQuestion(question: string, lang: Lang, AI: Env['AI']): Prom
 
   // The chat shows plain text, so leftover Markdown marks must go.
   const answer = parseStructuredResponse(readWorkersAIResponse(result))
-    .replace(/\*\*/g, '')
-    .replace(/^\s*\* +/gm, '- ')
+    .replaceAll('**', '')
+    .replaceAll(/^\s*\* +/gm, '- ')
+    .trim()
 
   return {
     answer,
@@ -180,7 +178,7 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
       return refuse('security', 403)
     }
 
-    const { allowed, retryAfterSeconds } = consumeRateLimit(getClientFingerprint(headers), {
+    const { allowed, retryAfterSeconds } = consumeRateLimit(`personai:${getClientFingerprint(headers)}`, {
       limit: 8,
       windowMs: 5 * 60 * 1000,
     })
@@ -189,7 +187,13 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
       return refuse('limit', 429, { 'Retry-After': String(retryAfterSeconds) })
     }
 
-    const { question, lang, turnstileToken } = (await request.json()) as Record<string, unknown>
+    const body: unknown = await request.json().catch(() => null)
+
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return refuse('invalid', 400)
+    }
+
+    const { question, lang, turnstileToken } = body as Record<string, unknown>
 
     if (!(await verifyTurnstile(turnstileToken, env))) {
       return refuse('security', 403)
@@ -199,7 +203,9 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
       return refuse('invalid', 400)
     }
 
-    return Response.json(await answerQuestion(question, isLang(lang) ? lang : 'it', env.AI))
+    const result = await answerQuestion(question, isLang(lang) ? lang : 'it', env.AI)
+
+    return result.answer ? Response.json(result) : refuse('failed', 500)
   } catch (error) {
     console.error('personai: request failed', error)
 

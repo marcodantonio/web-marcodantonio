@@ -1,4 +1,3 @@
-import { Resend } from 'resend'
 import type { ErrorCode } from '@/i18n'
 import { siteProfile } from '@/site'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
@@ -6,11 +5,68 @@ import { verifyTurnstile } from '../lib/turnstile'
 import { validateString } from '../lib/validate'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }
-
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (sign) => ENTITIES[sign] ?? sign)
+const escapeHtml = (text: string) =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;')
 
 const refuse = (error: ErrorCode, status: number) => Response.json({ error }, { status })
+
+async function sendViaResend(env: Env, senderEmail: string, message: string): Promise<boolean> {
+  const key = env.RESEND_API_KEY?.trim()
+
+  if (!key) {
+    return false
+  }
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(10_000),
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      from: env.CONTACT_FROM_EMAIL ?? 'Portfolio Contact <onboarding@resend.dev>',
+      to: siteProfile.email,
+      subject: `New message from ${senderEmail}`,
+      reply_to: senderEmail,
+      html: `
+        <p><strong>From:</strong> ${escapeHtml(senderEmail)}</p>
+        <hr />
+        <p>${escapeHtml(message).replaceAll(/\r\n?|\n/g, '<br>')}</p>
+      `,
+    }),
+  })
+
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+
+    return false
+  }
+
+  // Resend acknowledges a send with a small JSON object. Bound even chunked responses.
+  const bytes = new Uint8Array(16 * 1024)
+  let size = 0
+
+  for await (const chunk of response.body) {
+    if (size + chunk.byteLength > bytes.length) {
+      return false
+    }
+
+    bytes.set(chunk, size)
+    size += chunk.byteLength
+  }
+
+  const result: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)))
+
+  if (typeof result !== 'object' || result === null || !('id' in result)) {
+    return false
+  }
+
+  return typeof result.id === 'string' && result.id.trim().length > 0
+}
 
 /** Sends the contact form. A refusal carries an error code, and the page shows the text in its language. */
 export async function sendContact(request: Request, env: Env): Promise<Response> {
@@ -20,7 +76,7 @@ export async function sendContact(request: Request, env: Env): Promise<Response>
     return refuse('security', 403)
   }
 
-  if (!consumeRateLimit(getClientFingerprint(headers), { limit: 3, windowMs: 15 * 60 * 1000 }).allowed) {
+  if (!consumeRateLimit(`contact:${getClientFingerprint(headers)}`, { limit: 3, windowMs: 15 * 60 * 1000 }).allowed) {
     return refuse('limit', 429)
   }
 
@@ -37,25 +93,10 @@ export async function sendContact(request: Request, env: Env): Promise<Response>
     return refuse('invalid', 400)
   }
 
-  try {
-    const { error } = await new Resend(env.RESEND_API_KEY).emails.send({
-      from: env.CONTACT_FROM_EMAIL ?? 'Portfolio Contact <onboarding@resend.dev>',
-      to: siteProfile.email,
-      subject: `New message from ${senderEmail}`,
-      replyTo: senderEmail,
-      html: `
-        <p><strong>From:</strong> ${escapeHtml(senderEmail)}</p>
-        <hr />
-        <p>${escapeHtml(message).replace(/\n/g, '<br>')}</p>
-      `,
-    })
+  const accepted = await sendViaResend(env, senderEmail, message).catch(() => false)
 
-    // The service reports a refused message here. It does not throw.
-    if (error) {
-      throw new Error(error.message)
-    }
-  } catch (error) {
-    console.error('contact: delivery failed', error)
+  if (!accepted) {
+    console.error('contact: delivery failed')
 
     return refuse('failed', 502)
   }

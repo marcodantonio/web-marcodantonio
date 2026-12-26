@@ -4,10 +4,10 @@
 
 - Astro 7 (static pages)
 - React 19 (one island for each page)
-- Three.js (one instanced body of blocks behind the page)
+- Three.js draws one instanced body of blocks behind the page. `astro.config.ts` splits the Three.js core from the WebGL renderer.
 - GSAP 3 with ScrollTrigger (type driven by scroll)
-- Motion (state changes in the interface)
-- Lenis (smooth scroll on the GSAP ticker)
+- Web Animations API and CSS transitions for interface changes.
+- Lenis runs on the GSAP ticker when reduced motion is off.
 - Anybody and Instrument Sans variable fonts from Fontsource
 - Plain CSS, no CSS framework
 - Cloudflare Workers (server), D1 (visits and scores), a Durable Object (live map), Workers AI (chat)
@@ -30,15 +30,15 @@ src/
   contexts/          # Theme, language and change of page
   i18n/              # it.ts and en.ts: all visible texts
   lib/               # Code without interface, for every topic
-  styles/            # reset.css and site.css
+  styles/            # reset.css, site.css and interface-motion.css
   site.ts            # Facts: address, email, links, skills
 worker/              # The server
   modules/             # One file for each topic: contact, chat, scores, visits, CV, live map
   lib/                 # Code for every topic: checks, cookies, anti-bot
 migrations/          # Tables of the database
 public/              # Files that are sent as they are
-scripts/             # Tools: visit report, CV text, builder of the map
-tests/               # Tests of the server and of the shapes, texts and map
+scripts/             # Checks and preview in ci/, D1 reports, CV sync, map builder and release.
+tests/               # Vitest for the site and Worker, Playwright in e2e/
 ```
 
 Pages:
@@ -50,14 +50,16 @@ Pages:
 Server:
 
 - `worker/index.ts` is the entry. `worker/api.ts` lists the addresses that the server answers. All other addresses are files.
-- `contact.ts` sends the email with Resend. `personai.ts` is the chat. `scores.ts` holds the lists of the games. `visits.ts` saves statistics after consent and deletes them. `cv.ts` gives the CV when GitHub does not. `crowd.ts` is the live connection of the map.
-- `security.ts` has the check of the origin and the limit of requests. `turnstile.ts` is the anti-bot check.
+- `contact.ts` calls the Resend API with `fetch`. It reports success only for a 2xx response with a nonempty message `id`.
+- `personai.ts` is the chat. `scores.ts` holds the lists of the games. `visits.ts` saves statistics after consent and deletes them. `cv.ts` gives the CV when GitHub does not. `crowd.ts` is the live connection of the map.
+- `security.ts` checks origins and rate limits. `worker/lib/turnstile.ts` checks the token for both forms. Neither the Turnstile nor the Resend request follows redirects.
 
 Client helpers in `src/lib/`:
 
-- `gsap.ts`: the only place that imports GSAP. `scroll-signal.ts`: the shared scroll listener. `motion.ts`: reduced motion.
+- `gsap.ts`: the only place that imports GSAP. `scroll-signal.ts`: the shared scroll listener. `motion.ts` checks reduced motion. `flip.ts` animates changes in position.
 - `theme.ts`: the script that sets the theme before the first paint. `locale.ts`: the choice of the first language.
-- `seo.ts`: head, `hreflang` and structured data of each page. `track.ts` reads views and clicks. `visits.ts` checks a batch, on the page and on the server.
+- `seo.ts`: head, `hreflang` and structured data of each page.
+- The browser and Worker share `consent-policy.ts`. `consent-state.ts` watches the choice across tabs. `track.ts` names events and `visit-tracking.ts` batches them. Both sides use `visit-source.ts` and `visit-click.ts` in `worker/modules/` to filter events. See [Visit statistics](./STATISTICS.md).
 
 ## Page structure
 
@@ -67,9 +69,9 @@ Client helpers in `src/lib/`:
 
 - **Content source**: `src/i18n/` holds all visible text
 - **Metadata helper**: `src/lib/seo.ts` centralizes locale metadata, `hreflang`, JSON-LD, and shared SEO constants
-- **Agent discovery**: `src/lib/agent-discovery.ts` centralizes Link header targets, the JSON api-catalog payload, and WebMCP tool metadata
+- `src/lib/agent-discovery.ts` lists discovery links, the API catalog and WebMCP tools. `src/lib/model-context.ts` manages their registration on the home page.
 - **Security hardening**: `worker/lib/security.ts` holds the origin check and the request limit; `public/_headers` holds the security, cache and Link headers
-- **personAI**: the chat reads the English dictionary, `src/site.ts` and the CV text, so it never disagrees with the page
+- **personAI** uses the English dictionary, `src/site.ts` and the CV text to answer questions about Marco.
 - **Errors**: the server sends an `ErrorCode`, and the page shows `t.errors[code]`. Technical details go only to the server log
 - **Locale routing**: `/` is Italian and `/en` is English. The cookie `lang` keeps the choice of the visitor. Without it, `/` sends a browser that does not prefer Italian to `/en`. A crawler sends no language and stays on the page that it asked for
 - **Social image**: `public/share-it.jpg` and `public/share-en.jpg`, 1200 x 630. Take a new photo when the home page changes
@@ -80,22 +82,23 @@ Client helpers in `src/lib/`:
 
 `engine.ts` creates the parts, connects them and draws each frame. Each part has one job:
 
-| File | Job |
-|---|---|
-| `config.ts` | Names of the shapes, their tilt and sway, effect times, phone width |
-| `scenery.ts` | WebGL check, renderer, light, pixel ratio, protection of slow devices |
-| `sketch.ts`, `poses.ts` | The 2D version without WebGL: the painter, and the place of each block |
-| `space.ts` | Shapes and their places in the window, from the body to the screen |
-| `body.ts`, `uniforms.ts`, `shader.ts` | The mesh, its values, its program |
-| `pictures.ts` | Portrait and words as grids of points |
-| `turns.ts` | Turn of each shape: by itself, to the pointer, by hand |
-| `pointer.ts` | Hover, drag and click |
-| `words.ts` | The word of the last chapter |
-| `moods.ts` | Random events |
-| `crate.ts`, `carrier.ts`, `ledges.ts` | The crate, and what it stands on |
-| `arm.ts`, `props.ts` | The arm that shoots the drone or feeds the birds, and what it holds |
-| `sightings.ts` | Boxes of what the camera sees |
-| `visitors.ts`, `worlds.ts`, `stack.ts`, `timeline.ts` | Guests, projects, skills, dates |
+| File                                                  | Job                                                                     |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| `config.ts`                                           | Names of the shapes, their tilt and sway, effect times, phone width.    |
+| `device.ts`                                           | WebGL 2 check and pixel ratio adjustments for slow devices.             |
+| `scenery.ts`                                          | WebGL renderer, light and shadows.                                      |
+| `sketch.ts`, `poses.ts`                               | The 2D version without WebGL: the painter, and the place of each block. |
+| `space.ts`                                            | Shapes and their places in the window, from the body to the screen.     |
+| `body.ts`, `uniforms.ts`, `shader.ts`                 | The mesh, its values, its program.                                      |
+| `pictures.ts`                                         | Portrait and words as grids of points.                                  |
+| `turns.ts`                                            | Turn of each shape: by itself, to the pointer, by hand.                 |
+| `pointer.ts`                                          | Hover, drag and click.                                                  |
+| `words.ts`                                            | The word of the last chapter.                                           |
+| `moods.ts`                                            | Random events.                                                          |
+| `crate.ts`, `carrier.ts`, `ledges.ts`                 | The crate, and what it stands on.                                       |
+| `arm.ts`, `props.ts`                                  | The arm that shoots the drone or feeds the birds, and what it holds.    |
+| `sightings.ts`                                        | Boxes of what the camera sees.                                          |
+| `visitors.ts`, `worlds.ts`, `stack.ts`, `timeline.ts` | Guests, projects, skills, dates.                                        |
 
 ## Motion
 
@@ -103,9 +106,9 @@ See [ANIMATION-GUIDE.md](./ANIMATION-GUIDE.md).
 
 ## Deployment
 
-- Local development: `npm run dev`
-- Check: `npm run check`, then look at the page in the browser
-- Publish: see "Release" in the [README](../README.md)
+- Start the site with `npm run dev`.
+- Run `npm run verify:local` for the checks, build and Playwright suite. See [Main commands](../README.md#main-commands).
+- Follow the [release procedure](../README.md#release) to publish.
 
 ## Explore page (`/esplora`, `/en/explore`)
 
@@ -119,7 +122,7 @@ A map of small blocks where a small Marco walks between nine places. Each place 
   - `terrain.py`, `buildings.py`, `bridges.py`, `landmarks.py`, `plants.py`: what stands on the map, in this order. A block that is there already stays.
   - `parts.py`: the things that move.
   - `light.py`, `rows.py`, `world_file.py`: the faces that a visitor can see, the baked sun, shade and lamp light, and the file.
-- `src/features/explore/lib/world.ts` reads the file: the faces, the plan, where to walk, where to sail, the tops for the camera, and the small map. It also finds the way for the walker. It has no Three.js, so the tests can use it.
+- `src/features/explore/lib/world.ts` reads the faces, the plan and the small map. It also reads walking and sailing areas and heights for the camera. It also finds the way for the walker. It has no Three.js, so the tests can use it.
   - The walker climbs two blocks (40 cm) and slopes up to about 37 degrees. On steeper ground he slides down, and over an edge he falls (`canStep`, `slopeAt`, `fallFrom`). `UP`, `DOWN` and `STEEP` are also in `build_world.py`: change both.
   - The build stops when a road is too steep, too narrow or not free. A test looks for places without a way back.
   - Sizes: the walker is 2.3 m tall and 1.4 m wide. A rail is about 1 m high, and leaves start above his head. The small gangway uses his blocks of 10 cm.

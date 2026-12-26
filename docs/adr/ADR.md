@@ -6,18 +6,20 @@ this directory are the source of truth; this index is generated from them by
 
 ## Index
 
-| #                                                                     | Title                                                   | Date       | Status   | Tags         |
-| --------------------------------------------------------------------- | ------------------------------------------------------- | ---------- | -------- | ------------ |
-| [001](001-build-the-explore-map-as-one-baked-file-of-small-blocks.md) | Build the explore map as one baked file of small blocks | 2026-12-23 | accepted | architecture |
+| #                                                                                        | Title                                                                      | Date       | Status   | Tags              |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------- | -------- | ----------------- |
+| [002](002-keep-portfolio-web-checks-local-and-use-browser-apis-for-interface-effects.md) | Keep portfolio web checks local and use browser APIs for interface effects | 2026-12-26 | accepted | architecture, web |
+| [001](001-build-the-explore-map-as-one-baked-file-of-small-blocks.md)                    | Build the explore map as one baked file of small blocks                    | 2026-12-23 | accepted | architecture      |
 
 ## What each decision says
 
 The opening sentence of each decision and of what it cost, lifted from the
 file. Where a line stops short the rest is in the ADR.
 
-| ADR                                                                   | Decision                                                                                                                                | Consequence                                         |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [001](001-build-the-explore-map-as-one-baked-file-of-small-blocks.md) | Cut the Blender models into blocks of 20 cm offline, bake the light, keep only the faces that a camera can see, and ship one gzip file. | The map is 4.5 MB and needs no textures or shadows. |
+| ADR                                                                                      | Decision                                                                                                                                | Consequence                                         |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [002](002-keep-portfolio-web-checks-local-and-use-browser-apis-for-interface-effects.md) | Use CSS and the Web Animations API for small transitions, GSAP for coordinated animations and Three.js for the scene.                   | The portfolio remains independently deployable.     |
+| [001](001-build-the-explore-map-as-one-baked-file-of-small-blocks.md)                    | Cut the Blender models into blocks of 20 cm offline, bake the light, keep only the faces that a camera can see, and ship one gzip file. | The map is 4.5 MB and needs no textures or shadows. |
 
 ## By theme
 

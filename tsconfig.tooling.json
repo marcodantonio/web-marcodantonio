@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "target": "ES2023",
+    "module": "NodeNext",
+    "types": ["node"]
+  },
+  "include": [
+    "scripts/ci/cf-command.mjs",
+    "scripts/ci/check-stack.mjs",
+    "scripts/ci/check-tracked-secrets.mjs",
+    "scripts/ci/check-outbound-fetch.mjs",
+    "scripts/ci/d1-restore.mjs",
+    "scripts/ci/d1-result.mjs",
+    "scripts/ci/enforce-bundle-gate.mjs",
+    "scripts/ci/preview.mjs",
+    "scripts/ci/validate-openapi.mjs",
+    "scripts/worker-smoke.mjs"
+  ]
+}

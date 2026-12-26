@@ -1,0 +1,261 @@
+/** Verify the resting state before React starts and between native animations. */
+import AxeBuilder from '@axe-core/playwright'
+import type { Locator, Page } from '@playwright/test'
+import { dictionary } from '../../src/i18n'
+import { expect, test } from './fixture'
+
+/** Measure the visible fill, independently of how the score is drawn. */
+function scores(taste: Locator) {
+  return taste.locator('ol li').evaluateAll((rows) =>
+    rows.map((row) => {
+      const bar = row.firstElementChild!.getBoundingClientRect()
+
+      return Math.round((100 * bar.width) / row.getBoundingClientRect().width)
+    })
+  )
+}
+
+/** Hold the next animation at a known point, even on a slow rendering machine. */
+async function pause(target: Locator, property: string, time = 0) {
+  await expect
+    .poll(
+      () =>
+        target.evaluate(
+          (element, args) => {
+            const active = element
+              .getAnimations()
+              .find(
+                ({ effect }) =>
+                  effect instanceof KeyframeEffect && effect.getKeyframes().some((frame) => args.property in frame)
+              )
+
+            if (!active) {
+              return false
+            }
+
+            active.pause()
+            active.currentTime = args.time
+
+            return true
+          },
+          { property, time }
+        ),
+      { intervals: [20, 40, 60] }
+    )
+    .toBe(true)
+}
+
+/** Only the local preview is allowed to serve requests. */
+async function open(page: Page, baseURL: string | undefined) {
+  await page.context().route('**/*', (route) => {
+    const url = new URL(route.request().url())
+
+    return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort()
+  })
+  await page.goto('/')
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
+  await page.evaluate(() => document.fonts.ready)
+}
+
+/** Count only animations that can still change the tested elements. */
+function activeAnimations(target: Locator) {
+  return target.evaluateAll((elements) => elements.flatMap((element) => element.getAnimations()).length)
+}
+
+test.describe('before hydration', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('the language, theme and five initial scores need no script or inline styles', async ({ page }) => {
+    await page.goto('/en')
+    await expect(page.locator('style').filter({ hasText: 'data-leaving' })).toHaveCount(0)
+    await expect(page.locator('header [aria-pressed="true"] i')).toHaveCount(2)
+    await expect(page.locator('header [lang="en"] i')).toBeVisible()
+    const taste = page.locator('[data-part="taste"]')
+    await expect(taste.locator('ol li')).toHaveCount(5)
+    expect(await taste.locator('[style], [class]').count()).toBe(0)
+    await expect(page.getByRole('log', { includeHidden: true })).toBeEmpty()
+
+    if (await taste.locator('ol').isVisible()) {
+      expect(await scores(taste)).toEqual([100, 60, 20, 0, 0])
+    }
+  })
+})
+
+test('switches move from their current position and respect changes to reduced motion', async ({ page, baseURL }) => {
+  await open(page, baseURL)
+  const header = page.getByRole('banner')
+  const theme = header.locator('fieldset').last()
+  const marker = theme.locator('i')
+  const x = () => marker.evaluate((node) => node.getBoundingClientRect().x)
+  const start = await x()
+  await theme.getByRole('button', { name: dictionary.it.controls.themes.dark }).press('Enter')
+  await pause(marker, 'transform', 60)
+  const moving = await x()
+  expect(moving).toBeGreaterThan(start)
+  await theme.getByRole('button', { name: dictionary.it.controls.themes.auto }).press('Enter')
+  await pause(marker, 'transform')
+  expect(await x()).toBeCloseTo(moving, 0)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect.poll(() => activeAnimations(marker)).toBe(0)
+  expect(await x()).toBe(start)
+  await header.getByRole('button', { name: 'EN, English' }).press('Enter')
+  const language = header.locator('button[lang][aria-pressed="true"] i')
+  await expect(header.locator('button[lang="en"] i')).toHaveCount(1)
+  expect(await activeAnimations(language)).toBe(0)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await header.getByRole('button', { name: 'IT, Italiano' }).press('Enter')
+  await pause(language, 'transform')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect.poll(() => activeAnimations(language)).toBe(0)
+  await expect(header.locator('fieldset i')).toHaveCount(2)
+  await expect(header.locator('i[style], i[class]')).toHaveCount(0)
+})
+
+test('the chapter underline travels between links of different widths', async ({ page, baseURL }) => {
+  await open(page, baseURL)
+  const nav = page.locator('header nav:not([popover])')
+  const mark = nav.locator('i')
+  const visit = async (id: string) => {
+    await page.locator('#' + id).evaluate((element) => element.scrollIntoView({ behavior: 'instant', block: 'center' }))
+    await expect(nav.locator('a[aria-current]')).toHaveAttribute('href', '/#' + id)
+  }
+
+  await visit('skills')
+  const from = await mark.boundingBox()
+  await visit('ask')
+
+  if (from) {
+    await pause(mark, 'transform')
+    const first = await mark.boundingBox()
+    expect(first?.x).toBeCloseTo(from.x, 0)
+    expect(first?.width).toBeCloseTo(from.width, 0)
+    await mark.evaluate((node) => node.getAnimations()[0]?.play())
+    await expect.poll(() => activeAnimations(mark)).toBe(0)
+    const to = await nav.locator('a[aria-current]').boundingBox()
+    expect((await mark.boundingBox())?.width).toBeCloseTo(to!.width, 0)
+  } else {
+    await expect(nav).toBeHidden()
+    expect(await activeAnimations(mark)).toBe(0)
+  }
+})
+
+test('ranking animates from the old order and the latest scores survive rapid changes', async ({ page, baseURL }) => {
+  await open(page, baseURL)
+  await page.locator('[data-part="stops"] button').nth(3).press('Enter')
+  const taste = page.locator('[data-part="taste"]')
+  await expect(taste).not.toHaveAttribute('inert')
+  const rows = taste.locator('ol li')
+  const tags = taste.locator('button')
+  const sport = tags.nth(3)
+  const hike = rows.filter({ hasText: dictionary.it.taste.items[3]! })
+  const offset = () =>
+    hike.evaluate((item) => item.getBoundingClientRect().y - item.parentElement!.getBoundingClientRect().y)
+  const before = await offset()
+  await sport.press('Enter')
+  await expect(rows.nth(1)).toHaveText(dictionary.it.taste.items[3]!)
+  const visible = await taste.locator('ol').isVisible()
+
+  if (visible) {
+    await Promise.all([pause(hike, 'transform'), pause(hike.locator(':scope > :first-child'), 'transform', 100)])
+    expect(await offset()).toBeCloseTo(before, 0)
+    const score = (await scores(taste))[1]!
+    expect(score).toBeGreaterThan(0)
+    expect(score).toBeLessThan(50)
+  }
+
+  await sport.press('Enter')
+  await sport.press('Enter')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect.poll(() => activeAnimations(taste.locator('ol *'))).toBe(0)
+  const items = dictionary.it.taste.items
+  await expect(rows).toHaveText([items[0]!, items[3]!, items[4]!, items[1]!, items[2]!])
+
+  if (visible) {
+    expect(await scores(taste)).toEqual([50, 50, 30, 10, 0])
+  }
+
+  await expect(taste.locator('[style], [class]')).toHaveCount(0)
+})
+
+/** Hold the local challenge until the test has inspected the loading indicator. */
+async function holdChallenge(page: Page) {
+  const script = Promise.withResolvers<void>()
+  await page.route('https://challenges.cloudflare.com/**', async (route) => {
+    await script.promise
+    await route.fulfill({ contentType: 'application/javascript', body: '' })
+  })
+
+  return script.resolve
+}
+
+test('chat messages rise and the waiting dots fade out before removal', async ({ page, baseURL }) => {
+  const release = await holdChallenge(page)
+  await open(page, baseURL)
+  const log = page.getByRole('log')
+  const waiting = log.locator('[data-waiting]')
+  const visitor = log.locator('[data-from="visitor"]')
+
+  try {
+    await page.locator('#ask [data-part="prompts"] button').first().press('Enter')
+    await pause(visitor, 'transform')
+    await expect(visitor).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 24)')
+    await expect(waiting.locator('i')).toHaveCount(3)
+    await expect(waiting).toHaveCSS('opacity', '1')
+    await page.locator('#cf-turnstile-script').dispatchEvent('error')
+  } finally {
+    release()
+  }
+
+  await expect(log).toContainText(dictionary.it.errors.security)
+  await pause(waiting, 'opacity', 150)
+  const opacity = await waiting.evaluate((node) => Number(getComputedStyle(node).opacity))
+  expect(opacity).toBeGreaterThan(0)
+  expect(opacity).toBeLessThan(1)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(waiting).toHaveCount(0)
+  await expect(visitor).toHaveCSS('transform', 'none')
+  await expect(log.locator('p')).toHaveCount(2)
+  await expect(log.locator('[style], [class]')).toHaveCount(0)
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  // The text inherits the new color after the transition on the root has finished.
+  await page.waitForFunction(() => !document.getAnimations().some((animation) => animation instanceof CSSTransition))
+  const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
+  expect(results.violations).toEqual([])
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' })
+  expect(await activeAnimations(log.locator('p'))).toBe(0)
+})
+
+test('a new question interrupts the exit without losing its own indicator', async ({ page, baseURL }) => {
+  const release = await holdChallenge(page)
+  await open(page, baseURL)
+  const log = page.getByRole('log')
+  const dots = log.locator('[data-waiting]')
+  const question = page.getByRole('textbox', { name: dictionary.it.ask.placeholder })
+  const script = page.locator('#cf-turnstile-script')
+
+  try {
+    await question.fill('One')
+    await question.press('Enter')
+    await question.fill('Two')
+    await expect(dots).toHaveCSS('opacity', '1')
+    await script.dispatchEvent('error')
+    await expect(log).toContainText(dictionary.it.errors.security)
+    await pause(dots, 'opacity', 150)
+    await question.press('Enter')
+    await expect(log.locator('[data-from="visitor"]')).toHaveText(['One', 'Two'])
+    await expect(dots).toHaveCount(1)
+    await expect(dots).toHaveCSS('opacity', '1')
+    await script.dispatchEvent('error')
+    await expect(dots).toHaveCount(0)
+    await expect(log.locator('p')).toHaveText([
+      'One',
+      dictionary.it.errors.security,
+      'Two',
+      dictionary.it.errors.security,
+    ])
+    await expect.poll(() => activeAnimations(log.locator('p'))).toBe(0)
+  } finally {
+    release()
+  }
+})

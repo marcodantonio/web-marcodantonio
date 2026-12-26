@@ -1,0 +1,44 @@
+/**
+ * FILE: interface-motion.css
+ * USAGE: Score bars and chat transitions, with a static first render.
+ * SCOPE: [data-part="taste"] and [data-part="log"].
+ */
+
+/* The SVG scale comes from the score in the HTML, including the first server render. */
+[data-part="taste"] li > svg {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--signal), transparent 68%);
+  transform-origin: left;
+}
+
+/* The answer is already in the live region while the indicator disappears. */
+[data-part="log"] p[data-leaving] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Samples every 20 ms of the same spring as the rows, at the shorter scale distance. */
+  [data-part="taste"] li > svg {
+    transition: transform 320ms linear(0, .0606, .1936, .3488, .4984, .6288, .7353, .818, .8798, .9242, .9549, .9754, .9885, .9963, 1.0007, 1.0029, 1);
+  }
+
+  /* A new bubble rises 24px with a slight overshoot. The dots only fade. */
+  [data-part="log"] p {
+    transition:
+      opacity 300ms cubic-bezier(.25, .1, .35, 1),
+      transform 300ms linear(0, .0839, .2765, .5054, .7208, .8946, 1.0164, 1.0877, 1.1174, 1.1172, 1.099, 1.0726, 1.0453, 1.0218, 1.0042, 1);
+  }
+
+  @starting-style {
+    [data-part="log"] p { opacity: 0; }
+    [data-part="log"] p:not([data-waiting]) { transform: translateY(24px); }
+  }
+}
+
+/* Dropping the property cancels active transitions, including a paused exit. */
+@media (prefers-reduced-motion: reduce) {
+  [data-part="log"] p,
+  [data-part="taste"] li > svg { transition-property: none; }
+  [data-part="log"] p[data-waiting] i { animation-name: none; }
+}

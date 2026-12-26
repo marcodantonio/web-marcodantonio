@@ -8,7 +8,7 @@ export default defineConfig({
     name: NAME,
     entrypoint: './worker/index.ts',
     compatibilityDate: '2026-12-01',
-    compatibilityFlags: ['nodejs_compat'],
+    compatibilityFlags: ['nodejs_compat', 'fetch_redirect_error'],
     domains: hosts,
     workersDev: false,
     previewUrls: false,

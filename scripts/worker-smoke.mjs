@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
+import { parseArgs } from 'node:util'
+import { runCf } from './ci/cf-command.mjs'
+
+const { values } = parseArgs({ options: { build: { type: 'boolean' } } })
+const mode = ['--mode', 'production']
+// A dry run must work without the operator's login or API credentials.
+const home = mkdtempSync(join(tmpdir(), 'worker-smoke-'))
+/** @type {NodeJS.ProcessEnv} */
+const env = { ...process.env, CI: '1', HOME: home, XDG_CONFIG_HOME: home }
+
+for (const name of Object.keys(env)) {
+  if (/^(?:CLOUDFLARE|CF)_(?:API_|ACCOUNT_|ACCESS_|AUTH_)/u.test(name)) {
+    delete env[name]
+  }
+}
+
+try {
+  if (values.build) {
+    runCf(['build', ...mode], { label: 'Worker build', env, stdio: 'inherit' })
+  }
+
+  runCf(['deploy', '--prebuilt', '--dry-run', ...mode], { label: 'Worker deploy check', env })
+  console.log('Worker production bundle passed the offline deploy check.')
+} finally {
+  rmSync(home, { recursive: true, force: true })
+}

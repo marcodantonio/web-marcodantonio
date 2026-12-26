@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { createBody } from '@/features/stage/lib/body'
 import { FRONT } from '@/features/stage/lib/config'
 import { createSharpness } from '@/features/stage/lib/device'
+import { BLOCK_VERTEX, COLOR_MAIN, COLOR_PARS, GLOW_MAIN } from '@/features/stage/lib/shader'
 import type { Space } from '@/features/stage/lib/space'
 
 /** The renderer, the light, the room that the blocks reflect, and the body. */
@@ -35,7 +36,7 @@ export function createScenery(canvas: HTMLCanvasElement, front: HTMLCanvasElemen
   sun.shadow.normalBias = 0.03
   sun.layers.enable(FRONT)
   scene.add(sun)
-  const body = createBody(scene, space)
+  const body = createBody(scene, space, { BLOCK_VERTEX, COLOR_MAIN, COLOR_PARS, GLOW_MAIN })
   // Slow devices get fewer pixels first, then no shadows.
   const sharpness = createSharpness(
     () => resize(view.width, view.height),
