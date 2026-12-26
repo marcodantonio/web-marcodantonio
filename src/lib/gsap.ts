@@ -1,5 +1,5 @@
 /** Register the scroll plugin once in the browser. Shared imports remain safe during SSR. */
-import gsap from 'gsap'
+import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 if (typeof window !== 'undefined') {

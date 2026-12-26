@@ -2,6 +2,7 @@
 
 ## 2026-12-26 (local checks and web stack)
 
+- Enabled TypeScript import checks for unresolved paths and duplicate references, including aliases. GSAP uses its named export.
 - Added stack and bundle checks, Istanbul coverage thresholds and a Worker dry run. `npm run verify:local` follows them with Playwright and axe. See [Main commands](../README.md#main-commands).
 - Added an offline D1 export check. Visit tracking follows consent across tabs. The Worker and report group unknown sources under `other`.
 - Replaced Motion with the Web Animations API and CSS. Both forms use the Turnstile script directly. Contact feedback uses Sonner and the Worker calls Resend with `fetch`.

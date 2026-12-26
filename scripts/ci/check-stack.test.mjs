@@ -50,6 +50,17 @@ test('the real local gate rejects missing tools, late checks and omitted browser
   const project = { name: 'site', manifest, has }
   checkWebBaseline(project)
   const { scripts, devDependencies } = manifest
+
+  for (const tool of ['eslint-plugin-import-x', 'eslint-import-resolver-typescript']) {
+    const current = devDependencies[tool]
+    delete devDependencies[tool]
+    assert.throws(
+      () => checkWebBaseline(project),
+      (error) => error.message.includes(tool)
+    )
+    devDependencies[tool] = current
+  }
+
   const axe = devDependencies['@axe-core/playwright']
   delete devDependencies['@axe-core/playwright']
   assert.throws(() => checkWebBaseline(project), /@axe-core\/playwright/u)
@@ -120,6 +131,25 @@ test('compares the shared local checks only when peers are supplied, without exp
       return true
     }
   )
+})
+
+test('checks the import rules on all sites and the shared modules on sites that use them', () => {
+  const shared = ['scripts/ai-workflow.mjs', 'scripts/ci/d1-schema-sql.mjs', 'src/lib/webauthn-support.ts']
+  const first = { name: 'first', read: (path) => path, has: (file) => shared.includes(file) }
+  const other = { ...first, name: 'other', has: () => false }
+
+  for (const file of [...shared, 'scripts/ci/import-rules.mjs', 'scripts/ci/import-rules.test.mjs']) {
+    const peer = { ...first, name: 'peer', read: (path) => path + (path === file ? 'drift' : '') }
+
+    if (shared.includes(file)) {
+      assert.ok(checkWebFiles([other, peer]) > 0)
+    }
+
+    assert.throws(
+      () => checkWebFiles([other, first, peer]),
+      (error) => error.message.includes(file)
+    )
+  }
 })
 
 test('compares the SQL tokenizer for every site', () => {

@@ -106,6 +106,8 @@ export function checkWebBaseline({ name, manifest, has }) {
     '@vitest/coverage-istanbul',
     'cf',
     'eslint',
+    'eslint-import-resolver-typescript',
+    'eslint-plugin-import-x',
     'eslint-plugin-jsx-a11y',
     'globals',
     'husky',
@@ -235,6 +237,7 @@ export function checkWebFiles(projects) {
     'd1-result',
     'd1-sql-tokens',
     'enforce-bundle-gate',
+    'import-rules',
     'outbound-fetch-ast',
   ]
   const base = compareFiles(projects, [
@@ -263,9 +266,13 @@ export function checkWebFiles(projects) {
 
   /** @param {string} file */
   const withFile = (file) => projects.filter((project) => project.has?.(file))
-  const turnstile = 'src/lib/turnstile-script.ts'
-  const context = 'src/lib/model-context.ts'
-  const browser = compareFiles(withFile(turnstile), [turnstile]) + compareFiles(withFile(context), [context])
+  const optional = [
+    'scripts/ai-workflow.mjs',
+    'scripts/ci/d1-schema-sql.mjs',
+    'src/lib/model-context.ts',
+    'src/lib/turnstile-script.ts',
+    'src/lib/webauthn-support.ts',
+  ].reduce((count, file) => count + compareFiles(withFile(file), [file]), 0)
   const publishing = compareFiles(withFile('scripts/publish.mjs'), [
     'scripts/cf.mjs',
     'scripts/ci/database.test.mjs',
@@ -286,7 +293,7 @@ export function checkWebFiles(projects) {
     ]
   )
 
-  return base + astro + openapi + ui + browser + publishing + statistics
+  return base + astro + openapi + ui + optional + publishing + statistics
 }
 
 if (import.meta.main) {

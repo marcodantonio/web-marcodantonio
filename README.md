@@ -67,6 +67,10 @@ The preview skips `.env` and `.dev.vars` (`envDir: false`), disables remote bind
 
 ### Stack and D1 checks
 
+ESLint runs all nine recommended `import-x` rules on TypeScript files.
+The tooling tests cover self-imports, missing stylesheets and invalid
+virtual module names. Use `npm run test:tooling` to check the rules locally.
+
 Install scripts are restricted to reviewed versions of `esbuild` and `workerd`.
 When updating dependencies, run `npm install-scripts ls` and inspect new scripts
 before updating `allowScripts`. Use `npm run typecheck:tooling` for the strict

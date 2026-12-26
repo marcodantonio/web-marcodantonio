@@ -6,11 +6,13 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 import { version } from 'react'
 import ts from 'typescript-eslint'
+import { importChecks } from './scripts/ci/import-rules.mjs'
 
 export default ts.config(
   { ignores: ['.astro', '.claude', '.cloudflare', '.playwright', '.wrangler', 'dist', 'public'] },
   js.configs.recommended,
   ts.configs.recommended,
+  ...importChecks(['tests/api.test.ts']),
   astro.configs.recommended,
   astro.configs['flat/jsx-a11y-recommended'],
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
