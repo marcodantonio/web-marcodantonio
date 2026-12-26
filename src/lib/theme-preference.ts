@@ -43,15 +43,9 @@ export function systemDark() {
 export function watchSystemTheme(onChange: () => void) {
   const media = systemQuery()
 
-  if (media && typeof media.addEventListener !== 'function') {
-    media.addListener?.(onChange)
+  media?.addEventListener?.('change', onChange)
 
-    return () => media.removeListener?.(onChange)
-  }
-
-  media?.addEventListener('change', onChange)
-
-  return () => media?.removeEventListener('change', onChange)
+  return () => media?.removeEventListener?.('change', onChange)
 }
 
 /** Follow local theme writes and clears from other tabs without writing back. */
