@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-12-26 (Worker and local checks)
+
+- Explore requests now share timeout handling. The Worker uses common helpers for HTTP security, health checks and sanitized error logs.
+- Added documentation checks, one coverage runner for the site and Worker, and a [preview of local D1 backup cleanup](../README.md#stack-and-d1-checks).
+
 ## 2026-12-26 (forms and web tooling)
 
 - Contact feedback uses a Sonner adapter. Each i18next lookup keeps its selected language. Both forms use the same Turnstile request builder. The Worker separates rate limit decisions, API errors and Resend receipt checks.

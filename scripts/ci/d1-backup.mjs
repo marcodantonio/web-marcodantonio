@@ -89,8 +89,8 @@ export async function downloadD1Export(options) {
   }
 }
 
-/** @param {string} path */
-function privateDirectory(path) {
+/** Require a private destination outside source repositories. @param {string} path */
+export function privateDirectory(path) {
   const dir = resolve(path)
   const info = lstatSync(dir)
 

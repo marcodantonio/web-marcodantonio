@@ -1,3 +1,4 @@
+import { requestWithTimeout } from '@/lib/http-client'
 import { type SubmitEvent, useEffect, useState } from 'react'
 import { useLanguage } from '@/contexts/language-context'
 import { type Game, type Score, timeOf } from '@/features/explore/lib/scores'
@@ -18,7 +19,7 @@ export default function Scores({ game, value }: ScoresProps) {
 
     // A saved result changes the list, so it loads again.
     if (sent === 'no' || sent === 'saved') {
-      fetch(`/api/scores?game=${game}`, { signal: request.signal })
+      requestWithTimeout({ signal: request.signal }, (signal) => fetch(`/api/scores?game=${game}`, { signal }))
         .then((answer) => (answer.ok ? (answer.json() as Promise<{ scores: Score[] }>) : Promise.reject(answer.status)))
         .then(({ scores }) => setList(scores))
         .catch(() => !request.signal.aborted && setList('off'))
@@ -33,9 +34,10 @@ export default function Scores({ game, value }: ScoresProps) {
 
     save('name', name)
     setSent('sending')
-    const answer = await fetch('/api/scores', { method: 'POST', body: JSON.stringify({ game, name, value }) }).catch(
-      () => null
-    )
+    const method = 'POST'
+    const answer = await requestWithTimeout({ method }, (signal) =>
+      fetch('/api/scores', { method: 'POST', body: JSON.stringify({ game, name, value }), signal })
+    ).catch(() => null)
 
     setSent(answer?.ok ? 'saved' : 'refused')
   }

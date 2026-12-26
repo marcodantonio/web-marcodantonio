@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
 
 export { expect }
 
@@ -10,7 +10,9 @@ export const test = base.extend<{ pageErrors: string[] }>({
       await context.addCookies([{ name: 'consent', value: 'no', url: baseURL ?? '' }])
       page.on('pageerror', (error) => errors.push(String(error)))
       page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(`${message.text()} (${message.location().url})`)
+        if (message.type() === 'error') {
+          errors.push(`${message.text()} (${message.location().url})`)
+        }
       })
       await run(errors)
       expect(errors, 'errors of the page').toEqual([])
@@ -19,5 +21,4 @@ export const test = base.extend<{ pageErrors: string[] }>({
   ],
 })
 
-export const readSidewaysScroll = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+export { readSidewaysScroll } from './browser-fixtures.ts'

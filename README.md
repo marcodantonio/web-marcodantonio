@@ -45,7 +45,15 @@ npm run test:e2e            # Run Playwright on the last build in Google Chrome
 npm run verify:local        # Run check, then the full Playwright suite
 ```
 
-`npm run check` validates the stack, scans tracked files for secrets and checks staged and unstaged diffs (`npm run verify:docs`).
+`npm run verify:docs` runs `scripts/ci/check-docs.mjs` to check local links,
+anchors and npm script names in current guides. It also checks staged and
+unstaged diffs for whitespace errors.
+`npm run test:coverage` and `npm run verify:test` use the same
+`scripts/ci/coverage-runner.mjs`. The runner reads suite definitions from
+`scripts/ci/coverage-policy.json` and isolates each run's Istanbul reports.
+`verify:test` also runs the checks listed in the policy.
+
+`npm run check` validates the stack, scans tracked files for secrets and runs `npm run verify:docs`.
 It runs `npm run test:tooling` and needs registry access for `npm audit`.
 It checks outbound requests and Cloudflare settings, then checks formatting and generates types once.
 It runs `lint:code`, `typecheck:code` and `typecheck:tests` before the build.
@@ -92,6 +100,18 @@ npm run db:backup -- --target production --out-dir /absolute/private
 
 The script checks the temporary SQL export offline before saving the final file with mode `0600`. To repeat the check, run `npm run db:restore:check -- --file /absolute/private/export.sql` with the actual path of a trusted export. SQLite loads it in memory, checks integrity and foreign keys, then compares the schema with `migrations/`.
 This leaves local and remote D1 untouched.
+
+Preview local retention for the selected D1 database and target.
+
+```bash
+npm run db:prune -- --target production --out-dir /absolute/private --days 30
+```
+
+Only private SQL exports matching the naming and permission rules of
+`db:backup` qualify. The newest qualifying backup is always kept. Both the
+timestamp in the filename and the last modification must be older than 30 days.
+To permanently delete eligible local files, repeat the command with
+`--apply --confirm PRUNE_LOCAL_BACKUPS`. This leaves remote D1 untouched.
 
 ## Release
 

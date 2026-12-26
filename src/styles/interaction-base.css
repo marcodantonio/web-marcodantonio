@@ -1,0 +1,38 @@
+/**
+ * FILE: interaction-base.css
+ * USAGE: Import in the document stylesheet and set --focus-color on the root.
+ * SCOPE: Native controls and keyboard focus below component overrides.
+ */
+@layer base {
+  :root {
+    --focus-width: 2px;
+    --focus-offset: 2px;
+  }
+
+  /* Follow keyboard focus, including custom controls in the tab order. */
+  :focus-visible {
+    outline: var(--focus-width) solid var(--focus-color, currentColor);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* Native input controls should use the surrounding document typography. */
+  :where(button, input, select, textarea) {
+    font: inherit;
+    letter-spacing: inherit;
+  }
+
+  :where(button, summary, [role='button'], input:is([type='submit'], [type='button'], [type='reset'])) {
+    cursor: pointer;
+  }
+
+  :is(:disabled, [aria-disabled='true']) {
+    cursor: not-allowed;
+  }
+
+  /* Use the system palette when the user has replaced author colors. */
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
+  }
+}

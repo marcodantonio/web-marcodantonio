@@ -65,7 +65,7 @@ test('WebGL starts downloading alongside the stage engine', async ({ page }) => 
   try {
     await Promise.all([
       page.waitForRequest('**/_astro/engine.*.js', { timeout: 5000 }),
-      page.waitForRequest('**/_astro/three.module.*.js', { timeout: 5000 }),
+      page.waitForRequest('**/_astro/device.*.js', { timeout: 5000 }),
       page.goto('/', { waitUntil: 'domcontentloaded' }),
     ])
   } finally {
@@ -113,7 +113,7 @@ test('a browser without WebGL draws the sketch without downloading the renderer'
   expect(requests).toEqual([])
 })
 
-for (const chunk of ['three.module', 'scenery']) {
+for (const chunk of ['device', 'scenery']) {
   test(`an unavailable ${chunk} module falls back to the working sketch`, async ({ page }) => {
     let requested = false
 

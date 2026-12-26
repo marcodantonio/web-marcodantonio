@@ -1,5 +1,9 @@
 import { createInstance, type ResourceLanguage } from 'i18next'
 
+function translationBundle<T extends object>(translation: T) {
+  return { translation }
+}
+
 function checkLanguage(languages: object, language: string, message: string) {
   if (!Object.hasOwn(languages, language)) {
     throw new RangeError(message)
@@ -20,7 +24,7 @@ function createResolver<L extends string, T extends object>(
   }
 
   const resources = Object.fromEntries(
-    supportedLngs.map((language) => [language, { translation: resource(languages[language as L]) }])
+    supportedLngs.map((language) => [language, translationBundle(resource(languages[language as L]))])
   )
   const engine = createInstance()
   void engine.init({
@@ -83,6 +87,6 @@ export function createCatalogLoader<L extends string, T extends object>(loaders:
   return async (language: L) => {
     checkLanguage(loaders, language, 'Unsupported catalog language')
 
-    return { translation: await loaders[language]() }
+    return translationBundle(await loaders[language]())
   }
 }

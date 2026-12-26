@@ -1,3 +1,4 @@
+import { requestWithTimeout } from '@/lib/http-client'
 import { createAtmosphere, type Sky } from '@/features/explore/lib/atmosphere'
 import { createCoins } from '@/features/explore/lib/coins'
 import { createCrowd, type Me } from '@/features/explore/lib/crowd'
@@ -28,7 +29,7 @@ import {
   type Spot,
   type World,
 } from '@/features/explore/lib/world'
-import { has3d } from '@/features/stage/lib/device'
+import { hasWebGL2 } from '@/lib/three-lifecycle'
 import type { Theme, ThemePreference } from '@/lib/theme'
 
 const FILE = '/explore/world.bin'
@@ -93,7 +94,7 @@ export type Explorer = Awaited<ReturnType<typeof createExplorer>>
 
 /** Loads the map and tells how much of it is here. */
 async function loadWorld({ onLoad, quiet }: Pick<Options, 'onLoad' | 'quiet'>) {
-  const answer = await fetch(FILE)
+  const answer = await requestWithTimeout({}, (signal) => fetch(FILE, { signal }))
 
   if (!answer.ok) {
     throw new Error(`The map did not load: ${answer.status}`)
@@ -152,7 +153,7 @@ export async function createExplorer({
   onSky,
   onPhoto,
 }: Options) {
-  if (!has3d()) {
+  if (!hasWebGL2()) {
     throw new Error('This browser cannot draw in 3D')
   }
 

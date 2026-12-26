@@ -1,4 +1,4 @@
-import { isLang, type Lang } from '../i18n/index.ts'
+import { isLang, locale, type Lang } from '../i18n/index.ts'
 
 /** Cookie with the language that the visitor chose. */
 export const LANG_COOKIE = 'lang'
@@ -12,15 +12,16 @@ export function preferredLang(chosen: string | undefined, accepted: string | nul
     return chosen
   }
 
-  const first = accepted?.split(',')[0]?.trim().toLowerCase()
-
-  return !first || first.startsWith('*') || first.startsWith('it') ? 'it' : 'en'
+  return locale.detect(accepted, 'en')
 }
 
+/** Localized home route. */
 export const homePath = (lang: Lang) => (lang === 'it' ? '/' : '/en')
+/** Localized map route. */
 export const explorePath = (lang: Lang) => (lang === 'it' ? '/esplora' : '/en/explore')
 /** True on the page of the map, in both languages. */
 export const isExplore = (path: string) => path === explorePath('it') || path === explorePath('en')
+/** Localized privacy route. */
 export const privacyPath = (lang: Lang) => (lang === 'it' ? '/privacy' : '/en/privacy')
 /** The file that the host sends for an address without a page. */
 export const missingPath = (lang: Lang) => (lang === 'it' ? '/404' : '/en/404')

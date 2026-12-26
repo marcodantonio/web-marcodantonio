@@ -1,0 +1,18 @@
+{
+  "include": "tests/*.test.ts",
+  "suites": [
+    {
+      "label": "worker",
+      "pattern": "tests/api.test.ts",
+      "project": "worker",
+      "worker": true
+    },
+    {
+      "label": "site",
+      "pattern": "tests/*.test.ts",
+      "project": "site",
+      "worker": false
+    }
+  ],
+  "gates": []
+}

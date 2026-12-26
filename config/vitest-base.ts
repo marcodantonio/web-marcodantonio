@@ -7,7 +7,7 @@ export const vitestBase = {
     allowOnly: false,
     coverage: {
       provider: 'istanbul',
-      reporter: ['text-summary', 'json-summary', 'lcov', 'cobertura'],
+      reporter: ['text-summary', 'json-summary', 'json', 'lcov', 'cobertura'],
     },
   },
 } satisfies ViteUserConfig

@@ -86,7 +86,7 @@ export function joinCrowd(request: Request, env: Env): Response | Promise<Respon
     return refuse(426)
   }
 
-  if (!isSameOrigin(headers)) {
+  if (!isSameOrigin(headers, request.url)) {
     return refuse(403)
   }
 

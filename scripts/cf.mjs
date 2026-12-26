@@ -1,3 +1,4 @@
+import { d1MigrationArgs } from './ci/d1-migrations.mjs'
 import process from 'node:process'
 import { runCf } from './ci/cf-command.mjs'
 import { resolveDatabase } from './ci/check-cloudflare-config.mjs'
@@ -11,7 +12,7 @@ export function migrationArgs(target) {
     throw new Error('D1 target must be local or production')
   }
 
-  return ['d1', 'migrations', 'apply', database, '--dir', 'migrations', ...(target === 'local' ? ['--local'] : [])]
+  return d1MigrationArgs(database, target)
 }
 
 /** Apply the checked-in migrations to one explicit target. */

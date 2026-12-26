@@ -1,4 +1,6 @@
-import { apiError } from '../lib/api-error'
+import { logFailure } from '../lib/safe-log'
+import { failure, json } from '../lib/http-response'
+import { readJsonObject } from '../lib/bounded-input'
 import { dictionary, type ErrorCode, isLang, type Lang } from '@/i18n'
 import { projectTags, siteProfile, skillGroups, socialLinks } from '@/site'
 import { generatedCvText } from './cv-text'
@@ -167,11 +169,7 @@ async function answerQuestion(question: string, lang: Lang, AI: Env['AI']): Prom
   }
 }
 
-function refuse(code: ErrorCode, status: number, headers: HeadersInit = {}) {
-  const failure = apiError(status, { code })
-
-  return Response.json({ error: failure.error.code }, { status: failure.status, headers })
-}
+const refuse = (code: ErrorCode, status: number, headers?: HeadersInit) => failure(code, status, headers)
 
 /** The chat about Marco. */
 export async function askPersonAI(request: Request, env: Env): Promise<Response> {
@@ -191,13 +189,13 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
       return refuse('limit', 429, { 'Retry-After': String(retryAfterSeconds) })
     }
 
-    const body: unknown = await request.json().catch(() => null)
+    const body = await readJsonObject(request, 32 * 1024)
 
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    if (!body) {
       return refuse('invalid', 400)
     }
 
-    const { question, lang, turnstileToken } = body as Record<string, unknown>
+    const { question, lang, turnstileToken } = body
 
     if (!(await verifyTurnstile(turnstileToken, env))) {
       return refuse('security', 403)
@@ -209,9 +207,9 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
 
     const result = await answerQuestion(question, isLang(lang) ? lang : 'it', env.AI)
 
-    return result.answer ? Response.json(result) : refuse('failed', 500)
-  } catch (error) {
-    console.error('personai: request failed', error)
+    return result.answer ? json(result) : refuse('failed', 500)
+  } catch {
+    logFailure('personai: request failed')
 
     return refuse('failed', 500)
   }

@@ -1,3 +1,5 @@
+@import './interaction-base.css';
+
 /* The one-page site: one 3D stage behind seven chapters. */
 
 /* Registered, so a chapter or theme change fades every color together. */
@@ -6,6 +8,9 @@
 @property --signal { syntax: "<color>"; inherits: true; initial-value: #9db4ff; }
 
 :root {
+  --focus-color: var(--signal);
+  --focus-width: 3px;
+  --focus-offset: 4px;
   /* The colors of the home chapter, until the stage paints its own. */
   --ground: #c3edfa;
   --ink: #14162b;
@@ -40,7 +45,6 @@ body {
 
 ::selection { background: var(--ink); color: var(--ground); }
 
-:is(a, button, input, textarea):focus-visible { outline: 3px solid var(--signal); outline-offset: 4px; }
 
 [data-part="stage"] {
   position: fixed;

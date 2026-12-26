@@ -19,7 +19,7 @@ import type { MissionId } from '@/features/explore/lib/missions'
 import type { Game } from '@/features/explore/lib/scores'
 import { PLACES, type PlaceId } from '@/features/explore/lib/world'
 import { useMotionSetting } from '@/hooks/use-motion-setting'
-import { prefersReducedMotion } from '@/lib/motion'
+import { watchThreeCanvas } from '@/lib/three-lifecycle'
 import { INK, PALETTES, type Chapter } from '@/features/stage/lib/palette'
 
 /** Each place has the page colors of a chapter. */
@@ -82,7 +82,15 @@ export default function Explore() {
       return
     }
 
-    let cancelled = false
+    const fallback = () => {
+      director.onLeave(null)
+      engineRef.current?.dispose()
+      engineRef.current = null
+      setState('off')
+      director.open(() => undefined)
+    }
+
+    const life = watchThreeCanvas(canvas, fallback)
 
     import('@/features/explore/lib/engine')
       .then(({ createExplorer }) =>
@@ -93,7 +101,7 @@ export default function Explore() {
           arrow,
           flag,
           labels: Array.from(labels.children) as HTMLElement[],
-          still: prefersReducedMotion(),
+          still: life.motion.matches,
           // The last part is for the first drawing.
           onLoad: (part) => director.report(part * 0.92),
           quiet: director.quiet,
@@ -113,7 +121,7 @@ export default function Explore() {
         })
       )
       .then((engine) => {
-        if (cancelled) {
+        if (life.signal.aborted) {
           return engine.dispose()
         }
 
@@ -124,14 +132,14 @@ export default function Explore() {
         director.open(engine.start)
       })
       .catch(() => {
-        if (!cancelled) {
-          setState('off')
-          director.open(() => undefined)
+        if (!life.signal.aborted) {
+          life.dispose()
+          fallback()
         }
       })
 
     return () => {
-      cancelled = true
+      life.dispose()
       director.onLeave(null)
       engineRef.current?.dispose()
       engineRef.current = null

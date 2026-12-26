@@ -23,14 +23,14 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:tooling": "node --test \"scripts/ci/*.test.mjs\"",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "node scripts/ci/coverage-runner.mjs",
     "test:e2e": "playwright test",
     "stack:check": "node scripts/ci/check-stack.mjs",
     "secrets:tracked:check": "node scripts/ci/check-tracked-secrets.mjs",
     "audit:dependencies": "npm audit --audit-level=moderate",
     "bundle:check": "node scripts/ci/enforce-bundle-gate.mjs",
-    "verify:docs": "git diff --check && git diff --cached --check",
-    "verify:test": "npm run test:coverage",
+    "verify:docs": "node scripts/ci/check-docs.mjs && git diff --check && git diff --cached --check",
+    "verify:test": "node scripts/ci/coverage-runner.mjs --gate",
     "check": "npm run stack:check && npm run secrets:tracked:check && npm run verify:docs && npm run test:tooling && npm run audit:dependencies && npm run audit:outbound-fetch:check && npm run cloudflare:config:check && npm run format:check && npm run typegen && npm run lint:code && npm run typecheck:code && npm run typecheck:tests && npm run build && npm run bundle:check && npm run verify:test && npm run worker:smoke",
     "verify:local": "npm run check && npm run test:e2e",
     "deploy": "node scripts/publish.mjs",
@@ -46,7 +46,8 @@
     "db:restore:check": "node scripts/ci/d1-restore.mjs",
     "db:migrate:local": "node scripts/cf.mjs",
     "db:backup": "node scripts/backup.mjs",
-    "deploy:check": "npm run cloudflare:config:check"
+    "deploy:check": "npm run cloudflare:config:check",
+    "db:prune": "node scripts/ci/d1-prune.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",

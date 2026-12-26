@@ -1,27 +1,10 @@
 import { execFileSync } from 'node:child_process'
 import process from 'node:process'
-import { releaseOptions } from './ci/web-options.mjs'
+import { publish } from './ci/publish.mjs'
 import { migrate } from './cf.mjs'
 import { runCf } from './ci/cf-command.mjs'
 
-/** The dry run builds locally and never touches the production database or live routes. */
-export async function publish(args, actions) {
-  const { dryRun } = releaseOptions(args, false)
-
-  if (!dryRun) {
-    await actions.prepare()
-    actions.migrate('production')
-  }
-
-  actions.runCf(['deploy', '--no-provision', ...(dryRun ? ['--dry-run'] : [])], {
-    stdio: 'inherit',
-    timeoutMs: 300_000,
-  })
-
-  if (!dryRun) {
-    await actions.check()
-  }
-}
+export { publish }
 
 if (import.meta.main) {
   await publish(process.argv.slice(2), {

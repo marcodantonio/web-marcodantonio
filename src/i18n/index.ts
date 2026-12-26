@@ -7,8 +7,11 @@ import type { PlaceId } from '../features/explore/lib/world.ts'
 import { createCatalog } from './catalog.ts'
 import { en, homeSeo as enSeo } from './en.ts'
 import { it, homeSeo as itSeo } from './it.ts'
+import { createLocale } from './locale.ts'
 
-export type Lang = 'it' | 'en'
+/** Site language preferences and Intl formatters. */
+export const locale = createLocale(['it', 'en'], 'it')
+export type Lang = (typeof locale.languages)[number]
 /** What can go wrong. The server sends the code, and the page shows the text of its language. */
 export type ErrorCode = 'security' | 'limit' | 'invalid' | 'failed' | 'offline'
 
@@ -138,4 +141,4 @@ export const dictionary: Record<Lang, Copy> = {
 export const getHomeSeo = (lang: Lang) => catalog(lang).seo
 
 /** Validate a language from a cookie or request before looking up its copy. */
-export const isLang = (value: unknown): value is Lang => value === 'it' || value === 'en'
+export const isLang = locale.isLocale

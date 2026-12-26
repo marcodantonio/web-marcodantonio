@@ -316,6 +316,7 @@ test.each([undefined, 'Contact <contact@example.test>'])(
       to: siteProfile.email,
       subject: `New message from ${contact.senderEmail}`,
       reply_to: contact.senderEmail,
+      text: `From: ${contact.senderEmail}\n\n${contact.message}`,
       html: expect.stringMatching(
         /o&#039;brien@example\.test[\s\S]*&lt;b&gt;&quot;Hi&quot;&lt;\/b&gt; &amp; you<br>Next<br>Last/
       ),
@@ -861,4 +862,11 @@ test('the Worker accepts a request that rejects provider redirects', () => {
   const request = new Request('https://provider.example/verify', { method: 'POST', redirect: 'error' })
 
   expect(request.redirect).toBe('error')
+})
+
+test('returns public liveness without reflecting request data', async () => {
+  const response = await call('/api/health?token=hidden')
+  expect(response.status).toBe(200)
+  expect(response.headers.get('cache-control')).toBe('no-store')
+  expect(await response.json()).toStrictEqual({ ok: true, timestamp: expect.any(String) })
 })

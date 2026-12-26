@@ -53,8 +53,11 @@ Local development and tests:
 - `scripts/dev.mjs` validates the optional port before running local D1 migrations and starting the Worker. See [Main commands](../README.md#main-commands).
 - `config/vitest-base.ts` disables automatic environment file loading and focused tests. `config/playwright-base.ts` configures Chrome and a dedicated loopback preview. `tests/e2e/axe.ts` checks whole pages or selected regions.
 
+- `scripts/ci/coverage-runner.mjs` reads the Worker and site suites from `scripts/ci/coverage-policy.json`. See [Stack and D1 checks](../README.md#stack-and-d1-checks) for private backup retention.
+
 Server:
 
+- `worker/api.ts` uses `worker/lib/health.ts` and `worker/lib/http-security.ts` for health checks and response headers. Explore requests use `src/lib/http-client.ts` for timeouts.
 - `worker/index.ts` is the entry. `worker/api.ts` lists the addresses that the server answers. All other addresses are files.
 - `contact.ts` calls the Resend API with `fetch`. `mail-contract.ts` requires a nonblank Resend `id` after a successful HTTP response. Local capture returns a simulated result.
 - `personai.ts` is the chat. `scores.ts` holds the lists of the games. `visits.ts` saves statistics after consent and deletes them. `cv.ts` gives the CV when GitHub does not. `crowd.ts` is the live connection of the map.

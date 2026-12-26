@@ -1,5 +1,12 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { DARK_QUERY, resolveTheme, THEME_KEY, type Theme, type ThemePreference } from '@/lib/theme'
+import { resolveTheme, THEME_KEY, type Theme, type ThemePreference } from '@/lib/theme'
+import {
+  explicitTheme,
+  preferenceStorage,
+  systemDark,
+  watchStoredTheme,
+  watchSystemTheme,
+} from '@/lib/theme-preference'
 
 type ThemeContextType = {
   /** The theme on screen. */
@@ -14,45 +21,33 @@ type ThemeContextType = {
 const ThemeContext = createContext<ThemeContextType | null>(null)
 const CHANGE = 'theme:change'
 
-function readPreference(): ThemePreference {
-  try {
-    const stored = window.localStorage.getItem(THEME_KEY)
+let temporary: ThemePreference | undefined
 
-    return stored === 'light' || stored === 'dark' ? stored : 'auto'
-  } catch {
-    return 'auto'
-  }
+function readPreference(): ThemePreference {
+  return temporary ?? explicitTheme(preferenceStorage.get(THEME_KEY)) ?? 'auto'
 }
 
 function subscribe(onChange: () => void) {
-  const media = window.matchMedia(DARK_QUERY)
-
-  media.addEventListener('change', onChange)
+  const detach = watchStoredTheme(() => {
+    temporary = undefined
+    onChange()
+  })
   window.addEventListener(CHANGE, onChange)
-  window.addEventListener('storage', onChange)
 
   return () => {
-    media.removeEventListener('change', onChange)
+    detach()
     window.removeEventListener(CHANGE, onChange)
-    window.removeEventListener('storage', onChange)
   }
 }
 
-const systemDark = () => window.matchMedia(DARK_QUERY).matches
-
 function setPreference(next: ThemePreference) {
-  try {
-    window.localStorage.setItem(THEME_KEY, next)
-  } catch {
-    // Without storage the choice cannot outlive this call, so "auto" stays.
-  }
-
+  temporary = preferenceStorage.set(THEME_KEY, next) ? undefined : next
   window.dispatchEvent(new Event(CHANGE))
 }
 
 export default function ThemeContextProvider({ children }: { children: ReactNode }) {
   const preference = useSyncExternalStore(subscribe, readPreference, () => 'auto' as const)
-  const dark = useSyncExternalStore(subscribe, systemDark, () => true)
+  const dark = useSyncExternalStore(watchSystemTheme, systemDark, () => true)
   const [lent, lend] = useState<Theme | null>(null)
   const theme = (preference === 'auto' && lent) || resolveTheme(preference, dark)
 

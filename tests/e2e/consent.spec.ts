@@ -1,3 +1,4 @@
+import { mockVisits } from './browser-fixtures.ts'
 import { expectAccessible } from './axe.ts'
 import { dictionary } from '../../src/i18n'
 import { privacyPath } from '../../src/lib/locale'
@@ -12,26 +13,9 @@ for (const lang of ['it', 'en'] as const) {
     baseURL,
   }) => {
     const { consent } = dictionary[lang]
-    const methods: string[] = []
 
     await context.addCookies([{ name: 'consent', value: 'yes', url: baseURL ?? '' }])
-    await context.route('**/*', async (route) => {
-      const request = route.request()
-      const url = new URL(request.url())
-
-      if (url.origin === baseURL && url.pathname === '/api/visits') {
-        methods.push(request.method())
-
-        return route.fulfill({ status: 204 })
-      }
-
-      if (url.origin === baseURL && request.method() === 'GET' && !url.pathname.startsWith('/api/')) {
-        return route.continue()
-      }
-
-      await route.abort()
-      throw new Error(`Unexpected ${request.method()} request to ${url.pathname}`)
-    })
+    const methods = await mockVisits(context, baseURL)
 
     // Freeze before navigation so hydration and actionability checks cannot consume the delay.
     await page.clock.install()
