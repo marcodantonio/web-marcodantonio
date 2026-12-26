@@ -1,3 +1,4 @@
+import { normalizeTurnstileToken } from '../../src/lib/turnstile-token'
 import { siteverifyRequest } from './turnstile-request'
 
 /** Public Cloudflare test secret: it accepts the tokens of the test site key. Development only. */
@@ -7,8 +8,10 @@ const TEST_SECRET = '1x0000000000000000000000000000000AA'
  * Validates a Cloudflare Turnstile token server-side.
  * Returns true if valid, false otherwise.
  */
-export async function verifyTurnstile(token: unknown, env: Env): Promise<boolean> {
-  if (typeof token !== 'string' || !token.trim()) {
+export async function verifyTurnstile(value: unknown, env: Env): Promise<boolean> {
+  const token = normalizeTurnstileToken(value)
+
+  if (!token) {
     return false
   }
 

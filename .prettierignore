@@ -11,3 +11,4 @@ package-lock.json
 worker/modules/cv-text.ts
 .tokensave
 .playwright
+/graphify-out/

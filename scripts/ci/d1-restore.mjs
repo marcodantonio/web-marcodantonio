@@ -22,8 +22,11 @@ function load(db, files) {
   db.exec('PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF')
   // SQLite also authorizes VACUUM INTO as ATTACH. No SQL-controlled file names.
   db.setAuthorizer((action, name, argument, database) => {
+    // ALTER TABLE RENAME checks and updates this catalog even when temp is empty.
+    const internalCatalog =
+      name === 'sqlite_temp_master' && (action === constants.SQLITE_READ || action === constants.SQLITE_UPDATE)
     const denied =
-      database === 'temp' ||
+      (database === 'temp' && !internalCatalog) ||
       forbidden.has(action) ||
       (action === constants.SQLITE_PRAGMA && !pragmas.has(name?.toLowerCase() ?? '')) ||
       (action === constants.SQLITE_FUNCTION && argument?.toLowerCase() === 'load_extension')

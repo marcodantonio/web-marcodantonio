@@ -5,10 +5,6 @@ const { port, baseURL, use } = localBrowser()
 
 export default defineConfig({
   ...playwrightBase,
-  fullyParallel: true,
-  workers: 4,
-  timeout: 45_000,
-  expect: { timeout: 20_000 },
   use: {
     ...use,
     // The language of the browser must not send "/" to "/en".

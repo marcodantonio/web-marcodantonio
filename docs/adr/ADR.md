@@ -8,6 +8,7 @@ this directory are the source of truth; this index is generated from them by
 
 | #                                                                                        | Title                                                                      | Date       | Status   | Tags              |
 | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------- | -------- | ----------------- |
+| [006](006-separate-web-configuration-from-common-validation.md)                          | Separate web configuration from common validation                          | 2026-12-26 | accepted | architecture, web |
 | [005](005-keep-web-behavior-and-local-verification-consistent.md)                        | Keep web behavior and local verification consistent                        | 2026-12-26 | accepted | architecture, web |
 | [004](004-verify-web-contracts-across-independent-releases.md)                           | Verify web contracts across independent releases                           | 2026-12-26 | accepted | architecture, web |
 | [003](003-keep-portfolio-translations-and-page-metadata-in-the-same-language.md)         | Keep portfolio translations and page metadata in the same language         | 2026-12-26 | accepted | architecture, web |
@@ -21,6 +22,7 @@ file. Where a line stops short the rest is in the ADR.
 
 | ADR                                                                                      | Decision                                                                                                                                | Consequence                                                                              |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [006](006-separate-web-configuration-from-common-validation.md)                          | Apply the common request limits, log sanitization and browser settings through local adapters.                                          | Each project retains its release workflow.                                               |
 | [005](005-keep-web-behavior-and-local-verification-consistent.md)                        | Check shared modules for equality in each checkout.                                                                                     | Every release must pass the complete local suite.                                        |
 | [004](004-verify-web-contracts-across-independent-releases.md)                           | Keep the cross-project modules in each web checkout.                                                                                    | Each repository remains independently buildable.                                         |
 | [003](003-keep-portfolio-translations-and-page-metadata-in-the-same-language.md)         | Resolve typed Italian and English resources with i18next.                                                                               | Changing the language updates the title, canonical URL, social preview and profile data. |
@@ -34,6 +36,7 @@ theme it carries, and the early ADRs that predate the tag field are listed last.
 
 ### architecture
 
+- [006](006-separate-web-configuration-from-common-validation.md) Separate web configuration from common validation
 - [005](005-keep-web-behavior-and-local-verification-consistent.md) Keep web behavior and local verification consistent
 - [004](004-verify-web-contracts-across-independent-releases.md) Verify web contracts across independent releases
 - [003](003-keep-portfolio-translations-and-page-metadata-in-the-same-language.md) Keep portfolio translations and page metadata in the same language
@@ -42,6 +45,7 @@ theme it carries, and the early ADRs that predate the tag field are listed last.
 
 ### web
 
+- [006](006-separate-web-configuration-from-common-validation.md) Separate web configuration from common validation
 - [005](005-keep-web-behavior-and-local-verification-consistent.md) Keep web behavior and local verification consistent
 - [004](004-verify-web-contracts-across-independent-releases.md) Verify web contracts across independent releases
 - [003](003-keep-portfolio-translations-and-page-metadata-in-the-same-language.md) Keep portfolio translations and page metadata in the same language

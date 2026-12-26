@@ -1,3 +1,4 @@
+import { inputLimit } from './input-limit'
 import { decodeJson } from './json-input'
 
 const jsonObjectSchema = {
@@ -14,7 +15,9 @@ const jsonObjectSchema = {
 
 /** Stop reading at the byte ceiling even when Content-Length is missing or inaccurate. */
 export async function readJsonObject(request: Request, maxBytes: number): Promise<Record<string, unknown> | undefined> {
-  if (!request.body || Number(request.headers.get('Content-Length')) > maxBytes) {
+  const limit = inputLimit(maxBytes, request.headers.get('Content-Length'))
+
+  if (!request.body || limit.oversized) {
     return
   }
 
@@ -30,7 +33,7 @@ export async function readJsonObject(request: Request, maxBytes: number): Promis
         break
       }
 
-      if (size + chunk.value.byteLength > maxBytes) {
+      if (!limit.accept(chunk.value)) {
         await reader.cancel()
 
         return

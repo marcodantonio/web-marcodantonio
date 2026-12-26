@@ -1,4 +1,4 @@
-import { apiError } from './api-error'
+import { compactError } from './http-adapters'
 
 /** Private JSON replies retain caller headers, including cookies and retry hints. */
 export function json(body: unknown, status = 200, headers?: HeadersInit) {
@@ -10,7 +10,7 @@ export function json(body: unknown, status = 200, headers?: HeadersInit) {
 
 /** Expose only the code on endpoints with a compact error body. */
 export function failure(code: string, status: number, headers?: HeadersInit) {
-  const response = apiError(status, { code })
+  const response = compactError(status, code)
 
-  return json({ error: response.error.code }, response.status, headers)
+  return json(response.body, response.status, headers)
 }

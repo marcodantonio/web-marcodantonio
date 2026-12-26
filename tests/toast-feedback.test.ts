@@ -18,3 +18,9 @@ test.each(['success', 'info', 'error'] as const)('delivers one localized %s noti
   notify(kind, message)
   expect(toast.getToasts()).toMatchObject([{ type: kind, title: message }])
 })
+
+test('blank updates never create empty notifications', () => {
+  notify('info', '')
+  notify('error', '  ')
+  expect(toast.getToasts()).toHaveLength(0)
+})

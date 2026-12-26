@@ -2,6 +2,8 @@
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "forceConsistentCasingInFileNames": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,

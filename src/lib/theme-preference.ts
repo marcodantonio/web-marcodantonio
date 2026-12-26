@@ -42,9 +42,10 @@ export function systemDark() {
 /** Observe the same media query until the caller unsubscribes. */
 export function watchSystemTheme(onChange: () => void) {
   const media = systemQuery()
-  media?.addEventListener('change', onChange)
 
-  return () => media?.removeEventListener('change', onChange)
+  media?.addEventListener?.('change', onChange)
+
+  return () => media?.removeEventListener?.('change', onChange)
 }
 
 /** Follow local theme writes and clears from other tabs without writing back. */

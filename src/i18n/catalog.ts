@@ -1,5 +1,8 @@
 import { createInstance, type ResourceLanguage } from 'i18next'
 
+type TranslationValue = string | readonly TranslationValue[] | TranslationResource
+type TranslationResource = { readonly [key: string]: TranslationValue }
+
 function translationBundle<T extends object>(translation: T) {
   return { translation }
 }
@@ -23,25 +26,34 @@ function createResolver<L extends string, T extends object>(
     throw new RangeError(options.empty)
   }
 
-  const resources = Object.fromEntries(
-    supportedLngs.map((language) => [language, translationBundle(resource(languages[language as L]))])
-  )
-  const engine = createInstance()
-  void engine.init({
-    initAsync: false,
-    resources,
-    supportedLngs,
-    lng: first,
-    fallbackLng: false,
-    interpolation: {
-      escapeValue: false,
-      skipOnVariables: true,
-      ...(options.defaults && { prefix: '{', suffix: '}', defaultVariables: options.defaults }),
-    },
-  })
+  function initialize(language: L) {
+    const engine = createInstance()
+    void engine.init({
+      initAsync: false,
+      resources: {},
+      supportedLngs,
+      lng: language,
+      fallbackLng: false,
+      interpolation: {
+        escapeValue: false,
+        skipOnVariables: true,
+        ...(options.defaults && { prefix: '{', suffix: '}', defaultVariables: options.defaults }),
+      },
+    })
+
+    return engine
+  }
+
+  let engine: ReturnType<typeof createInstance> | undefined
 
   return (language: L) => {
     checkLanguage(languages, language, options.unsupported)
+
+    engine ??= initialize(language)
+
+    if (!engine.hasResourceBundle(language, 'translation')) {
+      engine.addResourceBundle(language, 'translation', resource(languages[language]))
+    }
 
     return engine.getFixedT(language)
   }
@@ -56,7 +68,7 @@ export function serverCatalog<L extends string>(languages: Record<L, ResourceLan
 }
 
 /** Resolve a typed catalog synchronously from bundled resources. */
-export function createCatalog<L extends string, T extends object>(
+export function createCatalog<L extends string, T extends TranslationResource>(
   languages: Record<L, T>,
   defaults?: Record<string, string>
 ): (language: L) => T {
@@ -83,10 +95,21 @@ export function createCatalog<L extends string, T extends object>(
 }
 
 /** Load one language on demand for an existing i18next instance. */
-export function createCatalogLoader<L extends string, T extends object>(loaders: Record<L, () => Promise<T>>) {
+export function createCatalogLoader<L extends string, T extends TranslationResource>(
+  loaders: Record<L, () => Promise<T>>
+) {
+  const pending = new Map<L, Promise<T>>()
+
   return async (language: L) => {
     checkLanguage(loaders, language, 'Unsupported catalog language')
 
-    return translationBundle(await loaders[language]())
+    let request = pending.get(language)
+
+    if (!request) {
+      request = loaders[language]().finally(() => pending.delete(language))
+      pending.set(language, request)
+    }
+
+    return translationBundle(await request)
   }
 }

@@ -45,6 +45,7 @@
     "cloudflare:config:check": "node scripts/ci/check-cloudflare-config.mjs",
     "db:restore:check": "node scripts/ci/d1-restore.mjs",
     "db:migrate:local": "node scripts/cf.mjs",
+    "d1:preflight:local": "node scripts/d1-preflight.mjs",
     "db:backup": "node scripts/backup.mjs",
     "deploy:check": "npm run cloudflare:config:check",
     "db:prune": "node scripts/ci/d1-prune.mjs"

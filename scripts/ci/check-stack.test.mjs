@@ -96,6 +96,7 @@ test('rejects partial test suites, empty bundle checks, no coverage and repeated
     ['stack:check', 'node --version'],
     ['typecheck:tooling', 'node --version'],
     ['typecheck:code', 'tsc --noEmit'],
+    ['d1:preflight:local', 'node wrong.mjs'],
     ['test:tooling', 'node --test scripts/ci/check-stack.test.mjs'],
     ['bundle:check', 'node --version'],
     ['verify:test', 'npm test'],
@@ -173,9 +174,11 @@ test('checks optional shared files only between sites using the corresponding to
   const local = { name: 'site', manifest: { dependencies: {}, devDependencies: {} }, read: (path) => path }
 
   for (const [section, tool, expected] of [
+    ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/generate-openapi.mjs'],
     ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/validate-openapi.mjs'],
     ['dependencies', 'astro', 'scripts/ci/astro-fetch.mjs'],
     ['dependencies', 'radix-ui', 'src/components/ui/label.tsx'],
+    ['dependencies', 'radix-ui', 'src/components/ui/badge-parts.ts'],
   ]) {
     const manifest = { ...local.manifest, [section]: { [tool]: '1.0.0' } }
     const first = { ...local, name: 'first', manifest }
@@ -192,11 +195,29 @@ test('checks optional shared files only between sites using the corresponding to
   }
 })
 
-test('compares the outbound request analyzer as well as its behavior tests', () => {
-  for (const changed of ['outbound-fetch-ast.mjs', 'outbound-fetch-ast.test.mjs']) {
+test('projects importing clsx declare it directly alongside Radix', () => {
+  const local = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+
+  if (local.dependencies?.['radix-ui']) {
+    assert.ok(local.dependencies.clsx)
+    assert.equal(local.dependencies['class-variance-authority'], undefined)
+  }
+})
+
+test('checks common tooling and release scripts for drift', () => {
+  for (const changed of [
+    'outbound-fetch-ast.mjs',
+    'outbound-fetch-ast.test.mjs',
+    'cloudflare-release.mjs',
+    'd1-preflight.mjs',
+    'eslint-typescript.test.mjs',
+  ]) {
     const one = { name: 'one', read: (path) => path }
     const two = { name: 'two', read: (path) => path + (path.endsWith(changed) ? 'edited' : '') }
-    assert.throws(() => checkWebFiles([one, two]), /outbound-fetch-ast/u)
+    assert.throws(
+      () => checkWebFiles([one, two]),
+      (error) => error.message.includes(changed)
+    )
   }
 })
 

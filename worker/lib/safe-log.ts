@@ -22,8 +22,19 @@ export function sanitizeLogMessage(message: string): string {
   )
 }
 
+/** Sanitize the message before formatting. Adapters supply only allowlisted or sanitized fields. */
+export function applicationLog(
+  level: 'info' | 'warn' | 'error',
+  message: string,
+  format: (safeMessage: string) => [string] | [string, unknown]
+) {
+  const output = console
+  output[level === 'info' ? 'log' : level](...format(sanitizeLogMessage(message)))
+}
+
 /** Emit fixed labels only. Never pass a caught exception or a response body. */
 export function logFailure(operation: string, ...category: [] | [string]) {
-  const output = console
-  output.error(sanitizeLogMessage(operation), ...category.map(sanitizeLogMessage))
+  applicationLog('error', operation, (message) =>
+    category.length ? [message, sanitizeLogMessage(category[0])] : [message]
+  )
 }

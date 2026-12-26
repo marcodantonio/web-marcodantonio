@@ -67,3 +67,13 @@ test('listens only to local theme changes, clears and system changes, then detac
   expect(media.removeEventListener).toHaveBeenCalledWith('change', changed)
   expect(browser.removeEventListener).toHaveBeenCalledWith('storage', listener)
 })
+
+test('reads the system color without invoking deprecated listener APIs', () => {
+  const media = { matches: true, addListener: vi.fn(), removeListener: vi.fn() }
+  vi.stubGlobal('window', { matchMedia: () => media })
+  expect(systemDark()).toBe(true)
+  const stop = watchSystemTheme(vi.fn())
+  stop()
+  expect(media.addListener).not.toHaveBeenCalled()
+  expect(media.removeListener).not.toHaveBeenCalled()
+})

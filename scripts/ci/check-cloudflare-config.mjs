@@ -1,3 +1,4 @@
+import { preflight, previewsDisabled } from './cloudflare-release.mjs'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync, constants } from 'node:sqlite'
@@ -27,8 +28,7 @@ export function resolveDatabase(config = cloudflareConfig) {
   if (
     worker?.name !== workerName ||
     worker.entrypoint !== './worker/index.ts' ||
-    worker.workersDev !== false ||
-    worker.previewUrls !== false ||
+    !previewsDisabled(worker) ||
     !Array.isArray(worker.domains) ||
     worker.domains.length !== domains.length ||
     !domains.length ||
@@ -56,7 +56,10 @@ export function resolveDatabase(config = cloudflareConfig) {
     throw new Error(`Invalid D1 binding ${binding}. Expected a name and a database UUID.`)
   }
 
-  return { type, name, id }
+  const database = { type, name, id }
+  preflight({ production: () => database }, 'production')
+
+  return database
 }
 
 // SQLite's foreign_key_check can miss an absent parent when the child table is empty.
