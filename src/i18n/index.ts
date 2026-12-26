@@ -4,8 +4,9 @@ import type { Action } from '../features/explore/lib/engine.ts'
 import type { MissionId } from '../features/explore/lib/missions.ts'
 import type { Game } from '../features/explore/lib/scores.ts'
 import type { PlaceId } from '../features/explore/lib/world.ts'
-import { en } from './en.ts'
-import { it } from './it.ts'
+import { createCatalog } from './catalog.ts'
+import { en, homeSeo as enSeo } from './en.ts'
+import { it, homeSeo as itSeo } from './it.ts'
 
 export type Lang = 'it' | 'en'
 /** What can go wrong. The server sends the code, and the page shows the text of its language. */
@@ -18,6 +19,7 @@ export type Copy = {
     ctaWork: string
     ctaCV: string
   }
+
   about: { title: string; bio: string[] }
   skills: { title: string; categories: Record<string, string> }
   projects: {
@@ -26,6 +28,7 @@ export type Copy = {
     output: string
     items: Array<{ title: string; short: string; description: string; role: string; output: string }>
   }
+
   path: { title: string; items: Record<TrackId, { when: string; title: string; where: string; text: string }> }
   stage: { word: string; thanks: string }
   controls: {
@@ -37,6 +40,7 @@ export type Copy = {
     theme: string
     themes: { auto: string; light: string; dark: string }
   }
+
   detector: {
     link: string
     button: string
@@ -50,6 +54,7 @@ export type Copy = {
     drone: string
     parrot: string
   }
+
   ask: { title: string; sub: string; placeholder: string; chips: string[]; send: string }
   coins: { goal: string; done: string }
   taste: { title: string; note: string; tags: string[]; items: string[] }
@@ -63,6 +68,7 @@ export type Copy = {
     sending: string
     sent: string
   }
+
   errors: Record<ErrorCode, string>
   /** `spot` names the building, `text` says what it stands for. */
   explore: {
@@ -99,18 +105,37 @@ export type Copy = {
       more: string
       items: Record<MissionId, { name: string; steps: string[] }>
     }
+
     photo: Record<'title' | 'hint' | 'take' | 'leave' | 'ready' | 'save' | 'share' | 'again' | 'picture', string>
     sound: string
     crowd: string
     scores: Record<Game | 'rounds' | 'empty' | 'off' | 'name' | 'save' | 'saved' | 'refused' | 'again', string>
     places: Record<PlaceId, { name: string; spot: string; text: string }>
   }
+
   missing: { title: string; sub: string; home: string }
   crash: { title: string; sub: string; retry: string }
   consent: { title: string; text: string; yes: string; no: string; now: Record<'yes' | 'no', string>; settings: string }
   privacy: { title: string; sub: string; link: string; parts: Array<{ title: string; lines: string[] }> }
 }
 
-export const dictionary: Record<Lang, Copy> = { it, en }
+const catalog = createCatalog({
+  it: { copy: it, seo: itSeo },
+  en: { copy: en, seo: enSeo },
+})
 
+/** Resolve only the requested language. The animation and visit labels use just the page copy. */
+export const dictionary: Record<Lang, Copy> = {
+  get it() {
+    return catalog('it').copy
+  },
+  get en() {
+    return catalog('en').copy
+  },
+}
+
+/** Text for the home page head, social preview and structured data. */
+export const getHomeSeo = (lang: Lang) => catalog(lang).seo
+
+/** Validate a language from a cookie or request before looking up its copy. */
 export const isLang = (value: unknown): value is Lang => value === 'it' || value === 'en'

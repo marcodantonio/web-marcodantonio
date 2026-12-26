@@ -18,7 +18,7 @@ This repository keeps the code for each topic together.
 - `src/pages/`: one file for each address. `src/layouts/`: the frame of a page.
 - `src/features/<topic>/`: all the interface of a topic.
 - `src/components/`: only parts that every topic uses. `src/islands/`: the React entry of each page.
-- `src/i18n/`: texts. `src/lib/`: code without interface. `src/styles/`: global CSS.
+- `src/i18n/` contains the Italian and English i18next resources used in static pages, React and the Worker. `src/lib/`: code without interface. `src/styles/`: global CSS.
 - `worker/modules/<topic>`: all the server code of a topic. One file while it is small, a folder when it grows.
 - `worker/lib/`: server code that every topic uses.
 - File names are lowercase with hyphens.

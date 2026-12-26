@@ -1,5 +1,13 @@
 import type { Copy } from './index.ts'
 
+/** English description and alternative text for the home page preview. */
+export const homeSeo = {
+  description:
+    "Portfolio of Marco D'Antonio, software developer: web development, AI, computer vision and infrastructure. Projects, timeline and contact.",
+  imageText: "Marco D'Antonio, software developer. Portfolio with 3D shapes made of blocks.",
+}
+
+/** English page copy and source for the assistant's project descriptions. */
 export const en: Copy = {
   nav: {
     about: 'About',

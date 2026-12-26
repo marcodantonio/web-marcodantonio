@@ -9,7 +9,6 @@ import {
   useState,
 } from 'react'
 import { homePath, isExplore } from '@/lib/locale'
-import { titleOf } from '@/lib/seo'
 
 type Navigation = {
   /** Loads the page of an address early. */
@@ -47,7 +46,6 @@ export default function NavigationProvider({
   const navigation = useMemo<Navigation>(() => {
     const show = (path: string, Page?: ComponentType) => {
       shown.current = path
-      document.title = titleOf(path) ?? document.title
       setView((now) => ({ path, Page: Page ?? now.Page }))
     }
 

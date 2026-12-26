@@ -95,6 +95,18 @@ export function checkWebBaseline({ name, manifest, has }) {
     }
   }
 
+  if (!manifest.dependencies?.i18next) {
+    throw new Error(name + ': missing i18next for web translations')
+  }
+
+  if (manifest.dependencies['@simplewebauthn/browser']) {
+    for (const file of ['src/lib/webauthn-support.ts', 'src/lib/password-policy.ts']) {
+      if (!has(file)) {
+        throw new Error(name + ': missing account policy ' + file)
+      }
+    }
+  }
+
   const required = [
     '@axe-core/playwright',
     '@cloudflare/vite-plugin',
@@ -269,6 +281,10 @@ export function checkWebFiles(projects) {
   const optional = [
     'scripts/ai-workflow.mjs',
     'scripts/ci/d1-schema-sql.mjs',
+    'src/i18n/catalog.ts',
+    'tests/i18next-catalog.test.ts',
+    'tests/login-action.test.ts',
+    'src/lib/password-policy.ts',
     'src/lib/model-context.ts',
     'src/lib/turnstile-script.ts',
     'src/lib/webauthn-support.ts',

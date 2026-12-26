@@ -15,9 +15,9 @@ export default defineConfig({
       reporter: ['text-summary', 'json-summary', 'lcov', 'cobertura'],
       // Full-suite percentages rounded down. Site gains must not mask Worker regressions.
       thresholds: {
-        statements: 23,
-        branches: 25,
-        functions: 23,
+        statements: 24,
+        branches: 26,
+        functions: 24,
         lines: 22,
         'worker/**/*.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
       },
