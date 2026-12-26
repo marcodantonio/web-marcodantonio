@@ -1,3 +1,4 @@
+import { logFailure } from '../lib/safe-log'
 import { type Game, GAMES, isGame, KEPT, readScore, type Score, SHOWN } from '@/features/explore/lib/scores'
 import { consumeRateLimit, getClientFingerprint, isSameOrigin } from '../lib/security'
 
@@ -24,8 +25,8 @@ export async function readScores({ url }: Request, { VISITS }: Env) {
       .all<Score>()
 
     return Response.json({ scores: results }, { headers: { 'cache-control': 'no-store' } })
-  } catch (error) {
-    console.error('scores: read failed', error)
+  } catch {
+    logFailure('scores: read failed')
 
     return answer(503)
   }
@@ -35,7 +36,7 @@ export async function readScores({ url }: Request, { VISITS }: Env) {
 export async function saveScore(request: Request, { VISITS }: Env) {
   const { headers } = request
 
-  if (!isSameOrigin(headers)) {
+  if (!isSameOrigin(headers, request.url)) {
     return answer(403)
   }
 
@@ -63,8 +64,8 @@ export async function saveScore(request: Request, { VISITS }: Env) {
         `DELETE FROM scores WHERE game = ? AND id NOT IN (SELECT id FROM scores WHERE game = ? ${best(game)} LIMIT ?)`
       ).bind(game, game, KEPT),
     ])
-  } catch (error) {
-    console.error('scores: save failed', error)
+  } catch {
+    logFailure('scores: save failed')
 
     return answer(503)
   }

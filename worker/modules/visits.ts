@@ -1,3 +1,5 @@
+import { logFailure } from '../lib/safe-log'
+import { bindD1 } from '../lib/d1-access.ts'
 import { CONSENT_SECONDS, readChoice } from '@/lib/consent-policy'
 import { deviceOf, readBatch } from '@/lib/visits'
 import { readCookie, writeCookie } from '../lib/cookies'
@@ -80,7 +82,7 @@ export async function saveVisits(request: Request, { VISITS }: Env) {
 
   try {
     await VISITS.batch([
-      VISITS.prepare('DELETE FROM events WHERE at < ?').bind(now - KEEP_MS),
+      bindD1(VISITS, 'DELETE FROM events WHERE at < ?', [now - KEEP_MS]),
       ...events.map(({ kind, name, place, seconds }) =>
         VISITS.prepare(INSERT).bind(
           now,
@@ -99,8 +101,8 @@ export async function saveVisits(request: Request, { VISITS }: Env) {
         )
       ),
     ])
-  } catch (error) {
-    console.error('visits: save failed', error)
+  } catch {
+    logFailure('visits: save failed')
 
     return answer(503)
   }
@@ -122,10 +124,10 @@ export async function forgetVisitor(request: Request, { VISITS }: Env) {
 
   if (visitor) {
     try {
-      await VISITS.prepare('DELETE FROM events WHERE visitor = ?').bind(visitor).run()
-    } catch (error) {
+      await bindD1(VISITS, 'DELETE FROM events WHERE visitor = ?', [visitor]).run()
+    } catch {
       // The code stays, so the next try can still find the rows.
-      console.error('visits: delete failed', error)
+      logFailure('visits: delete failed')
 
       return answer(503)
     }

@@ -1,3 +1,4 @@
+import { isAllowedOrigin, requestOrigin } from './http-security'
 import { hosts } from './hosts'
 import { rateLimitAllows } from './rate-limit-decision'
 
@@ -5,7 +6,7 @@ type HeadersLike = Pick<Headers, 'get'>
 
 const isProductionBuild = import.meta.env.PROD
 
-const allowedOrigins = new Set(hosts.map((host) => `https://${host}`))
+const allowedOrigins = hosts.map((host) => `https://${host}`)
 
 function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1'
@@ -26,32 +27,15 @@ const globalState = globalThis as typeof globalThis & {
 const rateLimitStore = globalState.__portfolioRateLimitStore ?? new Map<string, RateLimitState>()
 globalState.__portfolioRateLimitStore = rateLimitStore
 
-/** Fall back to the referrer when Origin is missing. */
-export function getRequestOrigin(headersLike: HeadersLike): string | null {
-  const origin = headersLike.get('origin')?.trim()
+/** Use the referring page only when the browser omitted Origin. */
+export const getRequestOrigin = requestOrigin
 
-  if (origin) {
-    return origin
-  }
+/** Match the request scheme, host and port, including local previews. */
+export function isSameOrigin(headers: HeadersLike, requestUrl?: string): boolean {
+  const host = headers.get('host')
+  const expected = requestUrl ? new URL(requestUrl).origin : host && 'https://' + host
 
-  const referer = headersLike.get('referer')?.trim()
-
-  if (!referer) {
-    return null
-  }
-
-  try {
-    return new URL(referer).origin
-  } catch {
-    return null
-  }
-}
-
-/** True when a page of this same host sent the request. */
-export function isSameOrigin(headersLike: HeadersLike): boolean {
-  const origin = getRequestOrigin(headersLike)
-
-  return origin !== null && URL.canParse(origin) && new URL(origin).host === headersLike.get('host')
+  return !!expected && isAllowedOrigin(getRequestOrigin(headers), [expected])
 }
 
 /** Allow configured origins and local previews. */
@@ -63,11 +47,11 @@ export function isTrustedOrigin(origin: string | null, requestHost?: string | nu
   try {
     const url = new URL(origin)
 
-    if (allowedOrigins.has(url.origin)) {
+    if (isAllowedOrigin(origin, allowedOrigins)) {
       return true
     }
 
-    if (url.protocol === 'http:' && isLoopbackHost(url.hostname)) {
+    if (url.origin === origin && url.protocol === 'http:' && isLoopbackHost(url.hostname)) {
       // Loopback origins are legitimate only when the server itself runs on
       // loopback: `npm run dev` (non-production build) or a local preview
       // (production build, but the request's Host header is loopback). A real

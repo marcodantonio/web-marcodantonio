@@ -23,3 +23,16 @@ export async function submitMail<Message extends { subject: string }>(
 
   return { status: 'accepted', messageId } as const
 }
+
+/** One mailbox per local preview or test. Never retain recipient data in a global store. */
+export function createLocalMailbox<Message extends { subject: string }>() {
+  const messages: Message[] = []
+
+  return {
+    mode: 'local' as const,
+    messages,
+    capture(message: Message) {
+      messages.push(structuredClone(message))
+    },
+  }
+}

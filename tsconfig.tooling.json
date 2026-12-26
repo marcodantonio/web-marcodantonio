@@ -15,6 +15,7 @@
     "scripts/ci/check-tracked-secrets.mjs",
     "scripts/ci/check-outbound-fetch.mjs",
     "scripts/ci/d1-backup.mjs",
+    "scripts/ci/d1-migrations.mjs",
     "scripts/ci/d1-restore.mjs",
     "scripts/ci/d1-result.mjs",
     "scripts/ci/d1-sql-tokens.mjs",

@@ -43,3 +43,16 @@ test('a failed migration stops the release', async () => {
   await assert.rejects(publish([], actions), /D1 did not migrate/u)
   assert.deepEqual(actions.calls, ['prepare'])
 })
+
+test('uses the supplied deployment environment only for the CLI and waits for it', async () => {
+  const actions = observed()
+  actions.env = { SITE_URL: 'https://example.test' }
+  actions.runCf = async (args, options) => {
+    await Promise.resolve()
+    assert.ok(options.env === actions.env)
+    actions.calls.push(args)
+  }
+
+  await publish(['--target', 'production'], actions)
+  assert.deepEqual(actions.calls, ['prepare', 'production', ['deploy', '--no-provision'], 'check'])
+})

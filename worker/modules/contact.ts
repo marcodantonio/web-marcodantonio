@@ -1,3 +1,5 @@
+import { contactMail } from './mail-templates'
+import { logFailure } from '../lib/safe-log'
 import { submitMail } from './mail-contract'
 import type { ErrorCode } from '@/i18n'
 import { siteProfile } from '@/site'
@@ -6,14 +8,6 @@ import { verifyTurnstile } from '../lib/turnstile'
 import { validateString } from '../lib/validate'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const escapeHtml = (text: string) =>
-  text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;')
-
 const refuse = (error: ErrorCode, status: number) => Response.json({ error }, { status })
 
 async function sendViaResend(env: Env, senderEmail: string, message: string): Promise<boolean> {
@@ -26,13 +20,8 @@ async function sendViaResend(env: Env, senderEmail: string, message: string): Pr
   const letter = {
     from: env.CONTACT_FROM_EMAIL ?? 'Portfolio Contact <onboarding@resend.dev>',
     to: siteProfile.email,
-    subject: `New message from ${senderEmail}`,
     reply_to: senderEmail,
-    html: `
-        <p><strong>From:</strong> ${escapeHtml(senderEmail)}</p>
-        <hr />
-        <p>${escapeHtml(message).replaceAll(/\r\n?|\n/g, '<br>')}</p>
-      `,
+    ...contactMail(senderEmail, message),
   }
 
   const result = await submitMail(letter, {
@@ -100,7 +89,7 @@ export async function sendContact(request: Request, env: Env): Promise<Response>
   const accepted = await sendViaResend(env, senderEmail, message).catch(() => false)
 
   if (!accepted) {
-    console.error('contact: delivery failed')
+    logFailure('contact: delivery failed')
 
     return refuse('failed', 502)
   }

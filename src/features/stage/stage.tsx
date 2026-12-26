@@ -1,11 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '@/contexts/language-context'
 import { useTheme } from '@/contexts/theme-context'
 import { skillGroups } from '@/site'
 import { useMotionSetting } from '@/hooks/use-motion-setting'
-import { prefersReducedMotion } from '@/lib/motion'
+import { hasWebGL2, watchThreeCanvas } from '@/lib/three-lifecycle'
 import { subscribeScroll } from '@/lib/scroll-signal'
-import { has3d } from '@/features/stage/lib/device'
 import type { Stage as Engine } from '@/features/stage/lib/engine'
 import { CHAPTERS, INK, PALETTES, type Chapter } from '@/features/stage/lib/palette'
 import { stageProgress } from '@/features/stage/lib/progress'
@@ -33,6 +32,7 @@ export default function Stage({ word: fixed }: { word?: string | undefined }) {
   const { theme } = useTheme()
   const { t } = useLanguage()
   const word = fixed ?? t.stage.word
+  const [flat, setFlat] = useState(false)
   const motionSetting = useMotionSetting()
   const latest = useRef({ theme, word })
 
@@ -122,19 +122,20 @@ export default function Stage({ word: fixed }: { word?: string | undefined }) {
       return
     }
 
-    let canceled = false
+    const life = watchThreeCanvas(canvas, () => setFlat(true))
+    const tryWebGL = !flat && hasWebGL2()
     const root = document.documentElement
 
     const start = async () => {
       const [{ createStage }, webgl] = await Promise.all([
         import('@/features/stage/lib/engine'),
         // The engine includes the 2D painter and can start even when the WebGL module fails to load.
-        has3d() ? import('@/features/stage/lib/scenery').catch(() => null) : null,
+        tryWebGL ? import('@/features/stage/lib/scenery').catch(() => null) : null,
         // A space matches several subsets. Load the greeting and let drawWord use the CSS fallback on failure.
         document.fonts.load('900 100px "Anybody Variable"', latest.current.word).catch(() => undefined),
       ])
 
-      if (canceled) {
+      if (life.signal.aborted) {
         return
       }
 
@@ -144,10 +145,10 @@ export default function Stage({ word: fixed }: { word?: string | undefined }) {
         webgl: webgl?.createScenery,
         ...latest.current,
         skills: skillCounts,
-        still: prefersReducedMotion(),
+        still: life.motion.matches,
       })
 
-      if (canceled) {
+      if (life.signal.aborted) {
         return engine.dispose()
       }
 
@@ -158,22 +159,28 @@ export default function Stage({ word: fixed }: { word?: string | undefined }) {
     }
 
     start().catch(() => {
-      if (!canceled) {
+      if (life.signal.aborted) {
+        return
+      }
+
+      if (tryWebGL) {
+        setFlat(true)
+      } else {
         root.dataset.stage = 'off'
       }
     })
 
     return () => {
-      canceled = true
+      life.dispose()
       engineRef.current?.dispose()
       engineRef.current = null
       delete root.dataset.stage
     }
-  }, [motionSetting])
+  }, [motionSetting, flat])
 
   return (
     <>
-      <canvas ref={canvasRef} data-part="stage" aria-hidden="true" />
+      <canvas key={flat ? 'sketch' : 'solid'} ref={canvasRef} data-part="stage" aria-hidden="true" />
       <canvas ref={frontRef} data-part="stage-front" aria-hidden="true" width={0} height={0} />
     </>
   )

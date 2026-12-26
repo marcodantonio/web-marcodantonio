@@ -20,8 +20,8 @@ This document maps the AI-specific files in the repository and explains which to
 
 ## Editor-specific
 
-- [.cursor/rules/repository.mdc](../.cursor/rules/repository.mdc)
-  Repository-wide Cursor rules aligned with `AGENTS.md`.
+- Optional local file `.cursor/rules/repository.mdc`. Cursor users can mirror
+  the tracked instructions in [AGENTS.md](../AGENTS.md).
 
 ## Canonical shared docs
 

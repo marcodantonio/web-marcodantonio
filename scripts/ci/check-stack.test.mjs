@@ -105,6 +105,7 @@ test('rejects partial test suites, empty bundle checks, no coverage and repeated
     ['secrets:tracked:check', 'git status'],
     ['worker:smoke', 'node --version'],
     ['deploy:check', 'node --version'],
+    ['db:prune', 'node --version'],
     ['db:backup', 'node --version'],
     ['db:restore:check', 'node --version'],
   ]) {

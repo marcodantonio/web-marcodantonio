@@ -1,8 +1,10 @@
+import { DARK_QUERY } from './theme-preference'
+
 export type Theme = 'light' | 'dark'
 export type ThemePreference = Theme | 'auto'
 
 export const THEME_KEY = 'theme'
-export const DARK_QUERY = '(prefers-color-scheme: dark)'
+export { DARK_QUERY }
 
 export function resolveTheme(preference: ThemePreference, systemDark: boolean): Theme {
   if (preference === 'auto') {

@@ -3,15 +3,6 @@ const SHARP = 2
 /** Milliseconds of a frame on a device that is too slow. */
 const SLOW = 26
 
-/** False when the browser cannot draw in 3D. Three.js would write errors to the console. */
-export function has3d() {
-  const context = document.createElement('canvas').getContext('webgl2')
-
-  context?.getExtension('WEBGL_lose_context')?.loseContext()
-
-  return Boolean(context)
-}
-
 /** Screen pixels for one CSS pixel. A slow device gets fewer, step by step. `onLeast` runs when fewer pixels did not help. */
 export function createSharpness(onChange: () => void, onLeast?: () => void) {
   let ratio = Math.min(window.devicePixelRatio, SHARP)
