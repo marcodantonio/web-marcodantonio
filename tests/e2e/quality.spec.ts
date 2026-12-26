@@ -1,10 +1,13 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
+import { CROWD_PATH } from '../../src/features/explore/lib/steps'
 import { dictionary, type Lang } from '../../src/i18n'
 import { explorePath, homePath, missingPath, privacyPath } from '../../src/lib/locale'
 import { expect, readSidewaysScroll, test } from './fixture'
 
 test.beforeEach(async ({ baseURL, context }) => {
+  // Axe sees an empty map. The page tests exercise the real socket and validate its first frame.
+  await context.routeWebSocket(CROWD_PATH, () => undefined)
   await context.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())

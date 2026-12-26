@@ -1,7 +1,7 @@
 /**
  * FILE: interface-motion.css
- * USAGE: Score bars and chat transitions, with a static first render.
- * SCOPE: [data-part="taste"] and [data-part="log"].
+ * USAGE: Switches, score bars and chat transitions, with a static first render.
+ * SCOPE: [data-part="switch"], [data-part="taste"] and [data-part="log"].
  */
 
 /* The SVG scale comes from the score in the HTML, including the first server render. */
@@ -38,6 +38,9 @@
 
 /* Dropping the property cancels active transitions, including a paused exit. */
 @media (prefers-reduced-motion: reduce) {
+  /* The global 1ms duration would animate the selected button's color on its marker too. */
+  [data-part="switch"],
+  [data-part="switch"] *,
   [data-part="log"] p,
   [data-part="taste"] li > svg { transition-property: none; }
   [data-part="log"] p[data-waiting] i { animation-name: none; }

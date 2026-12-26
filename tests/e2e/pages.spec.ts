@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
+import { CROWD_PATH, readStep } from '../../src/features/explore/lib/steps'
 import { expect, readSidewaysScroll, test } from './fixture'
 
 async function open(page: Page, path: string) {
@@ -26,10 +27,16 @@ for (const path of ['/', '/en']) {
 
 for (const path of ['/esplora', '/en/explore']) {
   test(`${path} starts the map`, async ({ page }) => {
+    const frames: unknown[] = []
+    page.on('websocket', (socket) => {
+      if (new URL(socket.url()).pathname === CROWD_PATH) {
+        socket.on('framesent', ({ payload }) => frames.push(payload))
+      }
+    })
     await open(page, path)
     // "off" is the picture that stays when the map cannot start.
     await expect(page.locator('main[data-part="explore"]')).toHaveAttribute('data-state', 'on')
-    await page.waitForTimeout(500)
+    await expect.poll(() => readStep(frames[0])).not.toBeNull()
     expect(await readSidewaysScroll(page)).toBe(0)
   })
 }
