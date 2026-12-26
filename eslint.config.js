@@ -27,14 +27,13 @@ export default ts.config(
     rules: { 'react/prop-types': 'off' },
   },
   {
-    files: ['src/**/*.{ts,tsx}'],
-    languageOptions: { parserOptions: { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname } },
+    files: ['worker/**/*.ts', '*.config.ts'],
+    languageOptions: { parserOptions: { project: './tsconfig.worker.json', tsconfigRootDir: import.meta.dirname } },
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
   },
   {
-    files: ['worker/**/*.ts', '*.config.ts'],
-    ignores: ['astro.config.ts', 'playwright.config.ts'],
-    languageOptions: { parserOptions: { project: './tsconfig.worker.json', tsconfigRootDir: import.meta.dirname } },
+    files: ['src/**/*.{ts,tsx}', 'astro.config.ts'],
+    languageOptions: { parserOptions: { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname } },
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
   },
   {

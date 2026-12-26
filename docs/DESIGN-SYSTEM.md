@@ -7,18 +7,19 @@ One body of blocks takes a new shape for each chapter, and the whole page takes 
 ## Files
 
 - `src/styles/reset.css`: browser defaults that the site does not want.
-- `src/styles/site.css`: all styles. `data-part="page"` is a page of text without the stage.
+- `src/styles/site.css` sets the layout and component styles. `data-part="page"` is a page of text without the stage.
+- `src/styles/interface-motion.css` controls the score bars and chat transitions, including reduced motion.
 - `src/features/stage/lib/palette.ts`: the colors.
 
 ## Color
 
-| Token | Use |
-|---|---|
-| `--ground` | Page background |
-| `--ink` | Text and main buttons |
-| `--signal` | Readable accent |
-| `--lift` | Raised surfaces, always mixed with `--ground` |
-| `--soft` | Secondary text |
+| Token      | Use                                            |
+| ---------- | ---------------------------------------------- |
+| `--ground` | Page background.                               |
+| `--ink`    | Text and main buttons.                         |
+| `--signal` | Readable accent.                               |
+| `--lift`   | Raised surfaces, always mixed with `--ground`. |
+| `--soft`   | Secondary text.                                |
 
 Each chapter has its own `--ground` and `--signal` in light and dark. The tokens are registered with `@property`, so they fade together. A test keeps ink at 7:1 or more and signal at 4.5:1 or more on every ground.
 

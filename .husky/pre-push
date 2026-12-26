@@ -1,1 +1,26 @@
+# Git provides the local and remote refs and object IDs on standard input.
+destination=$1
+set --
+WEB_PUSH_COMMITS=
+while read -r _ commit target remote; do
+  # The advertised ID takes precedence over stale tracking refs, even on deletion.
+  case "$target" in
+    refs/heads/*) set -- "$@" --exclude="$destination/${target#refs/heads/}" ;;
+  esac
+  case "$commit" in *[!0]*) ;; *) continue ;; esac
+  case "$remote" in
+    *[!0]*) set -- "$@" "$remote..$commit" ;;
+    *) set -- "$@" "$commit" ;;
+  esac
+  WEB_PUSH_COMMITS="$WEB_PUSH_COMMITS $commit"
+done
+[ -n "$WEB_PUSH_COMMITS" ] || exit 0
+
+# Walk all ranges together. A URL or a glob cannot identify a tracking namespace.
+if git check-ref-format "refs/remotes/$destination/HEAD"; then
+  set -- "$@" --not --exclude="$destination/HEAD" --remotes="$destination"
+fi
+outgoing=$(git rev-list "$@" --) || exit 1
+WEB_PUSH_COMMITS="$WEB_PUSH_COMMITS $outgoing"
+export WEB_PUSH_COMMITS
 npm run verify:local

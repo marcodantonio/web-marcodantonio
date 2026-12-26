@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type SubmitEvent, useEffect, useState } from 'react'
 import { useLanguage } from '@/contexts/language-context'
 import { type Game, type Score, timeOf } from '@/features/explore/lib/scores'
 import { load, save } from '@/features/explore/lib/store'
@@ -27,7 +27,7 @@ export default function Scores({ game, value }: ScoresProps) {
     return () => request.abort()
   }, [game, sent])
 
-  async function send(event: FormEvent<HTMLFormElement>) {
+  async function send(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = String(new FormData(event.currentTarget).get('name')).toUpperCase()
 

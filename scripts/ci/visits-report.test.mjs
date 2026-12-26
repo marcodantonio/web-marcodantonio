@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { URL } from 'node:url'
+import config from '../../cloudflare.config.ts'
+import { reportVisits } from '../visits-report.mjs'
+
+/** @import { QueryOptions } from '../visits-report.mjs' */
+
+const database = config.worker.env.VISITS.id
+const queries = readFileSync(new URL('../visits-report.sql', import.meta.url), 'utf8')
+  .trim()
+  .split(/;\s*/u)
+  .filter(Boolean)
+
+/**
+ * @param {unknown} columns
+ * @param {unknown} rows
+ */
+function result(columns, rows) {
+  return JSON.stringify([{ success: true, results: { columns, rows } }])
+}
+
+/** @param {(string | Error)[]} [responses] */
+function mockReport(responses = []) {
+  /** @type {{args: string[], options: QueryOptions}[]} */
+  const calls = []
+  /** @type {unknown[]} */
+  const output = []
+
+  /**
+   * @param {string[]} args
+   * @param {QueryOptions} options
+   */
+  function execute(args, options) {
+    calls.push({ args, options })
+    const response = responses.shift()
+
+    if (response instanceof Error) {
+      throw response
+    }
+
+    return response ?? result(['visits'], [])
+  }
+
+  /** @type {Pick<Console, 'log' | 'table'>} */
+  const printer = { log: (text) => output.push(text), table: (rows) => output.push(rows) }
+  /** @param {string[]} args */
+  const run = (args) => reportVisits(args, execute, printer)
+
+  return { calls, output, run }
+}
+
+for (const { args, target } of [
+  { args: [], target: 'remote' },
+  { args: ['--remote'], target: 'remote' },
+  { args: ['--local'], target: 'local' },
+]) {
+  test(`runs each project query once on ${target} with ${args[0] ?? 'no arguments'}`, () => {
+    const report = mockReport()
+    report.run(args)
+    assert.equal(report.calls.length, 4)
+    assert.equal(queries.length, 4)
+    assert.ok(database)
+
+    for (const [index, call] of report.calls.entries()) {
+      const flags = target === 'local' ? ['--local'] : []
+      assert.deepEqual(call.args, ['d1', 'raw', database, '--sql', queries[index], ...flags])
+      assert.deepEqual(call.options.stdio, ['ignore', 'pipe', 'pipe'])
+    }
+
+    assert.equal(report.output[0], `D1 visits (${target})`)
+  })
+}
+
+test('rejects unknown, repeated and conflicting options before calling cf', () => {
+  for (const args of [
+    ['--loacl'],
+    ['local'],
+    ['--local=false'],
+    ['--remote', 'extra'],
+    ['--local', '--local'],
+    ['--remote', '--remote'],
+    ['--local', '--remote'],
+    ['--remote', '--local'],
+  ]) {
+    const report = mockReport()
+    assert.throws(() => report.run(args), /Usage: npm run stats .*--local.*--remote/u)
+    assert.equal(report.calls.length, 0)
+    assert.deepEqual(report.output, [])
+  }
+})
+
+test('prints titled tables in query order, retaining nulls and zeroes and marking empty sections', () => {
+  const report = mockReport([
+    result(
+      ['day', 'visits'],
+      [
+        ['2026-01-02', 3],
+        ['2026-01-01', 0],
+      ]
+    ),
+    result(['came_from', 'country'], [['direct', null]]),
+    result(['seen'], []),
+    result(['clicked', 'clicks'], [['play', 1]]),
+  ])
+  report.run(['--local'])
+  assert.deepEqual(report.output, [
+    'D1 visits (local)',
+    '\nVisits per day',
+    [
+      { day: '2026-01-02', visits: 3 },
+      { day: '2026-01-01', visits: 0 },
+    ],
+    '\nWhere they come from',
+    [{ came_from: 'direct', country: null }],
+    '\nChapters seen',
+    'Nothing yet',
+    '\nButtons used',
+    [{ clicked: 'play', clicks: 1 }],
+  ])
+})
+
+test('labels the failing query and propagates the CLI error without printing a partial report', () => {
+  const failure = new Error('cf timed out')
+  const report = mockReport([result(['day'], [['private']]), failure])
+  assert.throws(() => report.run(['--local']), failure)
+  assert.equal(report.calls[1].options.label, 'D1 query (local): Where they come from')
+  assert.equal(report.calls.length, 2)
+  assert.deepEqual(report.output, [])
+})
+
+test('rejects malformed or unsuccessful D1 responses without disclosing their contents', () => {
+  for (const response of [
+    'private non-JSON output',
+    'null',
+    '{}',
+    '[]',
+    '[{},{}]',
+    '[{}]',
+    '[{"success":false,"error":"private","results":{"columns":["x"],"rows":[]}}]',
+    result(null, []),
+    result([null], []),
+    result(['a', 'a'], [[1, 2]]),
+    result(['day'], null),
+    result(['day'], [{}]),
+    result(['day'], [[]]),
+    result(['day'], [[1, 2]]),
+  ]) {
+    const report = mockReport([response])
+    assert.throws(() => report.run(['--remote']), { message: 'Invalid D1 response (remote): Visits per day' })
+    assert.equal(report.calls.length, 1)
+    assert.deepEqual(report.output, [])
+  }
+})
+
+const failureFields = [
+  { success: null },
+  { success: 0 },
+  { success: 'false' },
+  { error: 'private' },
+  { errors: [{ message: 'private' }] },
+  { success: true, errors: 'private' },
+  { success: true, error: 'private' },
+]
+
+test('malformed success flags and explicit errors invalidate empty visit reports', () => {
+  for (const fields of failureFields) {
+    const report = mockReport([JSON.stringify([{ ...fields, results: { columns: ['count'], rows: [] } }])])
+    assert.throws(() => report.run(['--local']), /Invalid D1 response/u)
+    assert.deepEqual(report.output, [])
+  }
+})

@@ -5,13 +5,15 @@ import Descent from '@/features/descent/descent'
 import Footer from '@/components/footer'
 import Header from '@/components/header'
 import WebMCPTools from '@/components/webmcp-tools'
-import LanguageProvider from '@/contexts/language-context'
+import LanguageProvider, { useLanguage } from '@/contexts/language-context'
 import NavigationProvider, { useNavigation } from '@/contexts/navigation-context'
-import ThemeContextProvider from '@/contexts/theme-context'
+import ThemeContextProvider, { useTheme } from '@/contexts/theme-context'
+import { useMotionSetting } from '@/hooks/use-motion-setting'
 import type { Lang } from '@/i18n'
+import { prefersReducedMotion } from '@/lib/motion'
 
 const SmoothScroll = lazy(() => import('@/components/smooth-scroll'))
-const ToastPortal = lazy(() => import('react-hot-toast').then(({ Toaster }) => ({ default: Toaster })))
+const ToastPortal = lazy(() => import('sonner').then(({ Toaster }) => ({ default: Toaster })))
 
 type SiteShellProps = {
   lang: Lang
@@ -29,6 +31,32 @@ function CurrentPage() {
     <CrashBoundary>
       <Page />
     </CrashBoundary>
+  )
+}
+
+/** Check the preference before React requests the scroll module, including on later changes. */
+function ScrollWithMotion() {
+  useMotionSetting()
+
+  return prefersReducedMotion() ? null : <SmoothScroll />
+}
+
+/** Keep delivery feedback visible even when the visitor changes pages. */
+function ContactToasts() {
+  const { theme } = useTheme()
+  const { t } = useLanguage()
+
+  return (
+    <ToastPortal
+      theme={theme}
+      containerAriaLabel={t.nav.contact}
+      position="bottom-center"
+      offset={16}
+      gap={12}
+      duration={4500}
+      visibleToasts={20}
+      expand
+    />
   )
 }
 
@@ -61,7 +89,7 @@ export default function SiteShell({ lang, path, translated = true, page }: SiteS
       <ThemeContextProvider>
         <LanguageProvider initialLang={lang}>
           <Enhancements>
-            <SmoothScroll />
+            <ScrollWithMotion />
           </Enhancements>
           <Header translated={translated} />
           <CurrentPage />
@@ -70,7 +98,7 @@ export default function SiteShell({ lang, path, translated = true, page }: SiteS
           <Consent />
           <Enhancements>
             <WebMCPTools />
-            <ToastPortal position="bottom-center" gutter={12} toastOptions={{ duration: 4500 }} />
+            <ContactToasts />
           </Enhancements>
         </LanguageProvider>
       </ThemeContextProvider>

@@ -1,22 +1,48 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { preinit } from 'react-dom'
 import { ArrowUp } from 'lucide-react'
-import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import Guard, { type GuardHandle } from '@/components/guard'
 import ElasticTitle from '@/features/stage/elastic-title'
 import type { ErrorCode } from '@/i18n'
 import { useLanguage } from '@/contexts/language-context'
 import { TEXT_SIDE } from '@/features/stage/lib/palette'
 import { pulseStage, stageSignal } from '@/features/stage/lib/signal'
+import motionStyles from '@/styles/interface-motion.css?url&no-inline'
 
 type Message = { from: 'visitor' | 'marco'; text: string }
 
+/** Keep the indicator next to its question until the answer fades in. */
 export default function Ask() {
+  preinit(motionStyles, { as: 'style' })
   const { t, lang } = useLanguage()
   const [messages, setMessages] = useState<Message[]>([])
   const [question, setQuestion] = useState('')
-  const [waiting, setWaiting] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'waiting' | 'leaving'>('idle')
+  const waiting = phase === 'waiting'
+  const indicator = useRef<HTMLParagraphElement>(null)
   const logRef = useRef<HTMLDivElement>(null)
   const guardRef = useRef<GuardHandle>(null)
+
+  useLayoutEffect(() => {
+    if (phase !== 'leaving') {
+      return
+    }
+
+    // A reduced-motion change cancels a running transition. A quick reply may skip it altogether.
+    const fade = indicator.current?.getAnimations()[0]
+    let current = true
+    const remove = () => {
+      if (current) {
+        setPhase('idle')
+      }
+    }
+
+    void (fade?.finished ?? Promise.resolve()).then(remove, remove)
+
+    return () => {
+      current = false
+    }
+  }, [phase])
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight })
@@ -24,6 +50,10 @@ export default function Ask() {
 
   useEffect(() => {
     stageSignal.busy = waiting
+
+    return () => {
+      stageSignal.busy = false
+    }
   }, [waiting])
 
   async function request(text: string): Promise<{ answer?: string; error?: ErrorCode }> {
@@ -55,14 +85,14 @@ export default function Ask() {
 
     say({ from: 'visitor', text })
     setQuestion('')
-    setWaiting(true)
+    setPhase('waiting')
     pulseStage()
 
     const { answer, error } = await request(text)
 
     say({ from: 'marco', text: answer ?? t.errors[error ?? 'failed'] })
     pulseStage()
-    setWaiting(false)
+    setPhase('leaving')
   }
 
   return (
@@ -72,36 +102,26 @@ export default function Ask() {
         <p key={lang} data-part="copy" data-size="large">
           {t.ask.sub}
         </p>
-        <MotionConfig reducedMotion="user">
-          <div ref={logRef} data-part="log" role="log" aria-live="polite" data-lenis-prevent>
-            <AnimatePresence initial={false}>
-              {messages.map((message, index) => (
-                <motion.p
-                  key={index}
-                  data-from={message.from}
-                  initial={{ opacity: 0, y: 24 }}
-                  animate={{ opacity: 1, y: 0 }}
-                >
-                  {message.text}
-                </motion.p>
-              ))}
-              {waiting && (
-                <motion.p
-                  key="waiting"
+        <div ref={logRef} data-part="log" role="log" aria-live="polite" data-lenis-prevent>
+          {messages.map((message, index) => (
+            <Fragment key={index}>
+              <p data-from={message.from}>{message.text}</p>
+              {phase !== 'idle' && message.from === 'visitor' && index >= messages.length - 2 && (
+                <p
+                  ref={indicator}
                   data-from="marco"
                   data-waiting
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
+                  data-leaving={phase === 'leaving' || undefined}
+                  aria-hidden="true"
                 >
                   <i />
                   <i />
                   <i />
-                </motion.p>
+                </p>
               )}
-            </AnimatePresence>
-          </div>
-        </MotionConfig>
+            </Fragment>
+          ))}
+        </div>
         {messages.length === 0 && (
           <ul data-part="prompts">
             {t.ask.chips.map((chip) => (

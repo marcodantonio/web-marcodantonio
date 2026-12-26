@@ -121,3 +121,6 @@ sketch
 
 # Python
 __pycache__/
+
+# Local code index
+.tokensave/

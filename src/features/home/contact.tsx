@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import toast from 'react-hot-toast'
+import { toast } from 'sonner'
 import Guard, { type GuardHandle } from '@/components/guard'
 import ElasticTitle from '@/features/stage/elastic-title'
-import type { ErrorCode } from '@/i18n'
+import type { Copy, ErrorCode } from '@/i18n'
 import { siteProfile, socialLinks } from '@/site'
 import { useLanguage } from '@/contexts/language-context'
 import { TEXT_SIDE } from '@/features/stage/lib/palette'
@@ -11,6 +11,19 @@ import { spellWord } from '@/features/stage/lib/signal'
 
 const SOCIALS = [{ href: `mailto:${siteProfile.email}`, label: siteProfile.email }, ...socialLinks]
 
+/** Keep the message available for a retry unless delivery succeeded. */
+export function showContactResult(t: Copy, error: ErrorCode | undefined, form: Pick<HTMLFormElement, 'reset'> | null) {
+  if (error) {
+    toast.error(t.errors[error])
+    return
+  }
+
+  toast.success(t.contact.sent)
+  spellWord(t.stage.thanks)
+  form?.reset()
+}
+
+/** Contact form and direct links for the last chapter of the home page. */
 export default function Contact() {
   const { lang, t } = useLanguage()
   const [pending, setPending] = useState(false)
@@ -35,7 +48,7 @@ export default function Contact() {
     }
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (pending) {
@@ -46,14 +59,7 @@ export default function Contact() {
     const error = await deliver(new FormData(event.currentTarget))
 
     setPending(false)
-
-    if (error) {
-      toast.error(t.errors[error])
-    } else {
-      toast.success(t.contact.sent)
-      spellWord(t.stage.thanks)
-      formRef.current?.reset()
-    }
+    showContactResult(t, error, formRef.current)
   }
 
   return (

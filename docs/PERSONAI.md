@@ -2,9 +2,9 @@
 
 ## Product intent
 
-personAI is a chat widget in the hero section. It answers questions about Marco for recruiters, collaborators, and visitors — not a technical AI demo.
+The `#ask` chapter lets recruiters, collaborators and visitors ask questions about Marco.
 
-The user-facing promise: ask anything about Marco's experience, skills, projects, or availability.
+Visitors can ask about Marco's experience, skills, projects or availability.
 
 ## UX rules
 
@@ -16,10 +16,10 @@ The user-facing promise: ask anything about Marco's experience, skills, projects
 
 ## Technical implementation
 
-- **Widget**: `src/features/home/ask.tsx` — the `#ask` chapter
-- **API route**: `worker/modules/personai.ts` — checks the question, builds the prompt with all the knowledge and calls the model
-- **Model answer**: `worker/lib/workers-ai.ts` — reads the answer of the model
-- **Knowledge**: `src/i18n/en.ts`, `src/site.ts`, `worker/modules/cv-text.ts`
+- `src/features/home/ask.tsx` requests a fresh Turnstile token through `guard.tsx` before each question. If the check fails, the chat shows a localized error and skips the API call.
+- `worker/modules/personai.ts` verifies the token, checks the question, builds the prompt with all the knowledge and calls the model.
+- `worker/lib/workers-ai.ts` reads the model response.
+- The sources are `src/i18n/en.ts`, `src/site.ts` and `worker/modules/cv-text.ts`.
 
 ## How an answer is made
 
@@ -27,11 +27,11 @@ The user-facing promise: ask anything about Marco's experience, skills, projects
 2. All of them go into the prompt. They are small, about 10 KB
 3. Prompt built with `messages` format (system + user) + `response_format: { type: "json_schema" }`
 4. Cloudflare Workers AI (`@cf/google/gemma-4-26b-a4b-it`) returns `{ "answer": "..." }`
-5. JSON parsed with fallback to raw text
+5. The Worker reads `answer` or accepts a plain text reply. If the model truncates the JSON, the Worker keeps the readable part of `answer`. If the object has no usable answer, the Worker returns `failed`.
 
 ## Language
 
-Language is passed explicitly from the UI (`lang: "it" | "en"`) to the API, then injected into the system message as `"You MUST respond in Italian/English"`. Uses `messages` format for reliable instruction-following.
+Each request includes `lang` (`it` or `en`). The Worker tells the model which language to use in the system message.
 
 ## Knowledge sources
 
@@ -40,11 +40,11 @@ Language is passed explicitly from the UI (`lang: "it" | "en"`) to the API, then
 
 ## Update flow
 
-When content changes (CV, projects, bio):
+Follow these steps when the CV, projects or bio change.
 
 1. Update `src/i18n/` or `src/site.ts`
-2. Run: `npm run check`
-3. Release: see the [README](../README.md)
+2. Run `npm run verify:local`.
+3. Follow the [release procedure](../README.md#release).
 
 ## Model
 

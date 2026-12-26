@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLanguage } from '@/contexts/language-context'
+import { type Choice, CONSENT_DELAY_MS, watchVisitConsent } from '@/lib/consent-state'
 import { privacyPath } from '@/lib/locale'
 import { forgetVisits, startTracking } from '@/lib/track'
-import { type Consent as Choice, CONSENT_COOKIE, CONSENT_SECONDS } from '@/lib/visits'
 
 /** The footer opens the panel by this id. */
 export const CONSENT_PANEL = 'consent'
@@ -11,40 +11,29 @@ export const CONSENT_PANEL = 'consent'
 const COOKIE = [' ccccc  ', 'cddddc  ', 'cdxdddcc', 'cddddxdc', 'cdddxddc', 'cxdddddc', 'ccddxdcc', ' cccccc ']
 const COLORS: Record<string, string> = { c: '#b86f2c', d: '#e9a655', x: '#4a2412' }
 
-const readChoice = () =>
-  document.cookie.match(new RegExp(`(?:^|; )${CONSENT_COOKIE}=(yes|no)`))?.[1] as Choice | undefined
-
 /** Asks once if the site may count views and clicks. Nothing starts before a yes. */
 export default function Consent() {
   const { lang, t } = useLanguage()
   const panelRef = useRef<HTMLElement>(null)
   const [choice, setChoice] = useState<Choice>()
+  const visits = useMemo(() => watchVisitConsent(startTracking, forgetVisits, setChoice), [])
 
   useEffect(() => {
-    // After the first paint, so the question never delays the page.
     const timer = setTimeout(() => {
-      const saved = readChoice()
-
-      if (saved) {
-        setChoice(saved)
-      } else {
+      if (!visits.refresh()) {
         panelRef.current?.showPopover()
       }
-    }, 1200)
+    }, CONSENT_DELAY_MS)
 
-    return () => clearTimeout(timer)
-  }, [])
-
-  useEffect(() => (choice === 'yes' ? startTracking() : undefined), [choice])
+    return () => {
+      clearTimeout(timer)
+      visits.dispose()
+    }
+  }, [visits])
 
   const choose = (next: Choice) => {
-    document.cookie = `${CONSENT_COOKIE}=${next}; path=/; max-age=${CONSENT_SECONDS}; samesite=lax`
+    visits.choose(next)
 
-    if (next === 'no' && choice === 'yes') {
-      void forgetVisits()
-    }
-
-    setChoice(next)
     panelRef.current?.hidePopover()
   }
 

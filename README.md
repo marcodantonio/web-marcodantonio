@@ -1,22 +1,19 @@
 # web-portfolio
 
-One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and color through the page. Built with Astro, React, Three.js, GSAP, Motion, Lenis and Cloudflare Workers AI.
+One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and color through the page. Built with Astro, React, Three.js, GSAP, Lenis and Cloudflare Workers AI.
 
 ## What is in this repo
 
-- Marco D'Antonio's portfolio: full-stack developer & AI engineer
-- **One-page** single-scroll experience with anchor-based navigation
-- Locale principale in italiano su `/`, con versione inglese su `/en`
-- One persistent WebGL stage: shore ribbon, portrait, one world for each project, timeline, tech machines, planet, word
-- Auto, light and dark theme, with colors for each chapter
-- Reduced-motion and no-WebGL versions
-- `/api/personai` backend for live AI chat answering questions about Marco's background
-- Deployment on Cloudflare Workers with the `cf` CLI
-- Full i18n: IT (default) + EN
+- A single scroll through Marco's work as a full-stack developer and AI engineer. Chapter links use anchors.
+- Italian on `/` and English on `/en`.
+- One persistent WebGL stage with a shore ribbon, portrait, project worlds, timeline, tech machines, planet and word.
+- Auto, light and dark themes with colors for each chapter. The site supports reduced motion and browsers without WebGL.
+- A live chat about Marco's background at `/api/personai`.
+- A Cloudflare Worker published with the `cf` CLI.
 
 ## Folders
 
-All web projects use the same layout, one folder for each topic:
+This repository keeps the code for each topic together.
 
 - `src/pages/`: one file for each address. `src/layouts/`: the frame of a page.
 - `src/features/<topic>/`: all the interface of a topic.
@@ -28,33 +25,83 @@ All web projects use the same layout, one folder for each topic:
 
 ## Main commands
 
+Use the Node version in `.nvmrc` and npm 12.2.3 as recorded in `.npm-version`.
+Run `npm ci` in this folder.
+
 ```bash
-npm run dev       # Local development (port 3000)
-npm run dev:chat  # The same with the online model of the chat. It needs a Cloudflare login
-npm run check     # Code rules, types, build and unit tests
-npm run format    # Writes the code in the common style
-npm test          # Only the unit tests
-npm run test:e2e  # Only the browser tests, on the last build
-npm run verify:local # Everything: check and the browser tests
-npm run build     # Production build
-npm run database  # Creates the tables of the local database
-npm run deploy    # Publishes on Cloudflare. GitHub runs it, see Release
-npm run stats     # Report of the visits
+npm run dev                 # Local development on port 3000
+npm run dev:chat            # Use the online chat model with a Cloudflare login
+npm run db:migrate:local    # Apply local D1 migrations (also npm run database)
+npm run stats -- --local    # Read local visits. Without a flag, stats reads remote D1
+npm run format              # Format the code
+npm run lint                # Generate types, run ESLint and check formatting.
+npm run typecheck           # Generate types and check the tools, site, Worker and tests.
+npm run typecheck:tests     # Check Vitest and Playwright types after npm run typegen.
+npm test                    # Run Vitest without coverage
+npm run test:coverage       # Run Vitest with Istanbul thresholds for the project and the Worker
+npm run build               # Build for production
+npm run check               # Run the checks below through the Worker dry run
+npm run test:e2e            # Run Playwright on the last build in Google Chrome
+npm run verify:local        # Run check, then the full Playwright suite
 ```
+
+`npm run check` validates the stack, scans tracked files for secrets and checks staged and unstaged diffs (`npm run verify:docs`).
+It runs `npm run test:tooling` and needs registry access for `npm audit`.
+It checks outbound requests and Cloudflare settings, then checks formatting and generates types once.
+It runs `lint:code`, `typecheck:code` and `typecheck:tests` before the build.
+It limits each uncompressed client JS file to 500,000 bytes, checks coverage and tests the prebuilt Worker with a dry run.
+
+### Browser tests
+
+Playwright tests phone and desktop layouts. The axe checks cover light and dark themes in Italian and English, including the forms and map.
+
+`npm run verify:local` builds the site as part of `check`. When running Playwright separately, build first, even for one test file.
+
+```bash
+npm run build
+npm run test:e2e -- tests/e2e/stage.spec.ts
+```
+
+Playwright starts `scripts/ci/preview.mjs` on `127.0.0.1`. It serves the Worker and static assets from the last build.
+The preview skips `.env` and `.dev.vars` (`envDir: false`), disables remote bindings (`remoteBindings: false`) and keeps its state in memory (`persistState: false`). It leaves local D1 untouched.
+
+### Stack and D1 checks
+
+Install scripts are restricted to reviewed versions of `esbuild` and `workerd`.
+When updating dependencies, run `npm install-scripts ls` and inspect new scripts
+before updating `allowScripts`. Use `npm run typecheck:tooling` for the strict
+TypeScript check of the common tools.
+
+`npm run stack:check` checks the scripts, exact package versions and lockfile here. Other checkouts are optional.
+Pass web project folders to compare `.nvmrc`, versions of shared direct dependencies, `.npmrc` and common scripts and tests.
+
+```bash
+npm run stack:check -- ../web-aircheck ../web-ameliepetrillo ../web-audio/web
+npm run db:restore:check -- --file /path/to/export.sql
+```
+
+Use the real path of a trusted local SQL export for the offline restore check. SQLite loads it in memory, checks integrity and foreign keys, then compares the schema with `migrations/`.
+This leaves local and remote D1 untouched.
 
 ## Release
 
-Flow: a branch from `main`, a push, a pull request to `main`, a squash merge. The merge publishes the site.
+Create a branch from `main`, push it and open a pull request to `main`. A squash merge triggers the release.
 
-- The pre-push hook runs `npm run verify:local`: code rules, types, build, unit tests and the browser test. It needs Google Chrome.
+- When a push includes commits, the pre-push hook runs `npm run verify:local` and passes the outgoing commits to the secret scan.
 - The commit-msg hook accepts only Conventional Commits.
 
-The pipeline is Cloudflare Workers Builds, connected to this repository by login. It runs `npm run deploy` and no tests. GitHub shows the result as a check on the commit; the log is in Cloudflare, in the Worker, under Builds.
+Cloudflare Workers Builds runs `npm run deploy`. GitHub shows the commit check. The Worker's Builds tab in Cloudflare has the log.
 
-1. Writes the CV text of the chat again from the public PDF.
-2. Applies the new files of `migrations` to the online database.
-3. Builds and publishes the Worker.
-4. Checks all the addresses of `worker/lib/hosts.ts`: the page `/en` and an unknown page.
+`scripts/publish.mjs` runs the following steps.
+
+1. Refresh the chat's CV text from the public PDF.
+2. Apply pending D1 migrations to the online database.
+3. Build and publish the Worker.
+4. Check status and title for `/en` (200) and `/en/no-such-page` (404) on each host in `worker/lib/hosts.ts`.
+
+A host is unverified if both paths return 403 on the first attempt. At least one host must pass both checks. Other failures block the release check.
+
+For a local build only, `npm run deploy -- --dry-run` skips the CV sync, D1 migrations, publication and live checks.
 
 Secrets:
 
@@ -84,25 +131,26 @@ A rollback does not undo migrations.
 
 ## Core sections (anchor nav)
 
-- `#about` — bio with the portrait in blocks
-- `#projects` — five projects, one small world for each
-- `#experience` — work and studies on one timeline
-- `#skills` — one machine for each category, one part for each skill
-- `#ask` — personAI chat
-- `#contact` — email form and social links
-- `/en` — English version of the full page
-- `/api/personai` — backend for the live chat
+- `#about` - bio with the portrait in blocks.
+- `#projects` - five projects, one small world for each.
+- `#experience` - work and studies on one timeline.
+- `#skills` - one machine for each category, one part for each skill.
+- `#ask` - personAI chat.
+- `#contact` - email form and social links.
+- `/en` - English version of the full page.
+- `/api/personai` - backend for the live chat.
 
 ## Docs
 
-- [AGENTS.md](./AGENTS.md) — Agent setup & environment
-- [CLAUDE.md](./CLAUDE.md) — Claude Code instructions
-- [docs/INDEX.md](./docs/INDEX.md) — Full doc index
-- [docs/CODEBASE.md](./docs/CODEBASE.md) — Architecture & file map
-- [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) — Design tokens & reusable patterns
-- [docs/COMPONENTS.md](./docs/COMPONENTS.md) — Component catalog & usage
-- [docs/ANIMATION-GUIDE.md](./docs/ANIMATION-GUIDE.md) — Motion patterns, GSAP/ScrollTrigger, Lenis
-- [docs/I18N-GUIDE.md](./docs/I18N-GUIDE.md) — Internationalization setup
-- [docs/PERSONAI.md](./docs/PERSONAI.md) — personAI backend & knowledge base
-- [docs/OPTIMIZATION.md](./docs/OPTIMIZATION.md) — Performance & bundle tips
-- [docs/WORKLOG.md](./docs/WORKLOG.md) — Recent work & changes
+- [AGENTS.md](./AGENTS.md) - Agent setup & environment.
+- [CLAUDE.md](./CLAUDE.md) - Claude Code instructions.
+- [docs/INDEX.md](./docs/INDEX.md) - Full doc index.
+- [docs/CODEBASE.md](./docs/CODEBASE.md) - Architecture & file map.
+- [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) - Design tokens & reusable patterns.
+- [docs/COMPONENTS.md](./docs/COMPONENTS.md) - Component catalog & usage.
+- [docs/ANIMATION-GUIDE.md](./docs/ANIMATION-GUIDE.md) - Motion patterns, GSAP/ScrollTrigger, Lenis.
+- [docs/I18N-GUIDE.md](./docs/I18N-GUIDE.md) - Internationalization setup.
+- [docs/PERSONAI.md](./docs/PERSONAI.md) - personAI backend & knowledge base.
+- [docs/OPTIMIZATION.md](./docs/OPTIMIZATION.md) - Performance & bundle tips.
+- [docs/STATISTICS.md](./docs/STATISTICS.md) - Consent and local or remote visit reports.
+- [docs/WORKLOG.md](./docs/WORKLOG.md) - Recent work & changes.

@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
 import Lenis from 'lenis'
 import { gsap, ScrollTrigger } from '@/lib/gsap'
-import { useMotionSetting } from '@/hooks/use-motion-setting'
 import { prefersReducedMotion } from '@/lib/motion'
+
+/** Longest glide, in screens. A longer way would show too many shapes. */
+const GLIDE = 2.1
 
 /**
  * Inertial smooth scrolling via Lenis driven by GSAP's ticker (official
@@ -11,14 +13,9 @@ import { prefersReducedMotion } from '@/lib/motion'
  * previous chapter glides slowly. A link to a far chapter fades the text, moves
  * the page at once, and lets the stage change straight to the new shape.
  */
-
-/** Longest glide, in screens. A longer way would show too many shapes. */
-const GLIDE = 2.1
-
 export default function SmoothScroll() {
-  const motionSetting = useMotionSetting()
-
   useEffect(() => {
+    // The preference may have changed while the module was loading.
     if (prefersReducedMotion()) {
       return
     }
@@ -39,13 +36,19 @@ export default function SmoothScroll() {
 
     const onClick = (event: MouseEvent) => {
       const anchor = (event.target as HTMLElement)?.closest?.('a')
-      if (!anchor) return
-      const href = anchor.getAttribute('href')
-      if (!href || !href.includes('#')) return
+      const href = anchor?.getAttribute('href')
+
+      if (!href?.includes('#')) {
+        return
+      }
+
       const id = href.slice(href.indexOf('#') + 1)
-      if (!id) return
-      const target = document.getElementById(id)
-      if (!target) return
+      const target = id && document.getElementById(id)
+
+      if (!target) {
+        return
+      }
+
       event.preventDefault()
       const chapters = Array.from(document.querySelectorAll<HTMLElement>('main [data-chapter]'))
       const top = target.getBoundingClientRect().top / window.innerHeight
@@ -70,10 +73,14 @@ export default function SmoothScroll() {
         }, 320)
       }
 
-      if (target.hasAttribute('tabindex')) target.focus({ preventScroll: true })
+      if (target.hasAttribute('tabindex')) {
+        target.focus({ preventScroll: true })
+      }
+
       const path = `${window.location.pathname}${window.location.search}#${id}`
       history.replaceState(null, '', path)
     }
+
     document.addEventListener('click', onClick)
 
     return () => {
@@ -83,7 +90,7 @@ export default function SmoothScroll() {
       gsap.ticker.remove(drive)
       lenis.destroy()
     }
-  }, [motionSetting])
+  }, [])
 
   return null
 }

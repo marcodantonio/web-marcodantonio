@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import {
+  existsSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import process from 'node:process'
+import { after, test } from 'node:test'
+
+const directory = mkdtempDisposableSync(join(tmpdir(), 'd1-restore-'))
+after(() => directory.remove())
+const cwd = realpathSync(directory.path)
+const file = join(cwd, 'synthetic-only.sql')
+const script = join(import.meta.dirname, 'd1-restore.mjs')
+const migrations = resolve(import.meta.dirname, '../../migrations')
+const schema = readdirSync(migrations)
+  .filter((name) => name.endsWith('.sql'))
+  .sort()
+  .map((name) => readFileSync(join(migrations, name), 'utf8'))
+  .join('\n')
+
+// Exercise a child before its parent, with SQL keywords inside a value.
+const dump = `PRAGMA defer_foreign_keys=TRUE;
+BEGIN;
+${schema}
+CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY, parent REFERENCES d1_migrations(id), name TEXT);
+INSERT INTO d1_migrations VALUES(2, 1, 'synthetic-only ATTACH; VACUUM INTO; load_extension');
+INSERT INTO d1_migrations VALUES(1, NULL, 'parent');
+COMMIT;`
+
+/** @param {string[]} args @param {string[]} [options] */
+function run(args, options = []) {
+  const result = spawnSync(process.execPath, [...options, script, ...args], { cwd, env: {}, encoding: 'utf8' })
+  assert.ifError(result.error)
+  assert.doesNotMatch(result.stdout + result.stderr, /synthetic-only/u)
+
+  return result
+}
+
+/** @param {string} sql @param {RegExp} reason */
+function reject(sql, reason) {
+  writeFileSync(file, sql)
+  const result = run(['--file', file])
+  assert.equal(result.status, 1)
+  assert.equal(result.stdout, '')
+  assert.match(result.stderr, reason)
+}
+
+test('restores all project migrations and synthetic rows with read permissions only', () => {
+  writeFileSync(file, dump)
+  const result = run(['--file', file], ['--permission', `--allow-fs-read=${migrations}`, `--allow-fs-read=${file}`])
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /D1 restore passed/u)
+  assert.equal(readFileSync(file, 'utf8'), dump)
+})
+
+test('requires one explicit local regular SQL file and rejects links', () => {
+  writeFileSync(file, dump)
+  writeFileSync(join(cwd, 'other.txt'), dump)
+  symlinkSync(file, join(cwd, 'link.sql'))
+  symlinkSync(cwd, join(cwd, 'redirect'))
+
+  for (const args of [
+    [],
+    ['--file'],
+    ['--file', file, '--file', file],
+    ['--file', 'other.txt'],
+    ['--file', 'link.sql'],
+    ['--file', 'redirect/synthetic-only.sql'],
+    ['--file', 'https://invalid.test/export.sql'],
+  ]) {
+    const result = run(args)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /^D1 restore .*file/iu)
+  }
+})
+
+test('rejects empty, malformed and truncated exports without printing SQL or paths', () => {
+  for (const sql of ['', 'SELECT * FROM "synthetic-only";', dump + '\0SELECT 1;', dump + 'BEGIN;']) {
+    reject(sql, /SQL|transaction/u)
+  }
+})
+
+test('checks definitions as well as missing and unexpected objects', () => {
+  reject('CREATE TABLE d1_migrations(id);', /schema/u)
+  reject(dump.replace(/^CREATE (?:UNIQUE )?INDEX .*?;/mu, ''), /schema/u)
+  const table = /^CREATE TABLE (?:IF NOT EXISTS )?(\S+) \(/mu.exec(schema)?.[1]
+  assert.ok(table)
+  reject(`${dump} ALTER TABLE ${table} ADD COLUMN drift TEXT;`, /schema/u)
+  reject(dump + 'CREATE VIEW _cf_extra AS SELECT 1;', /schema/u)
+})
+
+test('checks foreign keys after all inserts, even when enforcement was off', () => {
+  reject(dump + 'PRAGMA foreign_keys=OFF; DELETE FROM d1_migrations WHERE id=1;', /foreign key/u)
+  reject(dump + 'CREATE TABLE _cf_KV(id REFERENCES missing(id));', /foreign key/u)
+})
+
+test('runs integrity_check on the restored rows', () => {
+  // The CHECK passes on insert, then fails after the rowid changes.
+  reject(
+    dump +
+      'CREATE TABLE _cf_KV(n CHECK(n=last_insert_rowid())); INSERT INTO _cf_KV(rowid,n) VALUES(42,last_insert_rowid());',
+    /integrity/u
+  )
+})
+
+test('SQLite blocks file operations even without Node permission flags', () => {
+  const target = join(cwd, 'unexpected.db')
+
+  for (const sql of [
+    "ATTACH ':memory:' AS other;",
+    "AtTaCh /* comment */ DATABASE 'unexpected.db' AS other;",
+    "VACUUM INTO 'unexpected.db';",
+    "VACUUM INTO 'unexpected' || '.db';",
+    "SELECT load_extension('unexpected.db');",
+    'PRAGMA temp_store=FILE;',
+    'PRAGMA writable_schema=ON;',
+    'CREATE TEMP TABLE hidden(id);',
+  ]) {
+    reject(dump + sql, /SQL/u)
+    assert.equal(existsSync(target), false)
+  }
+})

@@ -31,7 +31,23 @@ export default defineConfig({
   build: { format: 'file' },
   trailingSlash: 'never',
   server: { port: 3000 },
-  // Safari still wants its own name for "user-select". Without a list of browsers, Astro does not add it.
-  vite: { build: { cssTarget: ['safari18', 'ios18', 'chrome125', 'firefox128'] } },
+  vite: {
+    // Safari still wants its own name for "user-select". Without a list of browsers, Astro does not add it.
+    build: { cssTarget: ['safari18', 'ios18', 'chrome125', 'firefox128'] },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                // Keep Three's core separate from the lazily imported WebGL renderer.
+                groups: [{ name: 'three-core', test: /\/three\/build\/three\.core\.js$/ }],
+              },
+            },
+          },
+        },
+      },
+    },
+  },
   integrations: [react(), staticPages],
 })

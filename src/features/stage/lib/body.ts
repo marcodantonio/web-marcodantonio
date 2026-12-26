@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { BLOCK_VERTEX, COLOR_MAIN, COLOR_PARS, GLOW_MAIN } from '@/features/stage/lib/shader'
 import { noise, portraitShape } from '@/features/stage/lib/shapes'
 import type { Space } from '@/features/stage/lib/space'
 import { stackShape } from '@/features/stage/lib/stack'
@@ -21,9 +20,11 @@ export function blockTraits({ count, face, skills, tracks }: Space) {
   return { seeds, owners, photo }
 }
 
-/** The one mesh of the site: thousands of blocks that the shader puts in place. */
-export function createBody(scene: THREE.Scene, space: Space) {
+/** Only the WebGL renderer supplies shaders. The 2D painter shares blockTraits above. */
+export function createBody(scene: THREE.Scene, space: Space, shaders: typeof import('@/features/stage/lib/shader')) {
   const { count, uniforms, touch } = space
+  const { BLOCK_VERTEX, COLOR_MAIN, COLOR_PARS, GLOW_MAIN } = shaders
+  const main = 'void main() {'
   const box = new RoundedBoxGeometry(1, 1, 1, 1, 0.13)
   const geometry = new THREE.InstancedBufferGeometry()
 
@@ -41,11 +42,11 @@ export function createBody(scene: THREE.Scene, space: Space) {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms)
       shader.vertexShader = shader.vertexShader
-        .replace('void main() {', `${BLOCK_VERTEX}\nvoid main() {\nplaceBlock();`)
+        .replace(main, `${BLOCK_VERTEX}\n${main}\nplaceBlock();`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gTurn * normal;')
         .replace('#include <begin_vertex>', 'vec3 transformed = gPlace + gTurn * (position * gSize);')
       shader.fragmentShader = shader.fragmentShader
-        .replace('void main() {', `${COLOR_PARS}\nvoid main() {`)
+        .replace(main, `${COLOR_PARS}\n${main}`)
         .replace('#include <color_fragment>', COLOR_MAIN)
         .replace('#include <emissivemap_fragment>', GLOW_MAIN)
     }

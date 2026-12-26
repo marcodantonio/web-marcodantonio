@@ -1,66 +1,32 @@
 import { useEffect } from 'react'
 import { useLanguage } from '@/contexts/language-context'
-import { isLang } from '@/i18n'
+import { useNavigation } from '@/contexts/navigation-context'
+import { isLang, type Lang } from '@/i18n'
 import { siteProfile } from '@/site'
+import { homePath } from '@/lib/locale'
+import { type ModelContextTool, registerModelTools } from '@/lib/model-context'
 import { prefersReducedMotion } from '@/lib/motion'
 
-type ModelContextTool = {
-  name: string
-  description: string
-  inputSchema: {
-    type: 'object'
-    properties?: Record<string, unknown>
-    required?: string[]
+async function scrollToSection({ section }: { section?: string }) {
+  const target = section === 'top' ? null : document.getElementById(section ?? '')
+  const behavior = prefersReducedMotion() ? 'instant' : 'smooth'
+
+  if (!target) {
+    window.scrollTo({ top: 0, behavior })
+
+    return 'Scrolled to the top of the page.'
   }
-  execute: (args: Record<string, unknown>) => Promise<string> | string
-  annotations?: {
-    readOnlyHint?: boolean
-    untrustedContentHint?: boolean
-  }
+
+  target.scrollIntoView({ behavior, block: 'start' })
+
+  return `Scrolled to section: ${section}.`
 }
 
-type ModelContextSurface = {
-  registerTool: (tool: ModelContextTool, options?: { signal?: AbortSignal }) => void
-}
+function homeTools(lang: Lang): ModelContextTool[] {
+  const annotations = { readOnlyHint: false, untrustedContentHint: false }
 
-function getModelContext(): ModelContextSurface | undefined {
-  const doc = document as Document & {
-    modelContext?: ModelContextSurface
-  }
-
-  const nav = navigator as Navigator & {
-    modelContext?: ModelContextSurface
-  }
-
-  return doc.modelContext ?? nav.modelContext
-}
-
-export default function WebMCPTools() {
-  const { lang } = useLanguage()
-
-  useEffect(() => {
-    const modelContext = getModelContext()
-    if (!modelContext?.registerTool) return
-
-    const controller = new AbortController()
-    const currentLang = lang
-
-    const register = (tool: ModelContextTool) => {
-      modelContext.registerTool(tool, { signal: controller.signal })
-    }
-
-    const scrollToSection = async ({ section }: { section?: string }) => {
-      const target = section === 'top' ? null : document.getElementById(section ?? '')
-      if (!target) {
-        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
-        return 'Scrolled to the top of the page.'
-      }
-
-      target.scrollIntoView({ behavior: prefersReducedMotion() ? 'instant' : 'smooth', block: 'start' })
-      return `Scrolled to section: ${section}.`
-    }
-
-    register({
+  return [
+    {
       name: 'scroll_to_section',
       description: 'Scroll the portfolio to a named section.',
       inputSchema: {
@@ -74,13 +40,9 @@ export default function WebMCPTools() {
         required: ['section'],
       },
       execute: scrollToSection,
-      annotations: {
-        readOnlyHint: false,
-        untrustedContentHint: false,
-      },
-    })
-
-    register({
+      annotations,
+    },
+    {
       name: 'focus_contact_form',
       description: 'Jump to the contact section and focus the email field.',
       inputSchema: {
@@ -92,15 +54,12 @@ export default function WebMCPTools() {
         section?.scrollIntoView({ behavior: prefersReducedMotion() ? 'instant' : 'smooth', block: 'start' })
         const input = document.querySelector<HTMLInputElement>('input[name="senderEmail"]')
         input?.focus()
+
         return 'Focused the contact email field.'
       },
-      annotations: {
-        readOnlyHint: false,
-        untrustedContentHint: false,
-      },
-    })
-
-    register({
+      annotations,
+    },
+    {
       name: 'download_cv',
       description: 'Open the localized CV PDF for the current locale or a chosen locale.',
       inputSchema: {
@@ -113,17 +72,14 @@ export default function WebMCPTools() {
         },
       },
       execute: async ({ lang: requestedLang }) => {
-        const targetLang = isLang(requestedLang) ? requestedLang : currentLang
+        const targetLang = isLang(requestedLang) ? requestedLang : lang
         window.open(`/cv/${targetLang}`, '_blank', 'noopener,noreferrer')
+
         return `Opened the ${targetLang.toUpperCase()} CV download.`
       },
-      annotations: {
-        readOnlyHint: false,
-        untrustedContentHint: false,
-      },
-    })
-
-    register({
+      annotations,
+    },
+    {
       name: 'copy_email',
       description: "Copy Marco's public email address to the clipboard.",
       inputSchema: {
@@ -132,16 +88,26 @@ export default function WebMCPTools() {
       },
       execute: async () => {
         await navigator.clipboard.writeText(siteProfile.email)
+
         return `Copied ${siteProfile.email}.`
       },
-      annotations: {
-        readOnlyHint: false,
-        untrustedContentHint: false,
-      },
-    })
+      annotations,
+    },
+  ]
+}
 
-    return () => controller.abort()
-  }, [lang])
+/** The shell stays mounted when the map replaces the home page. */
+export default function WebMCPTools() {
+  const { lang } = useLanguage()
+  const { path } = useNavigation()
+
+  useEffect(() => {
+    if (path !== homePath(lang)) {
+      return
+    }
+
+    return registerModelTools(() => homeTools(lang))
+  }, [lang, path])
 
   return null
 }

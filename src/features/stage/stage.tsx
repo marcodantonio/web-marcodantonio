@@ -5,6 +5,7 @@ import { skillGroups } from '@/site'
 import { useMotionSetting } from '@/hooks/use-motion-setting'
 import { prefersReducedMotion } from '@/lib/motion'
 import { subscribeScroll } from '@/lib/scroll-signal'
+import { has3d } from '@/features/stage/lib/device'
 import type { Stage as Engine } from '@/features/stage/lib/engine'
 import { CHAPTERS, INK, PALETTES, type Chapter } from '@/features/stage/lib/palette'
 import { stageProgress } from '@/features/stage/lib/progress'
@@ -121,27 +122,32 @@ export default function Stage({ word: fixed }: { word?: string | undefined }) {
       return
     }
 
-    let cancelled = false
+    let canceled = false
     const root = document.documentElement
 
     const start = async () => {
-      const { createStage } = await import('@/features/stage/lib/engine')
+      const [{ createStage }, webgl] = await Promise.all([
+        import('@/features/stage/lib/engine'),
+        // The engine includes the 2D painter and can start even when the WebGL module fails to load.
+        has3d() ? import('@/features/stage/lib/scenery').catch(() => null) : null,
+        // A space matches several subsets. Load the greeting and let drawWord use the CSS fallback on failure.
+        document.fonts.load('900 100px "Anybody Variable"', latest.current.word).catch(() => undefined),
+      ])
 
-      await document.fonts.load('900 100px "Anybody Variable"')
-
-      if (cancelled) {
+      if (canceled) {
         return
       }
 
       const engine = await createStage({
         canvas,
         front,
+        webgl: webgl?.createScenery,
         ...latest.current,
         skills: skillCounts,
         still: prefersReducedMotion(),
       })
 
-      if (cancelled) {
+      if (canceled) {
         return engine.dispose()
       }
 
@@ -152,11 +158,13 @@ export default function Stage({ word: fixed }: { word?: string | undefined }) {
     }
 
     start().catch(() => {
-      root.dataset.stage = 'off'
+      if (!canceled) {
+        root.dataset.stage = 'off'
+      }
     })
 
     return () => {
-      cancelled = true
+      canceled = true
       engineRef.current?.dispose()
       engineRef.current = null
       delete root.dataset.stage

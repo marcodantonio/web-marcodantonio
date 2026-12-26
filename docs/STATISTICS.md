@@ -4,30 +4,36 @@ The site counts visits, views and clicks in its own Cloudflare D1 database. Noth
 
 ## What it saves
 
-| Event | Meaning |
-|---|---|
-| `open` | A page opened, with the site that sent the visitor or the `utm_source` of the link |
-| `view` | Seconds on a chapter or a project. The count stops after 60 seconds without activity, or in a hidden tab |
-| `click` | A link (its address), a button (its English text) or the 3D scene |
+| Event   | Meaning                                                                                                   |
+| ------- | --------------------------------------------------------------------------------------------------------- |
+| `open`  | A page opened. The source comes from `utm_source` or the referring host.                                  |
+| `view`  | Seconds on a chapter or a project. The count stops after 60 seconds without activity, or in a hidden tab. |
+| `click` | A public link target, a button label in English or the 3D scene. Clicks in the consent panel are ignored. |
 
 Each row also has the page, language, theme, device type, country and two random codes: `visitor` (six months) and `visit` (30 minutes). It has no name, no IP address and no typed text. A row lives for 12 months.
 
+The browser filters events before sending them. It sends only the origin in the referrer header. The Worker checks events again before writing to D1.
+
+- `worker/modules/visit-source.ts` keeps known public labels and referring hosts. Unknown sources become `other`.
+- `worker/modules/visit-click.ts` keeps known pages, chapters, projects and public links. It removes query strings and keeps only known navigation anchors. Email links become `mailto` and temporary download links become `blob`. Unknown paths become `other`.
+- `scripts/visits-report.sql` filters older rows before grouping them. An empty source appears as `direct`.
+
 ## Consent
 
-- `src/components/consent.tsx` asks once and writes the cookie `consent` for six months. "Cookie" in the footer opens it again.
-- `/api/visits` refuses a batch without `consent=yes`, so the rule does not depend on the page alone.
-- A change from yes to no deletes the rows of that visitor and both codes.
+- `src/components/consent.tsx` asks once. `src/lib/consent-state.ts` saves the choice for 180 days and watches for changes across tabs. "Cookie" in the footer reopens the question.
+- The browser and Worker share `src/lib/consent-policy.ts`. Tracking requires a single `consent=yes` cookie. Missing, invalid or duplicate consent cookies block tracking, even if both copies say `yes`. The Worker rejects these batches with HTTP 403 on `POST /api/visits`.
+- Changing yes to no stops tracking and discards unsent events. `DELETE /api/visits` removes the visitor's rows and clears both identifiers. Web Locks serialize sends and deletions across tabs where available.
 - When you save something new, update the text of `privacy` in both languages first.
 
 ## Local use
 
-Create the table once, then restart `npm run dev`:
+Apply the local D1 migrations, then restart `npm run dev`.
 
 ```bash
-npm run database
+npm run db:migrate:local
 ```
 
-Say yes on the page, click around for 15 seconds, then read the report:
+Say yes on the page, click around for 15 seconds, then read the local report.
 
 ```bash
 npm run stats -- --local
@@ -37,7 +43,7 @@ npm run stats -- --local
 
 The database is `db-prod-marcodantonio`. A release applies the new files of `migrations`.
 
-Read the report of the last 30 days. The console of D1 in the Cloudflare dashboard also accepts the queries of `scripts/visits-report.sql`.
+`npm run stats` defaults to remote D1. The report shows the last 30 days and prints only after all four queries succeed. The D1 console also accepts the queries in `scripts/visits-report.sql`.
 
 ```bash
 npm run stats -- --remote
