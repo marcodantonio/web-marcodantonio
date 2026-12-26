@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright'
+import { expectAccessible } from './axe.ts'
 import { en, homeSeo as enSeo } from '../../src/i18n/en'
 import { it, homeSeo as itSeo } from '../../src/i18n/it'
 import { explorePath, homePath, missingPath, privacyPath } from '../../src/lib/locale'
@@ -73,8 +73,7 @@ test('switching languages updates the same stage and preserves the address and l
     expect(JSON.parse(facts!)['@graph']).toContainEqual(
       expect.objectContaining({ '@type': 'ProfilePage', description: metadata.description, inLanguage: lang })
     )
-    const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
-    expect(results.violations).toEqual([])
+    await expectAccessible(page, { targetSize: true })
   }
 })
 
@@ -99,6 +98,5 @@ test('switching languages updates privacy and 404 titles and preserves the 404 a
   await expect(page).toHaveURL(address)
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
-  const results = await new AxeBuilder({ page }).analyze()
-  expect(results.violations).toEqual([])
+  await expectAccessible(page)
 })

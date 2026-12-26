@@ -1,18 +1,18 @@
 import { fileURLToPath } from 'node:url'
 import { cloudflareTest } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
+import { vitestBase } from './config/vitest-base.ts'
 
 const resolve = { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } }
 
 export default defineConfig({
-  envDir: false,
+  ...vitestBase,
   test: {
-    allowOnly: false,
+    ...vitestBase.test,
     coverage: {
-      provider: 'istanbul',
-      include: ['src/**/*.{ts,tsx}', 'worker/**/*.ts', 'public/**/*.js'],
+      ...vitestBase.test.coverage,
       reportsDirectory: 'node_modules/.cache/coverage',
-      reporter: ['text-summary', 'json-summary', 'lcov', 'cobertura'],
+      include: ['src/**/*.{ts,tsx}', 'worker/**/*.ts', 'public/**/*.js'],
       // Full-suite percentages rounded down. Site gains must not mask Worker regressions.
       thresholds: {
         statements: 24,

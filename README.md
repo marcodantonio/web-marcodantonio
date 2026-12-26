@@ -29,7 +29,7 @@ Use the Node version in `.nvmrc` and npm 12.2.3 as recorded in `.npm-version`.
 Run `npm ci` in this folder.
 
 ```bash
-npm run dev                 # Local development on port 3000
+npm run dev -- --port 8787  # Apply local D1 migrations and start the site on port 8787
 npm run dev:chat            # Use the online chat model with a Cloudflare login
 npm run db:migrate:local    # Apply local D1 migrations (also npm run database)
 npm run stats -- --local    # Read local visits. Without a flag, stats reads remote D1
@@ -81,10 +81,16 @@ Pass web project folders to compare `.nvmrc`, versions of shared direct dependen
 
 ```bash
 npm run stack:check -- ../web-aircheck ../web-ameliepetrillo ../web-audio/web
-npm run db:restore:check -- --file /path/to/export.sql
 ```
 
-Use the real path of a trusted local SQL export for the offline restore check. SQLite loads it in memory, checks integrity and foreign keys, then compares the schema with `migrations/`.
+Exporting production D1 requires `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment with Cloudflare export access.
+Create a directory you own with mode `0700` outside any repository. Replace `/absolute/private` with its absolute path without symlinks.
+
+```bash
+npm run db:backup -- --target production --out-dir /absolute/private
+```
+
+The script checks the temporary SQL export offline before saving the final file with mode `0600`. To repeat the check, run `npm run db:restore:check -- --file /absolute/private/export.sql` with the actual path of a trusted export. SQLite loads it in memory, checks integrity and foreign keys, then compares the schema with `migrations/`.
 This leaves local and remote D1 untouched.
 
 ## Release
@@ -94,7 +100,7 @@ Create a branch from `main`, push it and open a pull request to `main`. A squash
 - When a push includes commits, the pre-push hook runs `npm run verify:local` and passes the outgoing commits to the secret scan.
 - The commit-msg hook accepts only Conventional Commits.
 
-Cloudflare Workers Builds runs `npm run deploy`. GitHub shows the commit check. The Worker's Builds tab in Cloudflare has the log.
+`npm run deploy:check` validates Cloudflare configuration only. For a manual production release, run `npm run deploy -- --target production`. Cloudflare Workers Builds runs `npm run deploy` with production as the default target. GitHub shows the commit check. The Worker's Builds tab in Cloudflare has the log.
 
 `scripts/publish.mjs` runs the following steps.
 

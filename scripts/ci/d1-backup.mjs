@@ -1,0 +1,236 @@
+import { spawnSync } from 'node:child_process'
+import { linkSync, lstatSync, mkdtempDisposableSync, realpathSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import process from 'node:process'
+import { setTimeout as delay } from 'node:timers/promises'
+import { parseArgs } from 'node:util'
+
+/** @typedef {{name:string,id:string}} Database */
+/** @typedef {{production:()=>Database, staging?:()=>Database}} Targets */
+/** @typedef {{accountId:string,apiToken:string,databaseId:string,maxPolls?:number,pollIntervalMs?:number,timeoutMs?:number,fetchFile?:(url:string)=>Promise<Response>}} ExportOptions */
+
+const timeoutMessage = 'D1 export did not finish in time'
+const identifier = /^[A-Za-z0-9_-]{1,64}$/u
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu
+
+class ExportError extends Error {}
+
+/** @param {ExportOptions} options @param {AbortSignal} signal */
+async function poll(options, signal) {
+  const { accountId, apiToken, databaseId, maxPolls = 600, pollIntervalMs = 1000 } = options
+  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/export`
+  /** @type {string | undefined} */
+  let bookmark
+
+  for (let attempt = 0; attempt < maxPolls; attempt += 1) {
+    if (attempt) {
+      await delay(pollIntervalMs, undefined, { signal })
+    }
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      signal,
+      redirect: 'error',
+      headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ output_format: 'polling', current_bookmark: bookmark }),
+    })
+    const payload = await response.json().catch(() => null)
+    const state = payload?.result
+
+    if (!response.ok || payload?.success !== true || !state || state.status === 'error') {
+      throw new ExportError(`D1 export failed with HTTP ${response.status}`)
+    }
+
+    if (state.status === 'complete') {
+      const url = new URL(state.result.signed_url)
+
+      if (url.protocol !== 'https:' || url.username || url.password) {
+        throw new ExportError('D1 export download failed')
+      }
+
+      const file = options.fetchFile
+        ? await options.fetchFile(url.href)
+        : await fetch(url.href, { signal, redirect: 'error' })
+
+      if (!file.ok) {
+        throw new ExportError(`D1 export download failed with HTTP ${file.status}`)
+      }
+
+      const sql = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+
+      if (!sql.trim()) {
+        throw new ExportError('D1 export download failed')
+      }
+
+      return sql
+    }
+
+    bookmark = state.at_bookmark
+  }
+
+  throw new ExportError(timeoutMessage)
+}
+
+/** Download a polling export without copying authorization to the signed request. @param {ExportOptions} options */
+export async function downloadD1Export(options) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 600_000)
+  /** @type {Promise<never>} */
+  const deadline = new Promise((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(new ExportError(timeoutMessage)), { once: true })
+  })
+
+  try {
+    return await Promise.race([poll(options, controller.signal), deadline])
+  } catch (error) {
+    throw error instanceof ExportError ? error : new ExportError('D1 export failed')
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** @param {string} path */
+function privateDirectory(path) {
+  const dir = resolve(path)
+  const info = lstatSync(dir)
+
+  if (
+    !info.isDirectory() ||
+    info.uid !== process.getuid?.() ||
+    (info.mode & 0o777) !== 0o700 ||
+    realpathSync(dir) !== dir
+  ) {
+    throw new Error('Invalid private directory')
+  }
+
+  for (let parent = dir; ; parent = dirname(parent)) {
+    if (
+      parent === resolve(import.meta.dirname, '../..') ||
+      lstatSync(join(parent, '.git'), { throwIfNoEntry: false })
+    ) {
+      throw new Error('Invalid repository destination')
+    }
+
+    if (parent === dirname(parent)) {
+      break
+    }
+  }
+
+  // A second private directory at the same path is still a different destination.
+  function assertUnchanged() {
+    const current = lstatSync(dir)
+
+    if (
+      current.dev !== info.dev ||
+      current.ino !== info.ino ||
+      current.mode !== info.mode ||
+      current.uid !== info.uid ||
+      realpathSync(dir) !== dir
+    ) {
+      throw new Error('Destination changed')
+    }
+  }
+
+  return { dir, assertUnchanged }
+}
+
+/** @param {string} file */
+function verify(file) {
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--permission',
+      '--allow-fs-read=' + join(import.meta.dirname, 'd1-sql-tokens.mjs'),
+      '--allow-fs-read=' + resolve(import.meta.dirname, '../../migrations'),
+      '--allow-fs-read=' + file,
+      join(import.meta.dirname, 'd1-restore.mjs'),
+      '--file',
+      file,
+    ],
+    { env: {}, stdio: 'ignore', timeout: 120_000, killSignal: 'SIGKILL' }
+  )
+
+  if (result.error || result.status !== 0) {
+    throw new Error('D1 verification failed')
+  }
+}
+
+/** @param {string[]} args */
+function parse(args) {
+  const { values } = parseArgs({
+    args,
+    options: { target: { type: 'string', multiple: true }, 'out-dir': { type: 'string', multiple: true } },
+  })
+  const target = values.target?.[0]
+  const path = values['out-dir']?.[0]
+
+  if (
+    values.target?.length !== 1 ||
+    values['out-dir']?.length !== 1 ||
+    !path?.trim() ||
+    (target !== 'production' && target !== 'staging')
+  ) {
+    throw new Error('Invalid arguments')
+  }
+
+  return { target, path }
+}
+
+/** Publish a verified SQL file with an exclusive hard link. @param {Targets} targets @param {string[]} args @param {NodeJS.ProcessEnv} credentials */
+export async function backup(targets, args, credentials = process.env) {
+  try {
+    const { target, path } = parse(args)
+    const database = target === 'production' ? targets.production() : targets.staging?.()
+    const accountId = credentials.CLOUDFLARE_ACCOUNT_ID
+    const apiToken = credentials.CLOUDFLARE_API_TOKEN
+
+    if (
+      !database ||
+      typeof database.name !== 'string' ||
+      (target === 'staging' && database.id?.toLowerCase() === targets.production().id.toLowerCase()) ||
+      !identifier.test(database.name) ||
+      !uuid.test(database.id) ||
+      !accountId ||
+      !identifier.test(accountId) ||
+      !apiToken?.trim()
+    ) {
+      throw new Error('Invalid configuration')
+    }
+
+    const { dir, assertUnchanged } = privateDirectory(path)
+    const destination = join(dir, `${database.name}-${target}-${Date.now()}.sql`)
+
+    if (lstatSync(destination, { throwIfNoEntry: false })) {
+      throw new Error('Destination exists')
+    }
+
+    const sql = await downloadD1Export({ accountId, apiToken, databaseId: database.id })
+    assertUnchanged()
+    const temporary = mkdtempDisposableSync(join(dir, '.d1-'))
+
+    try {
+      const file = join(temporary.path, 'export.sql')
+      writeFileSync(file, sql, { flag: 'wx', mode: 0o600 })
+      verify(file)
+      assertUnchanged()
+      linkSync(file, destination)
+    } finally {
+      temporary.remove()
+    }
+
+    return destination
+  } catch {
+    throw new Error('D1 backup failed.')
+  }
+}
+
+/** Run the backup CLI without logging paths, SQL, tokens or download URLs. @param {Targets} targets */
+export async function runBackup(targets) {
+  try {
+    await backup(targets, process.argv.slice(2))
+    console.log('D1 backup verified and saved.')
+  } catch {
+    console.error('D1 backup failed. Check --target, --out-dir, credentials and migration compatibility.')
+    process.exitCode = 1
+  }
+}

@@ -104,6 +104,8 @@ test('rejects partial test suites, empty bundle checks, no coverage and repeated
     ['audit:dependencies', 'npm config list'],
     ['secrets:tracked:check', 'git status'],
     ['worker:smoke', 'node --version'],
+    ['deploy:check', 'node --version'],
+    ['db:backup', 'node --version'],
     ['db:restore:check', 'node --version'],
   ]) {
     const original = scripts[step]
@@ -233,7 +235,10 @@ test('compares Turnstile, the menu and the statistics implementation only where 
 
   for (const file of [
     'src/lib/turnstile-script.ts',
+    'src/components/ui/button.tsx',
+    'src/components/ui/dropdown-menu.tsx',
     'src/components/ui/dropdown-menu-shortcut.css',
+    'scripts/dev.mjs',
     'scripts/cf.mjs',
     'scripts/ci/database.test.mjs',
     'scripts/ci/check-public.mjs',

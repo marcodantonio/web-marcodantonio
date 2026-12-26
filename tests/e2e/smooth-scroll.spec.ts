@@ -1,5 +1,5 @@
 /** Exercise the built scroll module and the visible effects it drives. */
-import AxeBuilder from '@axe-core/playwright'
+import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixture'
 
@@ -129,6 +129,5 @@ test('the chapter title opens with the scroll, closes on return and stays open w
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(glyph).toHaveCSS('font-variation-settings', opened)
   await page.waitForFunction(() => !document.getAnimations().some((animation) => animation instanceof CSSTransition))
-  const results = await new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } }).analyze()
-  expect(results.violations).toEqual([])
+  await expectAccessible(page, { targetSize: true })
 })

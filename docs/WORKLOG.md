@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-12-26 (forms and web tooling)
+
+- Contact feedback uses a Sonner adapter. Each i18next lookup keeps its selected language. Both forms use the same Turnstile request builder. The Worker separates rate limit decisions, API errors and Resend receipt checks.
+- Added shared Vitest and Playwright settings, a reusable axe helper and tests for feedback, email receipts, rate limits and Turnstile requests.
+- Documented the development port, local migrations, configuration check, production target and D1 export and offline checks in the [README](../README.md).
+
 ## 2026-12-26 (local checks and web stack)
 
 - Italian and English site text now comes from i18next. Changing language keeps the 3D canvas, URL parameters, fragment and the location of a missing page. The title, canonical URL and social preview follow the active page.

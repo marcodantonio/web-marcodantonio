@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { checkOutboundFetch } from './check-outbound-fetch.mjs'
 
@@ -137,7 +138,7 @@ test('recognizes the score query and rejects a different template or a different
   assert.equal(checkOutboundFetch(file, source.replace("'/api/scores'", "'/api/contact'")).length, 1)
 })
 
-test('restricts CV downloads to the locale helper and Turnstile verification to the provider', () => {
+test('restricts CV downloads to the locale helper', () => {
   const cvFile = 'worker/modules/cv.ts'
   const cv = `import { getCvSourceUrl } from '@/lib/cv'
   function sendCv(lang) {
@@ -146,38 +147,97 @@ test('restricts CV downloads to the locale helper and Turnstile verification to 
   assert.deepEqual(checkOutboundFetch(cvFile, cv), [])
   assert.equal(checkOutboundFetch(cvFile, cv.replace('getCvSourceUrl(lang)', 'userUrl')).length, 1)
   assert.equal(checkOutboundFetch(cvFile, cv.replace('@/lib/cv', './other')).length, 1)
-  const file = 'worker/lib/turnstile.ts'
-  const source = `function verifyTurnstile() {
-    return fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000) })
-  }`
-  assert.deepEqual(checkOutboundFetch(file, source), [])
-  assert.equal(checkOutboundFetch(file, source.replace('error', 'follow')).length, 1)
-  assert.equal(checkOutboundFetch(file, source.replace('10_000', '60_000')).length, 1)
-  assert.equal(checkOutboundFetch(file, source.replace('/v0/', '/v1/')).length, 1)
-  assert.equal(checkOutboundFetch(file, source.replace('POST', 'GET')).length, 1)
 })
 
-test('only sends mail to Resend over POST with redirects disabled and a timeout', () => {
+test('only accepts the shared JSON request with the fixed Turnstile transport', () => {
+  const file = 'worker/lib/turnstile.ts'
+  const source = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
+  assert.deepEqual(checkOutboundFetch(file, source), [])
+
+  for (const [before, after] of [
+    ['./turnstile-request', './other'],
+    ['verifyTurnstile(', 'other('],
+    ["'json'", "'form'"],
+    ['fetch(url,', 'fetch(other,'],
+    ['...init,', '...other,'],
+    ['...init,', "...init, method: 'GET',"],
+    ['...init,', '...init, ...options,'],
+    ['const res = await', "init.method = 'GET'; const res = await"],
+    ["'error'", "'follow'"],
+    ['10_000', '60_000'],
+  ]) {
+    const changed = source.replace(before, after)
+    assert.notEqual(changed, source, before)
+    assert.ok(checkOutboundFetch(file, changed).length > 0, after)
+  }
+})
+
+test('rejects direct Resend calls outside the mail contract', () => {
   const file = 'worker/modules/contact.ts'
   const source = [
     'async function sendViaResend() {',
     "  return fetch('https://api.resend.com/emails', {method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000)})",
     '}',
   ].join('\n')
+  assert.equal(checkOutboundFetch(file, source).length, 1)
+})
+
+test('confines the Resend callback to the imported mail contract', () => {
+  const file = 'worker/modules/contact.ts'
+  const source = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
   assert.deepEqual(checkOutboundFetch(file, source), [])
 
   assert.deepEqual(checkOutboundFetch(file, source.replace('10_000', '10000')), [])
 
-  for (const modified of [
-    source.replace('/emails', '/domains'),
-    source.replace('POST', 'GET'),
-    source.replace('manual', 'follow'),
-    source.replace('manual', 'error'),
-    source.replace('10_000', '90_000'),
-    source.replace("redirect: 'manual',", ''),
-    source.replace('signal: AbortSignal.timeout(10_000)', 'signal: input'),
-    source.replace('sendViaResend', 'sendContact'),
+  for (const [before, after] of [
+    ['./mail-contract', './other'],
+    ['submitMail(letter,', 'other(letter,'],
+    ["mode: 'resend'", "mode: 'resend', ...extra"],
+    ['/emails', '/domains'],
+    ["redirect: 'manual'", "redirect: 'error'"],
+    ["redirect: 'manual',", ''],
+    ['signal: AbortSignal.timeout(10_000)', 'signal: input'],
+    ['JSON.stringify(payload)', 'JSON.stringify(other)'],
+    ['sendViaResend(', 'other('],
+    ["mode: 'resend'", "mode: 'other'"],
+    ['send: async', 'other: async'],
+    ['api.resend.com', 'remote.test'],
+    ["method: 'POST'", "method: 'GET'"],
+    ["redirect: 'manual'", "redirect: 'follow'"],
+    ['10_000', '60_000'],
+    ['JSON.stringify(payload)', 'other'],
   ]) {
-    assert.equal(checkOutboundFetch(file, modified).length, 1)
+    const changed = source.replace(before, after)
+    assert.notEqual(changed, source, before)
+    assert.ok(checkOutboundFetch(file, changed).length > 0, after)
+  }
+})
+
+test('pins both Siteverify encodings and rejects request overrides', () => {
+  const file = 'worker/lib/turnstile-request.ts'
+  const source = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
+  assert.deepEqual(checkOutboundFetch(file, source), [])
+
+  for (const [before, after] of [
+    ['challenges.cloudflare.com', 'remote.test'],
+    ['const url', 'let url'],
+    ['siteverifyRequest(', 'other('],
+    ["method: 'POST'", "method: 'GET'"],
+    ["method: 'POST'", "method: 'POST', ...options"],
+    ["method: 'POST'", "method: 'POST', [key]: value"],
+    ["method: 'POST'", "method: 'POST', redirect: 'follow'"],
+    ["method: 'POST'", "method: 'POST', signal: input.signal"],
+    ["body.append('response', response)", "body.append('response', other)"],
+    ["method: 'POST',\n      headers", "method: 'GET', headers"],
+    ['headers:', '...other, headers:'],
+    ['application/json', 'text/plain'],
+    ['JSON.stringify(fields)', 'input.body'],
+    ['remoteip: format.remoteip', 'remoteip: input.address'],
+    ['url, init:', 'url: other, init:'],
+    ['url,\n    init:', 'url: other, init:'],
+  ]) {
+    const changed = source.replace(before, after)
+    assert.notEqual(changed, source, before)
+    assert.ok(checkOutboundFetch(file, changed).length > 0, after)
   }
 })

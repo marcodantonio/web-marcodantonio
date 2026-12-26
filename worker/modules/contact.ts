@@ -1,3 +1,4 @@
+import { submitMail } from './mail-contract'
 import type { ErrorCode } from '@/i18n'
 import { siteProfile } from '@/site'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
@@ -22,50 +23,53 @@ async function sendViaResend(env: Env, senderEmail: string, message: string): Pr
     return false
   }
 
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    redirect: 'manual',
-    signal: AbortSignal.timeout(10_000),
-    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      from: env.CONTACT_FROM_EMAIL ?? 'Portfolio Contact <onboarding@resend.dev>',
-      to: siteProfile.email,
-      subject: `New message from ${senderEmail}`,
-      reply_to: senderEmail,
-      html: `
+  const letter = {
+    from: env.CONTACT_FROM_EMAIL ?? 'Portfolio Contact <onboarding@resend.dev>',
+    to: siteProfile.email,
+    subject: `New message from ${senderEmail}`,
+    reply_to: senderEmail,
+    html: `
         <p><strong>From:</strong> ${escapeHtml(senderEmail)}</p>
         <hr />
         <p>${escapeHtml(message).replaceAll(/\r\n?|\n/g, '<br>')}</p>
       `,
-    }),
+  }
+
+  const result = await submitMail(letter, {
+    mode: 'resend',
+    send: async (payload) => {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000),
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      if (!response.ok || !response.body) {
+        await response.body?.cancel()
+
+        return null
+      }
+
+      // Resend acknowledges a send with a small JSON object. Bound even chunked responses.
+      const bytes = new Uint8Array(16 * 1024)
+      let size = 0
+
+      for await (const chunk of response.body) {
+        if (size + chunk.byteLength > bytes.length) {
+          return null
+        }
+
+        bytes.set(chunk, size)
+        size += chunk.byteLength
+      }
+
+      return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size))) as unknown
+    },
   })
 
-  if (!response.ok || !response.body) {
-    await response.body?.cancel()
-
-    return false
-  }
-
-  // Resend acknowledges a send with a small JSON object. Bound even chunked responses.
-  const bytes = new Uint8Array(16 * 1024)
-  let size = 0
-
-  for await (const chunk of response.body) {
-    if (size + chunk.byteLength > bytes.length) {
-      return false
-    }
-
-    bytes.set(chunk, size)
-    size += chunk.byteLength
-  }
-
-  const result: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)))
-
-  if (typeof result !== 'object' || result === null || !('id' in result)) {
-    return false
-  }
-
-  return typeof result.id === 'string' && result.id.trim().length > 0
+  return result.status === 'accepted'
 }
 
 /** Sends the contact form. A refusal carries an error code, and the page shows the text in its language. */

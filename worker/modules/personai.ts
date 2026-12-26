@@ -1,3 +1,4 @@
+import { apiError } from '../lib/api-error'
 import { dictionary, type ErrorCode, isLang, type Lang } from '@/i18n'
 import { projectTags, siteProfile, skillGroups, socialLinks } from '@/site'
 import { generatedCvText } from './cv-text'
@@ -166,8 +167,11 @@ async function answerQuestion(question: string, lang: Lang, AI: Env['AI']): Prom
   }
 }
 
-const refuse = (error: ErrorCode, status: number, headers: HeadersInit = {}) =>
-  Response.json({ error }, { status, headers })
+function refuse(code: ErrorCode, status: number, headers: HeadersInit = {}) {
+  const failure = apiError(status, { code })
+
+  return Response.json({ error: failure.error.code }, { status: failure.status, headers })
+}
 
 /** The chat about Marco. */
 export async function askPersonAI(request: Request, env: Env): Promise<Response> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createCatalog } from '../src/i18n/catalog'
+import { createCatalog, createCatalogLoader, serverCatalog } from '../src/i18n/catalog'
 
 describe('i18next catalogs', () => {
   it('uses the requested language even when server renders alternate and repeat', () => {
@@ -28,5 +28,35 @@ describe('i18next catalogs', () => {
     expect(() => read('en')).toThrow(RangeError)
     expect(() => read('constructor')).toThrow(RangeError)
     expect(() => createCatalog({})).toThrow(RangeError)
+  })
+
+  it('resolves individual keys with double braces and no recursive interpolation', () => {
+    const read = serverCatalog({ en: { title: 'Hello {{name}}' }, it: { title: 'Ciao {{name}}' } })
+    const english = read('en')
+    expect(read('it')('title', { name: 'A & B' })).toBe('Ciao A & B')
+    expect(english('title', { name: '{{value}}', value: 'nested' })).toBe('Hello {{value}}')
+    expect(() => serverCatalog({})).toThrow('A server catalog needs a language')
+    const single = serverCatalog<string>({ it: { title: 'Pagina' } })
+    expect(() => single('constructor')).toThrow('Unsupported server language')
+  })
+
+  it('loads only the requested resource and rejects inherited loaders', async () => {
+    const calls: string[] = []
+    const load = createCatalogLoader<string, { title: string }>({
+      it: async () => {
+        calls.push('it')
+
+        return { title: 'Pagina' }
+      },
+      en: async () => {
+        calls.push('en')
+
+        return { title: 'Page' }
+      },
+    })
+    expect(calls).toEqual([])
+    await expect(load('constructor')).rejects.toThrow(RangeError)
+    await expect(load('en')).resolves.toEqual({ translation: { title: 'Page' } })
+    expect(calls).toEqual(['en'])
   })
 })
