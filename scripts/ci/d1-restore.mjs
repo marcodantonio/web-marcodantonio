@@ -10,6 +10,8 @@ const pragmas = new Set([
   'foreign_keys',
   'defer_foreign_keys',
   'integrity_check',
+  // SQLite checks existing rows when ALTER TABLE adds a constrained column.
+  'quick_check',
   'foreign_key_check',
   'foreign_key_list',
 ])

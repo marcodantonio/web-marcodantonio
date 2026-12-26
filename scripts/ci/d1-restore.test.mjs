@@ -76,6 +76,13 @@ test('accepts a line break before a column separator as produced by SQLite ALTER
   assert.equal(run(['--file', file]).status, 0)
 })
 
+test('validates existing rows when adding a column with a check constraint', () => {
+  const alter = 'ALTER TABLE d1_migrations ADD COLUMN revision INTEGER DEFAULT 1 CHECK (revision > 0);'
+  writeFileSync(file, dump + alter)
+  assert.equal(run(['--file', file]).status, 0)
+  reject(dump + alter.replace('DEFAULT 1', 'DEFAULT 0'), /SQL/u)
+})
+
 test('requires one explicit local regular SQL file and rejects links', () => {
   writeFileSync(file, dump)
   writeFileSync(join(cwd, 'other.txt'), dump)

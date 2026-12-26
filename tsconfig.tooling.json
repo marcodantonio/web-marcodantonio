@@ -18,6 +18,7 @@
     "scripts/ci/d1-result.mjs",
     "scripts/ci/d1-sql-tokens.mjs",
     "scripts/ci/enforce-bundle-gate.mjs",
+    "scripts/ci/import-rules.mjs",
     "scripts/ci/preview.mjs",
     "scripts/ci/validate-openapi.mjs",
     "scripts/worker-smoke.mjs"

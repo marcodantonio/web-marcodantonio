@@ -6,13 +6,13 @@ import '@/styles/site.css'
 import displayFont from '@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2?url'
 import textFont from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url'
 import type { Lang } from '@/i18n'
-import { type PageHead, themeColors } from '@/lib/seo'
+import { type PageHead, socialTags, themeColors } from '@/lib/seo'
 import { THEME_SCRIPT } from '@/lib/theme'
 import { SITE_URL, siteProfile } from '@/site'
 
 type Props = PageHead & { lang: Lang }
 
-const { lang, title, description, canonical, languages = {}, indexed = true, card, facts } = Astro.props
+const { lang, title, description, canonical, languages = {}, indexed = true, facts } = Astro.props
 ---
 
 <!doctype html>
@@ -35,27 +35,9 @@ const { lang, title, description, canonical, languages = {}, indexed = true, car
     {Object.entries(languages).map(([code, href]) => (
       <link rel="alternate" hreflang={code} {href} />
     ))}
-    {card && (
-      <Fragment>
-        <meta property="og:type" content="profile" />
-        <meta property="profile:first_name" content="Marco" />
-        <meta property="profile:last_name" content="D'Antonio" />
-        <meta property="og:title" content={title} />
-        <meta property="og:description" content={description} />
-        <meta property="og:url" content={card.url} />
-        <meta property="og:site_name" content={siteProfile.name} />
-        <meta property="og:locale" content={card.locale} />
-        {card.otherLocales.map((locale) => (
-          <meta property="og:locale:alternate" content={locale} />
-        ))}
-        <meta property="og:image" content={card.image} />
-        <meta property="og:image:type" content="image/jpeg" />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content={card.imageText} />
-        <meta name="twitter:card" content="summary_large_image" />
-      </Fragment>
-    )}
+    {socialTags(Astro.props).map((tag) => (
+      <meta {...tag} />
+    ))}
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />

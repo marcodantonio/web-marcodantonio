@@ -4,6 +4,7 @@
 
 - Astro 7 (static pages)
 - React 19 (one island for each page)
+- i18next resolves the bundled Italian and English catalogs synchronously. Each request selects a fixed language.
 - Three.js draws one instanced body of blocks behind the page. `astro.config.ts` splits the Three.js core from the WebGL renderer.
 - GSAP 3 with ScrollTrigger (type driven by scroll)
 - Web Animations API and CSS transitions for interface changes.
@@ -67,7 +68,8 @@ Client helpers in `src/lib/`:
 
 ## Data flow
 
-- **Content source**: `src/i18n/` holds all visible text
+- `src/i18n/` contains the site copy and localized descriptions. `dictionary[lang]` keeps the typed shape used by components and visit reports.
+- `src/lib/seo.ts` builds the head for Astro and the current page. `src/lib/update-head.ts` updates the title, canonical URL, language links, social tags and structured data after a language change or in-page navigation. The missing page keeps its requested URL.
 - **Metadata helper**: `src/lib/seo.ts` centralizes locale metadata, `hreflang`, JSON-LD, and shared SEO constants
 - `src/lib/agent-discovery.ts` lists discovery links, the API catalog and WebMCP tools. `src/lib/model-context.ts` manages their registration on the home page.
 - **Security hardening**: `worker/lib/security.ts` holds the origin check and the request limit; `public/_headers` holds the security, cache and Link headers

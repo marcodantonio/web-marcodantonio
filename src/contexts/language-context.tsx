@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { dictionary, type Lang } from '@/i18n'
 import { useNavigation } from '@/contexts/navigation-context'
 import { decodeChange } from '@/lib/decode'
+import { updateHead } from '@/lib/update-head'
 import { explorePath, homePath, LANG_COOKIE, privacyPath } from '@/lib/locale'
 
 type LanguageContextType = {
@@ -46,7 +47,8 @@ export default function LanguageProvider({ children, initialLang }: LanguageProv
 
   useEffect(() => {
     document.documentElement.lang = lang
-  }, [lang])
+    updateHead(path, lang)
+  }, [lang, path])
 
   return <LanguageContext.Provider value={{ lang, setLang, t: dictionary[lang] }}>{children}</LanguageContext.Provider>
 }

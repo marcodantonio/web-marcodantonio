@@ -50,6 +50,17 @@ test('the real local gate rejects missing tools, late checks and omitted browser
   const project = { name: 'site', manifest, has }
   checkWebBaseline(project)
   const { scripts, devDependencies } = manifest
+
+  for (const tool of ['eslint-plugin-import-x', 'eslint-import-resolver-typescript']) {
+    const current = devDependencies[tool]
+    delete devDependencies[tool]
+    assert.throws(
+      () => checkWebBaseline(project),
+      (error) => error.message.includes(tool)
+    )
+    devDependencies[tool] = current
+  }
+
   const axe = devDependencies['@axe-core/playwright']
   delete devDependencies['@axe-core/playwright']
   assert.throws(() => checkWebBaseline(project), /@axe-core\/playwright/u)
@@ -120,6 +131,33 @@ test('compares the shared local checks only when peers are supplied, without exp
       return true
     }
   )
+})
+
+test('checks the import rules on all sites and the shared modules on sites that use them', () => {
+  const shared = [
+    'scripts/ai-workflow.mjs',
+    'scripts/ci/d1-schema-sql.mjs',
+    'src/lib/webauthn-support.ts',
+    'src/lib/password-policy.ts',
+    'src/i18n/catalog.ts',
+    'tests/i18next-catalog.test.ts',
+    'tests/login-action.test.ts',
+  ]
+  const first = { name: 'first', read: (path) => path, has: (file) => shared.includes(file) }
+  const other = { ...first, name: 'other', has: () => false }
+
+  for (const file of [...shared, 'scripts/ci/import-rules.mjs', 'scripts/ci/import-rules.test.mjs']) {
+    const peer = { ...first, name: 'peer', read: (path) => path + (path === file ? 'drift' : '') }
+
+    if (shared.includes(file)) {
+      assert.ok(checkWebFiles([other, peer]) > 0)
+    }
+
+    assert.throws(
+      () => checkWebFiles([other, first, peer]),
+      (error) => error.message.includes(file)
+    )
+  }
 })
 
 test('compares the SQL tokenizer for every site', () => {
@@ -239,4 +277,25 @@ test('standalone lint and typecheck keep every check, including application and 
 
   scripts.check = scripts.check.replace('npm run typecheck:tests && ', '')
   assert.throws(() => checkWebBaseline(project), /typecheck:tests/u)
+})
+
+test('requires i18next for web translations and consistent policies for credential sites', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+  checkWebBaseline({ name: 'site', manifest, has })
+  delete manifest.dependencies.i18next
+  assert.throws(() => checkWebBaseline({ name: 'site', manifest, has }), /i18next/u)
+  manifest.dependencies.i18next = '27.0.0'
+  manifest.dependencies['@simplewebauthn/browser'] = '14.0.0'
+
+  for (const required of ['src/lib/webauthn-support.ts', 'src/lib/password-policy.ts']) {
+    assert.throws(
+      () =>
+        checkWebBaseline({
+          name: 'site',
+          manifest,
+          has: (file) => file !== required && (file.startsWith('src/lib/') || has(file)),
+        }),
+      (error) => error.message.includes(required)
+    )
+  }
 })

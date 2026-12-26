@@ -1,5 +1,13 @@
 import type { Copy } from './index.ts'
 
+/** Italian description and alternative text for the home page preview. */
+export const homeSeo = {
+  description:
+    "Portfolio di Marco D'Antonio, software developer: sviluppo web, AI, computer vision e infrastrutture. Progetti, percorso e contatti.",
+  imageText: "Marco D'Antonio, software developer. Portfolio con forme 3D fatte di blocchi.",
+}
+
+/** Italian page copy in the same order as the English catalog. */
 export const it: Copy = {
   nav: {
     about: 'Chi sono',

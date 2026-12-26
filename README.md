@@ -18,7 +18,7 @@ This repository keeps the code for each topic together.
 - `src/pages/`: one file for each address. `src/layouts/`: the frame of a page.
 - `src/features/<topic>/`: all the interface of a topic.
 - `src/components/`: only parts that every topic uses. `src/islands/`: the React entry of each page.
-- `src/i18n/`: texts. `src/lib/`: code without interface. `src/styles/`: global CSS.
+- `src/i18n/` contains the Italian and English i18next resources used in static pages, React and the Worker. `src/lib/`: code without interface. `src/styles/`: global CSS.
 - `worker/modules/<topic>`: all the server code of a topic. One file while it is small, a folder when it grows.
 - `worker/lib/`: server code that every topic uses.
 - File names are lowercase with hyphens.
@@ -66,6 +66,10 @@ Playwright starts `scripts/ci/preview.mjs` on `127.0.0.1`. It serves the Worker 
 The preview skips `.env` and `.dev.vars` (`envDir: false`), disables remote bindings (`remoteBindings: false`) and keeps its state in memory (`persistState: false`). It leaves local D1 untouched.
 
 ### Stack and D1 checks
+
+ESLint runs all nine recommended `import-x` rules on TypeScript files.
+The tooling tests cover self-imports, missing stylesheets and invalid
+virtual module names. Use `npm run test:tooling` to check the rules locally.
 
 Install scripts are restricted to reviewed versions of `esbuild` and `workerd`.
 When updating dependencies, run `npm install-scripts ls` and inspect new scripts

@@ -1,6 +1,6 @@
-import { dictionary, type Lang } from '@/i18n'
+import { dictionary, getHomeSeo, type Lang } from '@/i18n'
 import { absoluteUrl, siteProfile, skillGroups, socialLinks } from '@/site'
-import { explorePath, homePath, isExplore, privacyPath } from '@/lib/locale'
+import { explorePath, homePath, isExplore, missingPath, privacyPath } from '@/lib/locale'
 import { PALETTES } from '@/features/stage/lib/palette'
 
 const TITLE = `${siteProfile.name} - Software Developer, AI & Infrastructure`
@@ -22,23 +22,9 @@ export type PageHead = {
   facts?: object
 }
 
-const LOCALES: Record<Lang, { path: string; locale: string; description: string; image: string; imageText: string }> = {
-  it: {
-    path: '/',
-    locale: 'it_IT',
-    description:
-      "Portfolio di Marco D'Antonio, software developer: sviluppo web, AI, computer vision e infrastrutture. Progetti, percorso e contatti.",
-    image: '/share-it.jpg',
-    imageText: "Marco D'Antonio, software developer. Portfolio con forme 3D fatte di blocchi.",
-  },
-  en: {
-    path: '/en',
-    locale: 'en_US',
-    description:
-      "Portfolio of Marco D'Antonio, software developer: web development, AI, computer vision and infrastructure. Projects, timeline and contact.",
-    image: '/share-en.jpg',
-    imageText: "Marco D'Antonio, software developer. Portfolio with 3D shapes made of blocks.",
-  },
+const LOCALES: Record<Lang, { locale: string; image: string }> = {
+  it: { locale: 'it_IT', image: '/share-it.jpg' },
+  en: { locale: 'en_US', image: '/share-en.jpg' },
 }
 
 /** The same page in each language. The first address also serves everybody else. */
@@ -50,17 +36,20 @@ export const themeColors = [
   { media: '(prefers-color-scheme: dark)', color: PALETTES.dark.home.ground },
 ]
 
+/** Use the same localized description for the page, preview and profile. */
 export function getHomeHead(lang: Lang): PageHead {
-  const { path, locale, description, image, imageText } = LOCALES[lang]
+  const { locale, image } = LOCALES[lang]
+  const { description, imageText } = getHomeSeo(lang)
+  const url = alternates[lang]
 
   return {
     title: TITLE,
     description,
-    canonical: absoluteUrl(path),
+    canonical: url,
     languages: alternates,
-    facts: getPersonJsonLd(lang),
+    facts: getPersonJsonLd(lang, url, description),
     card: {
-      url: absoluteUrl(path),
+      url,
       locale,
       image: absoluteUrl(image),
       imageText,
@@ -85,36 +74,72 @@ const alternatesOf = (pathOf: (lang: Lang) => string) => ({
   'x-default': absoluteUrl(pathOf('it')),
 })
 
+/** Language links for the privacy notice and sitemap. */
 export const privacyAlternates = alternatesOf(privacyPath)
+/** Language links for the map and sitemap. */
 export const exploreAlternates = alternatesOf(explorePath)
 
+/** Use the privacy notice heading and introduction in search results. */
 export function getPrivacyHead(lang: Lang): PageHead {
   const { title, sub } = dictionary[lang].privacy
 
   return { title: titled(title), description: sub, canonical: privacyAlternates[lang], languages: privacyAlternates }
 }
 
+/** Use the localized map title and description for both map routes. */
 export function getExploreHead(lang: Lang): PageHead {
   const { title, sub } = dictionary[lang].explore
 
   return { title: titled(title), description: sub, canonical: exploreAlternates[lang], languages: exploreAlternates }
 }
 
-/** Title of a page that opens without a page load. */
-export function titleOf(path: string): string | undefined {
+/** Choose the translated head while keeping the original URL of a missing page. */
+export function headOf(path: string, lang: Lang): PageHead | undefined {
   if (path === homePath('it') || path === homePath('en')) {
-    return TITLE
+    return getHomeHead(lang)
   }
 
-  const lang: Lang = path.startsWith('/en/') ? 'en' : 'it'
+  if (isExplore(path)) {
+    return getExploreHead(lang)
+  }
 
-  return [getExploreHead(lang), getPrivacyHead(lang)][isExplore(path) ? 0 : path === privacyPath(lang) ? 1 : 2]?.title
+  if (path === privacyPath('it') || path === privacyPath('en')) {
+    return getPrivacyHead(lang)
+  }
+
+  if (path === missingPath('it') || path === missingPath('en')) {
+    return getMissingHead(lang)
+  }
+
+  return undefined
 }
 
-function getPersonJsonLd(lang: Lang) {
-  const { path, description } = LOCALES[lang]
-  const url = absoluteUrl(path)
+/** Use the same social preview in static HTML and after client-side navigation. */
+export function socialTags({ card, title, description }: PageHead) {
+  if (!card || !description) {
+    return []
+  }
 
+  return [
+    { property: 'og:type', content: 'profile' },
+    { property: 'profile:first_name', content: 'Marco' },
+    { property: 'profile:last_name', content: "D'Antonio" },
+    { property: 'og:title', content: title },
+    { property: 'og:description', content: description },
+    { property: 'og:url', content: card.url },
+    { property: 'og:site_name', content: siteProfile.name },
+    { property: 'og:locale', content: card.locale },
+    ...card.otherLocales.map((content) => ({ property: 'og:locale:alternate', content })),
+    { property: 'og:image', content: card.image },
+    { property: 'og:image:type', content: 'image/jpeg' },
+    { property: 'og:image:width', content: '1200' },
+    { property: 'og:image:height', content: '630' },
+    { property: 'og:image:alt', content: card.imageText },
+    { name: 'twitter:card', content: 'summary_large_image' },
+  ]
+}
+
+function getPersonJsonLd(lang: Lang, url: string, description: string) {
   return {
     '@context': 'https://schema.org',
     '@graph': [

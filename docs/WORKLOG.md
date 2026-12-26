@@ -2,6 +2,9 @@
 
 ## 2026-12-26 (local checks and web stack)
 
+- Italian and English site text now comes from i18next. Changing language keeps the 3D canvas, URL parameters, fragment and the location of a missing page. The title, canonical URL and social preview follow the active page.
+- GSAP, ScrollTrigger, Lenis and Three.js retain their existing jobs. The language switch still runs the text effect when motion is enabled.
+- Enabled TypeScript import checks for unresolved paths and duplicate references, including aliases. GSAP uses its named export.
 - Added stack and bundle checks, Istanbul coverage thresholds and a Worker dry run. `npm run verify:local` follows them with Playwright and axe. See [Main commands](../README.md#main-commands).
 - Added an offline D1 export check. Visit tracking follows consent across tabs. The Worker and report group unknown sources under `other`.
 - Replaced Motion with the Web Animations API and CSS. Both forms use the Turnstile script directly. Contact feedback uses Sonner and the Worker calls Resend with `fetch`.
