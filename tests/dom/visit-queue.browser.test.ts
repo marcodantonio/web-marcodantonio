@@ -419,3 +419,54 @@ it('stops the clock if a pending send discovers withdrawal before the next timer
   expect(lost).toHaveBeenCalledOnce()
   expect(request).not.toHaveBeenCalled()
 })
+
+it.each(['lang', 'language'] as const)('reads document defaults and excludes consent controls for %s', async (key) => {
+  const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok)
+  const client = createVisitClient(request, { languageKey: key, languages: ['it', 'en'] })
+  const root = document.documentElement
+  const theme = root.dataset['theme']
+  const panel = document.body.appendChild(document.createElement('aside'))
+  const button = panel.appendChild(document.createElement('button'))
+  const nameOf = vi.fn(() => 'public action')
+  const lang = vi.spyOn(root, 'lang', 'get').mockReturnValue('it')
+
+  try {
+    root.dataset['theme'] = 'dark'
+    stop = client.start({ page: () => 'home', nameOf })
+    await drain()
+    expect(JSON.parse(String(request.mock.calls[0]?.[1].body))).toMatchObject({
+      [key]: 'it',
+      page: 'home',
+      theme: 'dark',
+    })
+    panel.id = 'consent'
+    button.click()
+    panel.removeAttribute('id')
+    panel.dataset['part'] = 'visit-consent'
+    button.click()
+    panel.dataset['part'] = 'consent'
+    button.click()
+    expect(nameOf).not.toHaveBeenCalled()
+    panel.removeAttribute('data-part')
+    button.click()
+    expect(nameOf).toHaveBeenCalledOnce()
+    lang.mockReturnValue('en')
+    root.dataset['theme'] = 'light'
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+    await drain()
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(String(request.mock.calls[1]?.[1].body))).toMatchObject({
+      [key]: 'en',
+      theme: 'light',
+      events: [{ kind: 'click', name: 'public action', place: 'home' }],
+    })
+  } finally {
+    panel.remove()
+
+    if (theme === undefined) {
+      delete root.dataset['theme']
+    } else {
+      root.dataset['theme'] = theme
+    }
+  }
+})

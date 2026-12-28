@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.worker.json",
-  // A missing item makes a test fail by itself.
   "compilerOptions": { "lib": ["ESNext", "DOM", "DOM.Iterable"], "noUncheckedIndexedAccess": false },
-  "include": ["worker", "tests/*.ts"]
+  "include": ["worker", "tests/**/*.ts", "tests/**/*.tsx"],
+  "exclude": ["tests/dom/**", "tests/e2e/**"]
 }

@@ -1,5 +1,6 @@
 import { playwright } from '@vitest/browser-playwright'
 import type { BrowserConfigOptions } from 'vitest/node'
+import { browserHost } from './browser-server.ts'
 import { localChrome } from './local-chrome.ts'
 import { playwrightBase } from './playwright-base.ts'
 import { projectFiles } from './vitest-base.ts'
@@ -19,7 +20,7 @@ export function browserProject(commands: BrowserConfigOptions['commands'] = {}, 
       include: [browserPattern],
       exclude: [...chromeFiles.exclude],
       setupFiles,
-      api: { host: '127.0.0.1' },
+      api: { host: browserHost },
       browser: {
         enabled: true,
         commands,

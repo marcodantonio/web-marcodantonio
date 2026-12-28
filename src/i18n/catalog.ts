@@ -13,7 +13,11 @@ const namespace = 'translation'
 const contentKey = 'content'
 
 /** Start an empty, synchronous engine. Only the SPA supplies its own instance and fallback. */
-export function initializeCatalog(language: string, supportedLngs: readonly string[], options: CatalogOptions = {}) {
+export function initializeCatalog(
+  language: string,
+  supportedLngs: readonly string[],
+  options: CatalogOptions = {}
+): i18n {
   const instance = options.instance ?? createInstance()
   void instance.init({
     initAsync: false,
@@ -163,27 +167,14 @@ function sharedRequests<L extends string, T>(start: (language: L) => Promise<T>,
   }
 }
 
-/** Share both in-flight and completed language imports across consumers. */
-export function createCatalogLoader<L extends string, T extends TranslationResource>(
-  loaders: Record<L, () => Promise<T>>
-) {
-  return sharedRequests(async (language: L) => {
-    checkLanguage(loaders, language, 'Unsupported catalog language')
+type Loaders<L extends string, T> = Record<L, () => Promise<T>>
 
-    return { translation: await loaders[language]() }
-  }, true)
-}
-
-/** Prepare only the requested dictionaries before a synchronous island render. */
-export function createDeferredCatalog<L extends string, T extends TranslationResource>(
-  loaders: Record<L, () => Promise<T>>,
-  defaults?: Record<string, string>
-) {
-  const resolve = dictionary<T>(Object.keys(loaders), defaults)
-  const ready = new Map<L, T>()
+/** Publish synchronous reads only after import and conversion both succeed. */
+function resourceStore<L extends string, T, R>(loaders: Loaders<L, T>, convert: (language: L, source: T) => R) {
+  const ready = new Map<L, R>()
   const load = sharedRequests(async (language: L) => {
     checkLanguage(loaders, language, 'Unsupported catalog language')
-    const result = resolve(language, await loaders[language]())
+    const result = convert(language, await loaders[language]())
     ready.set(language, result)
 
     return result
@@ -192,7 +183,7 @@ export function createDeferredCatalog<L extends string, T extends TranslationRes
   function read(language: L) {
     const result = ready.get(language)
 
-    if (!result) {
+    if (result === undefined) {
       throw new RangeError('Catalog language is not ready')
     }
 
@@ -200,6 +191,40 @@ export function createDeferredCatalog<L extends string, T extends TranslationRes
   }
 
   return { load, read }
+}
+
+/** Share imported bundles with i18next installers without initializing a second engine. */
+export function createCatalogLoader<L extends string, T extends TranslationResource>(loaders: Loaders<L, T>) {
+  const store = resourceStore(loaders, (_, translation) => ({ translation }))
+
+  return Object.assign(store.load, { read: (language: L) => store.read(language).translation })
+}
+
+/** Prepare only the requested dictionaries before a synchronous island render. */
+export function createDeferredCatalog<L extends string, T extends TranslationResource>(
+  loaders: Loaders<L, T>,
+  defaults?: Record<string, string>
+) {
+  return resourceStore(loaders, dictionary<T>(Object.keys(loaders), defaults))
+}
+
+/** Islands opt into selected languages. Standalone renders can read any language synchronously. */
+export async function prepareCatalog<L extends string, T extends TranslationResource>(
+  loaders: Loaders<L, T>,
+  initial?: readonly NoInfer<L>[]
+) {
+  if (initial) {
+    const catalog = createDeferredCatalog(loaders)
+    await Promise.all(initial.map(catalog.load))
+
+    return catalog
+  }
+
+  const languages = Object.keys(loaders) as L[]
+  const entries = await Promise.all(languages.map(async (lang) => [lang, await loaders[lang]()] as const))
+  const read = createCatalog<L, T>(() => Object.fromEntries(entries) as Record<L, T>)
+
+  return { read, load: async (language: L) => read(language) }
 }
 
 /** Reuse imported data but let each instance own its installed bundles, including removal and reloading. */

@@ -1,17 +1,19 @@
-import { execFileSync } from 'node:child_process'
 import process from 'node:process'
-import { publish } from './publish.mjs'
-import { migrate } from '../cf.mjs'
-import { runCf } from './cf-command.mjs'
+import { releaseSite } from './deploy-site.mjs'
+import { executeRelease, publish } from './publish.mjs'
 
 export { publish }
 
+/** Explicit programmatic release. Synchronous sites still report failures to the caller immediately. */
+export function deploy(target, stripeImportTree) {
+  return executeRelease({ target, stripeImportTree, dryRun: false }, releaseSite)
+}
+
 if (import.meta.main) {
-  await publish(process.argv.slice(2), {
-    prepare: () =>
-      execFileSync(process.execPath, ['scripts/sync-personai-knowledge.mjs'], { stdio: 'inherit', timeout: 120_000 }),
-    migrate,
-    runCf,
-    check: () => import('../check-online.mjs'),
-  })
+  try {
+    await publish(process.argv.slice(2), releaseSite)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'Deployment failed')
+    process.exitCode = 1
+  }
 }

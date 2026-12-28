@@ -13,7 +13,7 @@ const { start, stop, forget } = vi.hoisted(() => {
   return { start: vi.fn(() => stop), stop, forget: vi.fn(async () => undefined) }
 })
 
-vi.mock('@/lib/track', () => ({ startTracking: start, forgetVisits: forget }))
+vi.mock('@/lib/visits', () => ({ startVisits: start, forgetVisits: forget }))
 vi.mock('@/contexts/language-context', () => ({ useLanguage: () => ({ lang: 'it', t: dictionary.it }) }))
 
 function clearChoice() {

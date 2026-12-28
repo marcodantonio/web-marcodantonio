@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { validateEndpoints } from './check-api-catalog.mjs'
+import { validateEndpoints } from '../openapi/contract.mjs'
 
 test('a Worker handler alone cannot opt a route into the public discovery document', () => {
   const site = new URL('https://catalog.example.test/')

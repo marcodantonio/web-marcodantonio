@@ -148,3 +148,11 @@ test('catalog coverage rejects an undocumented extra method even when its ID is 
   item.delete = { ...item.get, operationId: 'deleteItem' }
   await assert.rejects(validateOpenApi(doc, catalog), /Expected 1 operations, found 2/u)
 })
+
+test('validates both documents in memory without an output directory', async () => {
+  const openapi = specimen()
+  const shield = specimen('3.0.3')
+  await generateOpenApi({ openapi, shield }, catalog, null)
+  await assert.rejects(generateOpenApi({ openapi, shield: openapi }, catalog, null), /Shield requires OpenAPI/u)
+  await assert.rejects(generateOpenApi({ openapi, shield }, expanded, null))
+})

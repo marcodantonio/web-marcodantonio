@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto'
 import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
@@ -138,9 +139,39 @@ export function countTables(db, tables) {
   return Object.fromEntries(counts)
 }
 
-/** Rehearse a trusted SQL export without creating local D1 state. @param {string} file */
-export function inspectRestore(file) {
-  const baseline = new DatabaseSync(':memory:', { allowExtension: false, defensive: true })
+/**
+ * Preflight and restore replay and fingerprint the same bytes in ledger order.
+ * @param {DatabaseSync} db
+ */
+export function loadMigrationBaseline(db) {
+  const names = readdirSync(migrations)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+  restrictSql(db)
+  const digests = names.map((name) => {
+    const { bytes, sql } = readSqlFile(join(migrations, name))
+    db.exec(sql)
+
+    return hash('sha256', bytes)
+  })
+  assertDatabaseIntegrity(db)
+
+  if (!names.length || db.prepare("SELECT 1 FROM main.sqlite_schema WHERE name='d1_migrations' COLLATE NOCASE").get()) {
+    throw new RestoreError('has an invalid migration baseline')
+  }
+
+  const digest = digests.length === 1 ? digests[0] : hash('sha256', JSON.stringify({ names, digests }))
+
+  return { names, digest }
+}
+
+/**
+ * Confine the export to a fresh in-memory connection, including legacy smoke checks.
+ * @template T
+ * @param {string} file
+ * @param {(db: DatabaseSync) => T} inspect
+ */
+export function withLocalRestore(file, inspect) {
   const db = new DatabaseSync(':memory:', {
     allowExtension: false,
     defensive: true,
@@ -148,16 +179,22 @@ export function inspectRestore(file) {
   })
 
   try {
-    const names = readdirSync(migrations)
-      .filter((name) => name.endsWith('.sql'))
-      .sort()
-    restrictSql(baseline)
+    restrictSql(db)
+    db.exec(readSqlFile(file).sql)
+    assertDatabaseIntegrity(db)
 
-    for (const name of names) {
-      baseline.exec(readSqlFile(join(migrations, name)).sql)
-    }
+    return inspect(db)
+  } finally {
+    db.close()
+  }
+}
 
-    assertDatabaseIntegrity(baseline)
+/** Rehearse a trusted SQL export without creating local D1 state. @param {string} file */
+export function inspectRestore(file) {
+  const baseline = new DatabaseSync(':memory:', { allowExtension: false, defensive: true })
+
+  try {
+    const { names, digest } = loadMigrationBaseline(baseline)
     const expected = schema(baseline)
     const tables = expected.flatMap(({ type, name }) => (type === 'table' && typeof name === 'string' ? [name] : []))
 
@@ -165,22 +202,24 @@ export function inspectRestore(file) {
       throw new RestoreError('has no reference schema')
     }
 
-    restrictSql(db)
-    db.exec(readSqlFile(file).sql)
-    assertDatabaseIntegrity(db)
+    return withLocalRestore(file, (db) => {
+      if (!isDeepStrictEqual(schema(db), expected)) {
+        throw new RestoreError('does not match the migration schema')
+      }
 
-    if (!isDeepStrictEqual(schema(db), expected)) {
-      throw new RestoreError('does not match the migration schema')
-    }
+      assertRestoreHistory(db, names)
 
-    assertRestoreHistory(db, names)
-
-    return { applicationTableCount: tables.length, canary: countTables(db, tables) }
+      return {
+        migrations: names,
+        migrationDigest: digest,
+        applicationTableCount: tables.length,
+        canary: countTables(db, tables),
+      }
+    })
   } catch (error) {
     // SQLite and filesystem errors can include the export path or private SQL.
     throw error instanceof RestoreError ? error : new RestoreError('could not read or apply a local SQL file')
   } finally {
-    db.close()
     baseline.close()
   }
 }

@@ -110,7 +110,7 @@ const privacyPrefetch = translated ? undefined : 'tap'
     watchSystemTheme,
     themeWithDefault,
   } from '@/lib/theme-preference'
-  import { forgetVisits, startTracking } from '@/lib/track'
+  import { forgetVisits, startVisits } from '@/lib/visits'
 
   for (const link of document.querySelectorAll<HTMLAnchorElement>('header a[hreflang]')) {
     link.search = location.search
@@ -149,7 +149,7 @@ const privacyPrefetch = translated ? undefined : 'tap'
 
   const panel = document.querySelector<HTMLElement>('[data-part="consent"]')!
   const status = panel.querySelector<HTMLElement>('[data-choice-status]')!
-  const visits = watchVisitConsent(startTracking, forgetVisits, (choice) => {
+  const visits = watchVisitConsent(startVisits, forgetVisits, (choice) => {
     status.textContent = choice ? (status.dataset[choice] ?? '') : ''
   })
   visits.ask(() => panel.showPopover(), CONSENT_DELAY_MS)

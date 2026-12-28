@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { maxVisitEvents, visitEventsForSend } from '../src/lib/visit-data'
-import { readBatch } from '../src/lib/visits'
+import { readBatch } from '../src/lib/visit-batch'
 import { validateString } from '../worker/lib/validate'
 
 test('checks contact and question limits after trimming without coercing form fields', () => {

@@ -2,9 +2,9 @@ import { Children, isValidElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import Consent, { ConsentPanel } from '../src/components/consent'
 import { dictionary } from '../src/i18n'
-import { forgetVisits, startTracking } from '../src/lib/track'
+import { forgetVisits, startVisits } from '../src/lib/visits'
 
-vi.mock('../src/lib/track', () => ({ forgetVisits: vi.fn(), startTracking: vi.fn() }))
+vi.mock('../src/lib/visits', () => ({ forgetVisits: vi.fn(), startVisits: vi.fn() }))
 vi.mock('../src/contexts/language-context', () => ({ useLanguage: () => ({ lang: 'it', t: dictionary.it }) }))
 
 // Keep the first render's handlers, before the delayed cookie read has updated React state.
@@ -68,12 +68,12 @@ test.each([
   expect(document.cookie.toLowerCase()).toBe('consent=no; path=/; max-age=15552000; samesite=lax')
   expect(setChoice).toHaveBeenCalledExactlyOnceWith('no')
   expect(panel.hidePopover).toHaveBeenCalledOnce()
-  expect(startTracking).not.toHaveBeenCalled()
+  expect(startVisits).not.toHaveBeenCalled()
 })
 
 test('a refusal stays effective when the browser keeps the old cookie', () => {
   const stop = vi.fn()
-  vi.mocked(startTracking).mockReturnValue(stop)
+  vi.mocked(startVisits).mockReturnValue(stop)
   vi.stubGlobal(
     'document',
     Object.defineProperty(new EventTarget(), 'cookie', {
@@ -86,7 +86,7 @@ test('a refusal stays effective when the browser keeps the old cookie', () => {
   refuse?.()
   window.dispatchEvent(new Event('focus'))
   expect(stop).toHaveBeenCalledOnce()
-  expect(startTracking).toHaveBeenCalledOnce()
+  expect(startVisits).toHaveBeenCalledOnce()
   expect(setChoice).toHaveBeenLastCalledWith('no')
   expect(forgetVisits).toHaveBeenCalledOnce()
 })
@@ -94,11 +94,11 @@ test('a refusal stays effective when the browser keeps the old cookie', () => {
 test('a remote refusal releases the tracker and a new local yes starts it exactly once', () => {
   initialChoice = 'yes'
   const stop = vi.fn()
-  vi.mocked(startTracking).mockReturnValue(stop)
+  vi.mocked(startVisits).mockReturnValue(stop)
   vi.stubGlobal('document', Object.assign(new EventTarget(), { cookie: 'consent=yes' }))
   const accept = findAction(ConsentPanel(Consent().props), dictionary.it.consent.yes)
   vi.advanceTimersByTime(1200)
-  expect(startTracking).toHaveBeenCalledOnce()
+  expect(startVisits).toHaveBeenCalledOnce()
   document.cookie = 'consent=no'
   window.dispatchEvent(new Event('focus'))
   expect(stop).toHaveBeenCalledOnce()
@@ -106,7 +106,7 @@ test('a remote refusal releases the tracker and a new local yes starts it exactl
   expect(forgetVisits).not.toHaveBeenCalled()
   accept?.()
   accept?.()
-  expect(startTracking).toHaveBeenCalledTimes(2)
+  expect(startVisits).toHaveBeenCalledTimes(2)
   expect(setChoice).toHaveBeenLastCalledWith('yes')
 })
 
@@ -115,7 +115,7 @@ test.each(['yes', 'no'])('the delayed read restores only the saved %s without as
   Consent()
   vi.advanceTimersByTime(1199)
   expect(setChoice).not.toHaveBeenCalled()
-  expect(startTracking).not.toHaveBeenCalled()
+  expect(startVisits).not.toHaveBeenCalled()
   vi.advanceTimersByTime(1)
   expect(setChoice).toHaveBeenCalledExactlyOnceWith(choice)
   expect(panel.showPopover).not.toHaveBeenCalled()
@@ -128,7 +128,7 @@ test.each(['', 'consent=yesterday', 'otherconsent=yes', 'consent=nope'])(
     Consent()
     vi.advanceTimersByTime(1200)
     expect(setChoice).not.toHaveBeenCalled()
-    expect(startTracking).not.toHaveBeenCalled()
+    expect(startVisits).not.toHaveBeenCalled()
     expect(panel.showPopover).toHaveBeenCalledOnce()
   }
 )

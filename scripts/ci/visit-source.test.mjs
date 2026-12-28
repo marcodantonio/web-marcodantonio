@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { URL } from 'node:url'
 import { channels, fixedSources, visitSource } from '../../worker/modules/visit-source.ts'
 
-import { readBatch } from '../../src/lib/visits.ts'
+import { readBatch } from '../../src/lib/visit-batch.ts'
 import { visitLocale } from '../../src/lib/visit-labels.ts'
 import { buildVisitReport, renderVisitSql } from '../visits-report-core.mjs'
 import { dimensions } from '../visits-report-dimensions.mjs'

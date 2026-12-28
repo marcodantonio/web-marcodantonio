@@ -1,5 +1,12 @@
 # Worklog
 
+## Local web contracts and behavioral checks
+
+Move the visit client to `src/lib/visits.ts` and isolate payload parsing in
+`src/lib/visit-batch.ts`. Align middleware, UI, mail, rate limits and delivery
+tools. The workspace check compares independent copies. Browser cases exercise
+theme and consent changes, including revocation from another tab.
+
 ## 2026-12-28 (Local web verification)
 
 Guard the Turnstile development flag so Node can load the site configuration.

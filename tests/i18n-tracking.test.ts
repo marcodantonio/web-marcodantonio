@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { dictionary, type Copy } from '../src/i18n'
 import { places } from '../src/lib/visit-labels'
-import { stableName } from '../src/lib/visits'
+import { stableName } from '../src/lib/visit-batch'
 
 function buttonLabels(copy: Copy) {
   const { ask, contact, controls, explore } = copy

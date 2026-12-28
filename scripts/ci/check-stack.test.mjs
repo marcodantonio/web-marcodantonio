@@ -209,6 +209,8 @@ test('checks optional shared files only between sites using the corresponding to
   const local = { name: 'site', manifest: { dependencies: {}, devDependencies: {} }, read: (path) => path }
 
   for (const [section, tool, expected] of [
+    ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/generate-api-linkset.mjs'],
+    ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/generate-api-linkset.test.mjs'],
     ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/generate-openapi.mjs'],
     ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/validate-openapi.mjs'],
     ['dependencies', 'astro', 'scripts/ci/astro-fetch.mjs'],
@@ -278,6 +280,10 @@ test('checks common tooling and release scripts for drift', () => {
     'tests/visit-data.test.ts',
     'tests/sitemap-xml.test.ts',
     'tests/turnstile-proof.test.ts',
+    'scripts/ci/web-workspace.mjs',
+    'scripts/ci/web-behavior.test.mjs',
+    'worker/lib/native-router-core.ts',
+    'src/middleware-http.server.ts',
     'scripts/ci/generate-api-catalog.mjs',
     'scripts/ci/generate-api-catalog.test.mjs',
     'turnstile.browser.test.ts',
@@ -342,8 +348,6 @@ test('compares Turnstile, the menu and the statistics implementation only where 
         'src/styles/native-controls.css',
         'src/lib/model-context.ts',
         'scripts/cf.mjs',
-        'scripts/ci/generate-api-linkset.mjs',
-        'scripts/ci/generate-api-linkset.test.mjs',
       ].includes(file),
   }
 
@@ -368,8 +372,6 @@ test('compares Turnstile, the menu and the statistics implementation only where 
     'tests/dom/native-card-badge.browser.test.ts',
     'tests/dom/native-fields.browser.test.ts',
     'tests/dom/native-checkbox.browser.test.ts',
-    'scripts/ci/generate-api-linkset.mjs',
-    'scripts/ci/generate-api-linkset.test.mjs',
     'src/components/ui/dropdown-menu-shortcut.css',
     'src/components/ui/select-keyboard.ts',
     'src/components/ui/select-popup.tsx',

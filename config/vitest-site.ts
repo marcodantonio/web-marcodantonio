@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import type { SiteTests } from './vitest-base.ts'
+import { reactBrowserVite, type SiteTests } from './vitest-base.ts'
 
 const resolve = { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } }
 
@@ -7,12 +7,7 @@ const resolve = { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)
 export const site: SiteTests = {
   node: { resolve },
   worker: { resolve },
-  browser: {
-    vite: {
-      resolve: { ...resolve, dedupe: ['react', 'react-dom'] },
-      oxc: { jsx: { runtime: 'automatic' } },
-    },
-  },
+  browser: { vite: reactBrowserVite(resolve.alias) },
 }
 
 const bindings = { TURNSTILE_SECRET_KEY: crypto.randomUUID() }

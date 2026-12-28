@@ -1,6 +1,8 @@
 import { expect, test, vi } from 'vitest'
 import { inboxUrl } from '../worker/lib/inbox-site'
 import {
+  createLocalMailbox,
+  decideMailDelivery,
   deliverMailOnce,
   localInbox,
   mailDeliveryConfirmed,
@@ -242,4 +244,69 @@ test('a malformed explicit error code cannot release an intent through the error
     code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN',
   })
   expect(send).toHaveBeenCalledOnce()
+})
+
+test('concurrent and later callers share one prepared delivery receipt', async () => {
+  const send = vi.fn().mockResolvedValue({ messageId: 'receipt' })
+  const deliver = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { inbox: null, binding: { send } })
+  const [first, concurrent] = await Promise.all([deliver(), deliver()])
+  expect(first).toEqual({ status: 'accepted', messageId: 'receipt' })
+  expect(concurrent).toEqual(first)
+  expect(await deliver()).toEqual(first)
+  expect(send).toHaveBeenCalledOnce()
+})
+
+test('only an explicit refusal permits preparing a fresh delivery attempt', async () => {
+  const message = { ...letter, from: 'sender@example.test' }
+  const send = vi.fn().mockRejectedValueOnce({ code: 'E_RATE_LIMIT_EXCEEDED' }).mockResolvedValueOnce({})
+  const options = { inbox: null, binding: { send } }
+  const first = prepareMailDelivery(message, options)
+  expect(decideMailDelivery(await first(), null)).toEqual({ action: 'retry', code: 'E_RATE_LIMIT_EXCEEDED' })
+  expect(await first()).toEqual({ status: 'rejected', code: 'E_RATE_LIMIT_EXCEEDED' })
+  expect(send).toHaveBeenCalledOnce()
+
+  const retry = prepareMailDelivery(message, options)
+  expect(decideMailDelivery(await retry(), null)).toEqual({
+    action: 'reconcile',
+    code: 'MAIL_PROVIDER_RESPONSE_INVALID',
+  })
+  expect(await retry()).toEqual({ status: 'uncertain', code: 'MAIL_PROVIDER_RESPONSE_INVALID' })
+  expect(send).toHaveBeenCalledTimes(2)
+})
+
+test('failed capture and conflicting receipts never authorize another send', async () => {
+  const capture = vi.fn().mockRejectedValue(new Error('offline'))
+  const inbox = { mode: 'local' as const, capture }
+  const deliver = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { inbox, binding: undefined })
+  const uncertain = { action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }
+  expect(decideMailDelivery(await deliver(), inbox)).toEqual(uncertain)
+  expect(decideMailDelivery(await deliver(), inbox)).toEqual(uncertain)
+  expect(capture).toHaveBeenCalledOnce()
+  expect(decideMailDelivery({ status: 'rejected', code: 'E_VALIDATION_ERROR' }, inbox)).toEqual(uncertain)
+  expect(decideMailDelivery({ status: 'rejected', code: 'other' }, null)).toEqual(uncertain)
+  expect(decideMailDelivery({ status: 'simulated' }, null)).toEqual(uncertain)
+  expect(decideMailDelivery({ status: 'simulated' }, inbox)).toMatchObject({ action: 'complete' })
+  expect(decideMailDelivery({ status: 'accepted', messageId: 'id' }, null)).toMatchObject({ action: 'complete' })
+  expect(mailDeliveryConfirmed({ status: 'accepted', messageId: '  ' }, null)).toBe(false)
+})
+
+test('a receipt read failure after submission cannot count as a provider rejection', async () => {
+  const send = vi.fn().mockResolvedValue({
+    get messageId() {
+      throw new Error('E_RATE_LIMIT_EXCEEDED')
+    },
+  })
+  const outcome = await submitCloudflareMail(letter, { send })
+  expect(outcome).toEqual({ status: 'uncertain', code: 'MAIL_PROVIDER_RESPONSE_INVALID' })
+  expect(send).toHaveBeenCalledOnce()
+})
+
+test('local mailboxes isolate captured copies from later edits and other previews', async () => {
+  const draft = { ...letter, tags: ['preview'] }
+  const inbox = createLocalMailbox<typeof draft>()
+  const other = createLocalMailbox<typeof draft>()
+  await expect(deliverMailOnce(draft, inbox)).resolves.toEqual({ status: 'simulated' })
+  draft.tags.push('edited')
+  expect(inbox.messages).toEqual([{ ...letter, tags: ['preview'] }])
+  expect(other.messages).toEqual([])
 })

@@ -20,13 +20,19 @@ export async function submitMail<Message extends { subject: string }>(
   }
 
   const response = await transport.send(message)
-  const messageId = response && typeof response === 'object' && 'messageId' in response ? response.messageId : undefined
+  // Once send resolves, even a throwing receipt accessor cannot establish a rejection.
+  try {
+    const messageId =
+      response && typeof response === 'object' && 'messageId' in response ? response.messageId : undefined
 
-  if (typeof messageId !== 'string' || !messageId.trim()) {
+    if (typeof messageId === 'string' && messageId.trim()) {
+      return { status: 'accepted', messageId } as const
+    }
+  } catch {
     return { status: 'uncertain' } as const
   }
 
-  return { status: 'accepted', messageId } as const
+  return { status: 'uncertain' } as const
 }
 
 /** Only a definite rejection can release an existing intent for another attempt. */
@@ -203,7 +209,26 @@ type DeliveryOptions = {
 
 /** A simulated acknowledgment is valid only for the selected development inbox. */
 export function mailDeliveryConfirmed(outcome: MailOutcome, inbox: DeliveryOptions['inbox']) {
-  return outcome.status === (inbox ? 'simulated' : 'accepted')
+  return decideMailDelivery(outcome, inbox).action === 'complete'
+}
+
+/** Retry means a fresh attempt is safe after the caller rechecks its own claim and credentials. */
+export function decideMailDelivery(outcome: MailOutcome, inbox: DeliveryOptions['inbox']) {
+  if (inbox && outcome.status === 'simulated') {
+    return { action: 'complete', messageId: null } as const
+  }
+
+  if (!inbox && outcome.status === 'accepted' && outcome.messageId.trim()) {
+    return { action: 'complete', messageId: outcome.messageId } as const
+  }
+
+  if (!inbox && outcome.status === 'rejected' && rejections.has(outcome.code)) {
+    return { action: 'retry', code: outcome.code } as const
+  }
+
+  const code = outcome.status === 'uncertain' ? outcome.code : 'MAIL_PROVIDER_OUTCOME_UNKNOWN'
+
+  return { action: 'reconcile', code } as const
 }
 
 function inboxAddress(address: string | InboxAddress) {
@@ -218,7 +243,18 @@ function cloudAddress(address: string | InboxAddress) {
   return address.name ? { email: address.email, name: address.name } : address.email
 }
 
-/** Select one transport before a durable claim. Only the returned function may submit the message. */
+/** Cache the in-flight attempt before transport code runs, including reentrant calls and failures. */
+function singleAttempt(submit: () => Promise<MailOutcome>) {
+  let attempt: Promise<MailOutcome> | undefined
+
+  return () => {
+    attempt ??= Promise.resolve().then(submit)
+
+    return attempt
+  }
+}
+
+/** Prepare one attempt per claim. A new attempt requires a new preparation. */
 export function prepareMailDelivery(
   { from, to, replyTo, ...content }: DeliveryLetter,
   { inbox, binding, headers }: DeliveryOptions
@@ -231,7 +267,7 @@ export function prepareMailDelivery(
       ...(replyTo ? { replyTo: inboxAddress(replyTo) } : {}),
     }
 
-    return () => deliverMailOnce(letter, inbox)
+    return singleAttempt(() => deliverMailOnce(letter, inbox))
   }
 
   if (typeof binding?.send !== 'function') {
@@ -249,5 +285,5 @@ export function prepareMailDelivery(
     ...(headers ? { headers } : {}),
   }
 
-  return () => submitCloudflareMail(letter, binding)
+  return singleAttempt(() => submitCloudflareMail(letter, binding))
 }

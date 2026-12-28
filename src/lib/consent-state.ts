@@ -90,7 +90,14 @@ export function watchVisitConsent(
     if (current !== choice) {
       current = choice
       stop?.()
-      stop = choice === 'yes' ? start(refresh) : undefined
+      const { signal } = listeners
+      const onLost = () => {
+        if (!signal.aborted) {
+          refresh()
+        }
+      }
+
+      stop = choice === 'yes' ? start(onLost) : undefined
       changed(choice)
     }
 

@@ -27,7 +27,19 @@ export function releaseSteps({ target, dryRun, mode, tree, stripeImportTree }, a
     throw new Error('Production-only releases cannot use a tagged mode')
   }
 
+  const timeoutMs = actions.timeoutMs === undefined ? 300_000 : actions.timeoutMs
+
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 300_000 || timeoutMs > 2_147_483_647) {
+    throw new Error('Invalid deployment timeout')
+  }
+
   const required = ['runCf']
+
+  for (const name of ['validate', 'preflight', 'prepare', 'verify']) {
+    if (actions[name] !== undefined && typeof actions[name] !== 'function') {
+      throw new Error('Invalid release action: ' + name)
+    }
+  }
 
   if (!dryRun) {
     required.push('migrate', 'check')
@@ -62,7 +74,7 @@ export function releaseSteps({ target, dryRun, mode, tree, stripeImportTree }, a
     steps.push(() => actions.verify())
   }
 
-  steps.push(() => actions.runCf(args, { stdio: 'inherit', timeoutMs: 300_000, env: actions.env }))
+  steps.push(() => actions.runCf(args, { stdio: 'inherit', timeoutMs, env: actions.env }))
 
   if (!dryRun) {
     steps.push(() => actions.check())

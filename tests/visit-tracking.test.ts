@@ -4,13 +4,13 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { watchVisitConsent } from '../src/lib/consent-state'
 import { startVisitTracking } from '../src/lib/visit-tracking'
 import { dictionary } from '../src/i18n/index.ts'
-import { forgetVisits, startTracking as start } from '../src/lib/track.ts'
+import { forgetVisits, startVisits as start } from '../src/lib/visits.ts'
 
 class Link {
   tagName = 'A'
   href = '/en/privacy'
   inPanel = false
-  textContent = ''
+  textContent: string | null = ''
 
   closest(selector: string) {
     if (selector === "[data-part='consent']") {
@@ -198,6 +198,63 @@ test('a link with an empty address never falls back to its visible text', async 
   click()
   await vi.advanceTimersByTimeAsync(15_000)
   expect(batch(1).events).toEqual([{ kind: 'view', name: 'home', seconds: 15 }])
+  stop()
+})
+
+test('counts only scene clicks inside main while the stage is active and outside form fields', async () => {
+  const { root, link, click, batch } = browser()
+  const dataset = Object.assign(root.dataset, { stage: 'off' })
+  link.tagName = 'CANVAS'
+  const ancestors = new Set(['main'])
+  link.closest = (selector) => (ancestors.has(selector) ? link : null)
+  const stop = start()
+  click()
+  dataset.stage = 'on'
+  ancestors.clear()
+  click()
+  ancestors.add('main')
+  ancestors.add('input, textarea, label')
+  click()
+  ancestors.delete('input, textarea, label')
+  click()
+  await vi.advanceTimersByTimeAsync(15_000)
+  expect(batch(1).events).toStrictEqual([
+    { kind: 'click', name: '3D scene', place: 'home' },
+    { kind: 'view', name: 'home', seconds: 15 },
+  ])
+  stop()
+})
+
+test('ignores unnamed buttons and uses the light palette when no theme is selected', async () => {
+  const { root, link, click, batch } = browser()
+  Reflect.deleteProperty(root.dataset, 'theme')
+  link.tagName = 'BUTTON'
+  const stop = start()
+  link.textContent = '   '
+  click()
+  link.textContent = null
+  click()
+  await vi.advanceTimersByTimeAsync(15_000)
+  expect(batch(0).theme).toBe('light')
+  expect(batch(1)).toMatchObject({
+    theme: 'light',
+    events: [{ kind: 'view', name: 'home', seconds: 15 }],
+  })
+  stop()
+})
+
+test('uses the public fallback for an active project beyond the translated catalog', async () => {
+  const { root, projects, click, batch } = browser()
+  root.dataset.chapter = 'projects'
+  projects.push(...dictionary.en.projects.items.map(() => ({ matches: () => false })))
+  projects.push({ matches: (selector) => selector === "[data-state='active']" })
+  const stop = start()
+  click()
+  await vi.advanceTimersByTimeAsync(15_000)
+  expect(batch(1).events).toStrictEqual([
+    { kind: 'click', name: '/en/privacy', place: 'other' },
+    { kind: 'view', name: 'other', seconds: 15 },
+  ])
   stop()
 })
 
@@ -421,7 +478,7 @@ test('another tab cannot delete before the opening response sets its cookies', a
     },
   })
   vi.resetModules()
-  const other = await import('../src/lib/track.ts')
+  const other = await import('../src/lib/visits.ts')
   request.mockImplementationOnce(() => opened.promise)
   const stop = start()
   await vi.advanceTimersByTimeAsync(0)

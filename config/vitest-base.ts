@@ -50,6 +50,14 @@ export const vitestBase = {
   },
 } satisfies ViteUserConfig
 
+/** Keep component rendering and the JSX runtime on one React instance in Chrome. */
+export function reactBrowserVite(alias: Record<string, string>) {
+  return {
+    resolve: { alias, dedupe: ['react', 'react-dom'] },
+    oxc: { jsx: { runtime: 'automatic' as const } },
+  }
+}
+
 type ProjectOptions = Pick<UserWorkspaceConfig, 'resolve'> & {
   test?: Pick<NonNullable<UserWorkspaceConfig['test']>, 'setupFiles' | 'testTimeout' | 'css' | 'deps'>
 }
@@ -61,7 +69,7 @@ export type SiteTests = {
   node?: ProjectOptions
   worker?: ProjectOptions
   browser?: {
-    vite?: Pick<UserWorkspaceConfig, 'resolve' | 'oxc'>
+    vite?: Pick<UserWorkspaceConfig, 'resolve' | 'oxc' | 'optimizeDeps'>
     commands?: BrowserConfigOptions['commands']
     setupFiles?: string[]
   }

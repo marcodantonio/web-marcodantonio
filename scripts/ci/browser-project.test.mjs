@@ -4,10 +4,22 @@ import { matchesGlob } from 'node:path'
 import { test } from 'node:test'
 import { browserPattern } from '../../config/browser-project.ts'
 import { localChrome } from '../../config/local-chrome.ts'
-import { playwrightBase } from '../../config/playwright-base.ts'
+import { browserPort } from '../../config/browser-server.ts'
+import { localBrowser, playwrightBase } from '../../config/playwright-base.ts'
+import { site } from '../../config/playwright-site.ts'
 import e2e from '../../playwright.config.ts'
 import config from '../../vitest.config.ts'
 import { policy } from './coverage-reporter.mjs'
+
+test('browser ports are canonical decimal values shared by the runner and the server', () => {
+  for (const raw of [undefined, '', '80', '1023', '65536', '8790.0', '8e3', '0x2222', '08790', ' 8790', '8790 ']) {
+    assert.throws(() => browserPort(raw), /E2E_PORT/u)
+  }
+
+  for (const raw of ['1024', '8790', '65535']) {
+    assert.equal(browserPort(raw), Number(raw))
+  }
+})
 
 const projects = config.test.projects
 const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
@@ -22,6 +34,8 @@ test('interactive suites use the same Playwright install as end-to-end tests', (
   const { browser } = project.test
   assert.equal(browserPattern, 'tests/**/*.browser.test.{ts,tsx}')
   assert.deepEqual(project.test.include, [browserPattern])
+  assert.equal(project.test.api.host, '127.0.0.1')
+  assert.deepEqual(browser.viewport, { width: 1024, height: 768 })
   assert.equal(browser.enabled, true)
   assert.equal(browser.headless, true)
   assert.equal(project.test.isolate ?? config.test.isolate, true)
@@ -33,6 +47,20 @@ test('interactive suites use the same Playwright install as end-to-end tests', (
   assert.equal(browser.instances.length, 1)
   assert.equal(browser.instances[0].browser, playwrightBase.use.browserName)
   assert.equal(browser.instances[0].name, 'chrome')
+
+  if (manifest.name === 'web') {
+    assert.equal(project.oxc?.jsx?.runtime, undefined)
+  } else {
+    assert.equal(project.oxc.jsx.runtime, 'automatic')
+    assert.deepEqual(project.resolve.dedupe, ['react', 'react-dom'])
+
+    if (manifest.name === 'ameliepetrillo') {
+      assert.ok(project.resolve.alias['astro:transitions/client'])
+      assert.ok(project.optimizeDeps.include.includes('i18next'))
+    } else {
+      assert.ok(project.resolve.alias['@'])
+    }
+  }
 })
 
 test('each Vitest file has a single owner consistent with the coverage inventory', () => {
@@ -152,18 +180,38 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
       ? { width: 1360, height: 850 }
       : { width: 1280, height: 720 }
   assert.deepEqual(desktop.use.viewport, viewport)
+  assert.equal(site.fullPhone, portfolio)
+  assert.equal(site.server, dashboard ? 'fixture' : atelier ? 'astro' : 'preview')
   assert.equal(e2e.workers, dashboard || atelier ? 1 : 4)
   assert.equal(e2e.fullyParallel, !dashboard && !atelier)
 
   if (dashboard) {
     assert.equal(e2e.webServer, undefined)
+    assert.equal(use.baseURL, undefined)
+    assert.equal(use.actionTimeout, 30_000)
+    assert.equal(use.navigationTimeout, 30_000)
+    assert.equal(e2e.timeout, 120_000)
+    assert.equal(e2e.expect.timeout, 30_000)
+    assert.equal(site.responsive.assets, '.cloudflare/output/v1/workers/default/assets')
     assert.equal(e2e.globalSetup, './tests/e2e/ui.mjs')
   } else {
+    const { port, baseURL } = localBrowser()
+    assert.equal(use.baseURL, baseURL)
+    assert.equal(e2e.webServer.env.E2E_PORT, String(port))
+    assert.equal(e2e.webServer.env.ASTRO_TELEMETRY_DISABLED, '1')
+    assert.equal(e2e.webServer.url, baseURL + (atelier ? '/api/health' : portfolio ? '/en' : '/it/'))
+    assert.deepEqual(e2e.webServer.gracefulShutdown, { signal: 'SIGTERM', timeout: 10_000 })
     assert.equal(e2e.webServer.reuseExistingServer, false)
     assert.equal(new URL(use.baseURL).hostname, '127.0.0.1')
 
     if (atelier) {
       assert.equal(e2e.globalSetup, './tests/e2e/global-setup.ts')
+      assert.equal(e2e.webServer.env.PUBLIC_APP_URL, baseURL)
+      assert.equal(e2e.webServer.command, 'node scripts/e2e-server.mjs')
+      assert.equal(e2e.webServer.timeout, 120_000)
+      assert.equal(e2e.expect.timeout, 7_500)
+    } else {
+      assert.equal(e2e.webServer.command, 'node scripts/ci/preview.mjs')
     }
   }
 
@@ -171,6 +219,8 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
 
   if (portfolio) {
     assert.equal(phone.testMatch, undefined)
+    assert.equal(phone.use.isMobile, undefined)
+    assert.equal(phone.use.hasTouch, undefined)
     assert.equal(use.locale, 'it-IT')
     assert.equal(use.colorScheme, 'light')
   } else {
