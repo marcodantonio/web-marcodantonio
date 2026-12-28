@@ -1,0 +1,58 @@
+import cloudflare, { type Options } from '@astrojs/cloudflare'
+import type { AstroUserConfig } from 'astro'
+import { defineConfig } from 'astro/config'
+import { locale } from '../src/i18n/locales.ts'
+import { fonts } from './fonts.ts'
+
+type SiteConfig = Pick<
+  AstroUserConfig,
+  'build' | 'env' | 'integrations' | 'security' | 'server' | 'site' | 'trailingSlash'
+> & {
+  worker?: Omit<Options, 'imageService'>
+  clientGroups?: { name: string; test: RegExp }[]
+  vite?: Pick<NonNullable<AstroUserConfig['vite']>, 'build' | 'optimizeDeps' | 'plugins'>
+}
+
+/** Apply Worker defaults and let each site group its large browser dependencies. */
+export function createAstroConfig({ vite = {}, worker, clientGroups, ...site }: SiteConfig) {
+  return defineConfig({
+    ...site,
+    fonts,
+    prerenderConflictBehavior: 'error',
+    prefetch: { prefetchAll: false, defaultStrategy: 'tap' },
+    i18n: { locales: [...locale.languages], defaultLocale: locale.fallback, routing: 'manual' },
+    // Generate static variants at build time without requiring an image service on requests.
+    adapter: cloudflare({ ...worker, imageService: 'compile' }),
+    // Keep the custom Worker entry even when all pages are prerendered.
+    output: 'server',
+    session: false,
+    devToolbar: { enabled: false },
+    build: { ...site.build, inlineStylesheets: 'never' },
+    vite: {
+      ...vite,
+      server: {
+        strictPort: true,
+        watch: { ignored: ['**/.cloudflare/**', '**/.wrangler/**', '**/.playwright-cli/**'] },
+      },
+      build: {
+        ...vite.build,
+        assetsInlineLimit: 0,
+        cssTarget: ['safari18', 'ios18', 'chrome125', 'firefox128'],
+      },
+      environments: {
+        client: {
+          build: {
+            rolldownOptions: {
+              output: {
+                codeSplitting: {
+                  // The three rendering sites split the engine from their scene code.
+                  groups: clientGroups ?? [{ name: 'three-core', test: /\/three\/build\/three\.core\.js$/ }],
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+}

@@ -16,7 +16,7 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 
 - **One-page** single-scroll site. Chapters are stacked in `src/components/site-content.tsx`.
 - **No multi-page routes** — `/about`, `/projects`, `/experience`, `/contact` do not exist.
-- **Only dynamic route**: `/api/personai` (Cloudflare Workers AI, chat endpoint).
+- **Worker routes** in `worker/api.ts` include chat, contact, scores, health and visits. Contact uses Cloudflare's `EMAIL` binding. [Visit statistics](./docs/STATISTICS.md) require consent before writing events to D1.
 - **i18n**: `src/i18n/` is the source of truth for all visible text (IT + EN).
 - **Facts**: `src/site.ts` holds the address, email, links, project tools and skills.
 

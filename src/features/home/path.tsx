@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ElasticTitle from '@/features/stage/elastic-title'
 import { useLanguage } from '@/contexts/language-context'
+import { usePortfolioImages } from '@/contexts/portfolio-images'
 import { subscribeScroll } from '@/lib/scroll-signal'
 import { type Hold, stageSignal, TIME_EVENT } from '@/features/stage/lib/signal'
-import { activeAt, playheadAt, TRACKS, yearOf } from '@/features/stage/lib/timeline'
+import { activeAt, playheadAt, yearOf } from '@/features/stage/lib/timeline'
 
 /** Studies and work on one timeline. The page shows everything that runs at the date of the gate. */
 export default function Path() {
-  const { t } = useLanguage()
+  const { lang, t } = useLanguage()
+  const { momentsIt, momentsEn } = usePortfolioImages()
   const sectionRef = useRef<HTMLElement>(null)
   const [year, setYear] = useState(2023)
   const [active, setActive] = useState('0,1')
@@ -78,7 +80,15 @@ export default function Path() {
     }
   }, [])
 
-  const shown = active.split(',').map(Number)
+  // Apply the current gate to the new Astro list before painting a language change.
+  useLayoutEffect(() => {
+    const shown = active.split(',').map(Number)
+
+    sectionRef.current?.querySelectorAll<HTMLElement>('[data-part="moment"]').forEach((moment, index) => {
+      moment.toggleAttribute('data-brief', shown.length > 2 && index === shown[0])
+      moment.dataset.state = shown.includes(index) ? 'active' : index < Math.min(...shown) ? 'past' : 'next'
+    })
+  }, [active, lang])
 
   return (
     <section ref={sectionRef} data-chapter="path" id="experience" aria-labelledby="path-title">
@@ -87,27 +97,7 @@ export default function Path() {
         <p data-part="year" data-anchored={anchored || undefined} aria-hidden="true">
           {year}
         </p>
-        <ol data-part="moments">
-          {TRACKS.map(({ id, slot, tone }, index) => {
-            const item = t.path.items[id]
-
-            return (
-              <li
-                key={id}
-                data-part="moment"
-                data-slot={slot}
-                data-tone={tone}
-                data-brief={shown.length > 2 && index === shown[0] ? '' : undefined}
-                data-state={shown.includes(index) ? 'active' : index < Math.min(...shown) ? 'past' : 'next'}
-              >
-                <p data-part="when">{item.when}</p>
-                <h3>{item.title}</h3>
-                <p data-part="where">{item.where}</p>
-                <p data-part="detail">{item.text}</p>
-              </li>
-            )
-          })}
-        </ol>
+        <Fragment key={lang}>{lang === 'it' ? momentsIt : momentsEn}</Fragment>
       </div>
     </section>
   )

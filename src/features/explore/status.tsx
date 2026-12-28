@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { X } from '@/components/ui/icons'
 import { useLanguage } from '@/contexts/language-context'
 import type { QuestHud } from '@/features/explore/lib/quest'
 import type { PlaceId } from '@/features/explore/lib/world'

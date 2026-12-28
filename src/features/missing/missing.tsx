@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight } from '@/components/ui/icons'
 import Scene from '@/features/stage/scene'
 import { useLanguage } from '@/contexts/language-context'
 import { homePath } from '@/lib/locale'

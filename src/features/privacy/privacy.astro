@@ -1,0 +1,26 @@
+---
+import { getTranslations, type Lang } from '@/i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { title, sub, parts } = getTranslations(Astro.props.lang).privacy
+---
+
+<main id="content" data-part="page" tabindex="-1">
+  <h1 data-part="title">{title}</h1>
+  <p data-part="copy" data-size="large">
+    {sub}
+  </p>
+  {parts.map(({ title, lines }) => (
+    <section>
+      <h2>{title}</h2>
+      <div data-part="copy">
+        {lines.map((line) => (
+          <p>{line}</p>
+        ))}
+      </div>
+    </section>
+  ))}
+</main>

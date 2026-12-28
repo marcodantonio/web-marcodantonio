@@ -1,9 +1,10 @@
-import { ArrowDown } from 'lucide-react'
+import { ArrowDown } from '@/components/ui/icons'
 import { CONSENT_PANEL } from '@/components/consent'
 import { useLanguage } from '@/contexts/language-context'
 import { useNavigation } from '@/contexts/navigation-context'
 import { explorePath, homePath, isExplore, privacyPath } from '@/lib/locale'
 
+/** Show privacy and consent controls outside the full-screen map. */
 export default function Footer() {
   const { lang, t } = useLanguage()
   const { path } = useNavigation()

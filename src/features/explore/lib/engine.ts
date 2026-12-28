@@ -1,4 +1,4 @@
-import { requestWithTimeout } from '@/lib/http-client'
+import { requestWithTimeout, requireOk } from '@/lib/http-client'
 import { createAtmosphere, type Sky } from '@/features/explore/lib/atmosphere'
 import { createCoins } from '@/features/explore/lib/coins'
 import { createCrowd, type Me } from '@/features/explore/lib/crowd'
@@ -9,6 +9,7 @@ import { createInput } from '@/features/explore/lib/input'
 import { createLife } from '@/features/explore/lib/life'
 import type { MissionId } from '@/features/explore/lib/missions'
 import { takePhoto } from '@/features/explore/lib/photo'
+import { drawChart } from '@/features/explore/lib/map-chart'
 import { createPuffs } from '@/features/explore/lib/puffs'
 import { createQuest, type QuestHud } from '@/features/explore/lib/quest'
 import { createRace, type RaceHud } from '@/features/explore/lib/race'
@@ -27,7 +28,6 @@ import {
   type Point,
   readWorld,
   type Spot,
-  type World,
 } from '@/features/explore/lib/world'
 import { hasWebGL2 } from '@/lib/three-lifecycle'
 import type { Theme, ThemePreference } from '@/lib/theme'
@@ -64,6 +64,7 @@ export type Hud = {
   done: MissionId[]
   /** Visitors on the map now, with this one. */ crowd: number
 }
+
 type Options = {
   canvas: HTMLCanvasElement
   /** One element for each place. The engine keeps it above its place. */
@@ -90,15 +91,14 @@ type Options = {
   /** The visitor pressed the key for a photo. */
   onPhoto: () => void
 }
+
 export type Explorer = Awaited<ReturnType<typeof createExplorer>>
 
 /** Loads the map and tells how much of it is here. */
 async function loadWorld({ onLoad, quiet }: Pick<Options, 'onLoad' | 'quiet'>) {
   const answer = await requestWithTimeout({}, (signal) => fetch(FILE, { signal }))
 
-  if (!answer.ok) {
-    throw new Error(`The map did not load: ${answer.status}`)
-  }
+  await requireOk(answer, `The map did not load: ${answer.status}`)
 
   const whole = Number(answer.headers.get('content-length'))
   let here = 0
@@ -117,21 +117,6 @@ async function loadWorld({ onLoad, quiet }: Pick<Options, 'onLoad' | 'quiet'>) {
   await quiet()
 
   return readWorld(file)
-}
-
-/** Paints the small map. The sea stays open. */
-function drawChart(canvas: HTMLCanvasElement, { chart: { wide, deep, colors: squares }, colors }: World) {
-  const context = canvas.getContext('2d')!
-
-  Object.assign(canvas, { width: wide, height: deep })
-  const picture = context.createImageData(wide, deep)
-
-  squares.forEach((paint, i) => {
-    if (paint < colors.length / 3) {
-      picture.data.set([...colors.subarray(paint * 3, paint * 3 + 3), 255], i * 4)
-    }
-  })
-  context.putImageData(picture, 0, 0)
 }
 
 /** Loads the map, connects the parts of the game, and draws them in each frame. */
@@ -364,6 +349,7 @@ export async function createExplorer({
       to: [x, Math.max(0, heightAt(world, x, z)) * CELL, z],
       aboard: false,
     }
+
     rides = false
     view.aim()
   }
@@ -573,6 +559,7 @@ export async function createExplorer({
           ? { ...game, ms: Math.floor(game.ms / 100) * 100 }
           : game && { ...game, left: Math.round(game.left * 20) / 20 },
     }
+
     const text = JSON.stringify(hud)
 
     if (text !== told) {

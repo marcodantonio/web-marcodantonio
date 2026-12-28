@@ -1,9 +1,12 @@
 ---
-import Home from '@/islands/home'
+import Portfolio from '@/components/portfolio.astro'
 import Document from '@/layouts/document.astro'
 import { getHomeHead } from '@/lib/seo'
+
+/** Generate the page at build time, including on the Worker target. */
+export const prerender = true
 ---
 
 <Document lang="en" {...getHomeHead('en')}>
-  <Home client:load lang="en" />
+  <Portfolio page="home" lang="en" />
 </Document>

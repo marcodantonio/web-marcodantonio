@@ -1,0 +1,68 @@
+---
+import { ranking } from '@/features/home/taste-ranking'
+import { TEXT_SIDE } from '@/features/stage/lib/palette'
+import { getTranslations, type Lang } from '@/i18n'
+import { projectTags } from '@/site'
+
+interface Props {
+  lang: Lang
+}
+
+const { projects, taste } = getTranslations(Astro.props.lang)
+const tasteIndex = 3
+---
+
+<ol data-part="projects">
+  {projects.items.map((project, index) => (
+    <li
+      data-part="project"
+      data-state={index === 0 ? 'active' : 'next'}
+      data-side={index % 2 ? 'left' : TEXT_SIDE.projects}
+    >
+      <h3>{project.title}</h3>
+      <div data-part="copy">
+        <p>{project.description}</p>
+        {index === tasteIndex ? (
+          <div data-part="taste" inert>
+            <fieldset>
+              <legend>{taste.title}</legend>
+              {taste.tags.map((name, tag) => (
+                <button type="button" aria-pressed={tag === 0 ? 'true' : 'false'}>
+                  {name}
+                </button>
+              ))}
+            </fieldset>
+            <ol>
+              {ranking([0]).map(({ id, score }) => (
+                <li data-item={id}>
+                  <svg aria-hidden="true" width="100%" height="100%" transform={`scale(${score} 1)`} />
+                  <span>{taste.items[id]}</span>
+                </li>
+              ))}
+            </ol>
+            <small>{taste.note}</small>
+          </div>
+        ) : (
+          <dl>
+            <dt>{projects.role}</dt>
+            <dd>{project.role}</dd>
+            <dt>{projects.output}</dt>
+            <dd>{project.output}</dd>
+          </dl>
+        )}
+      </div>
+      <ul data-part="tags">
+        {projectTags[index]?.map((tag) => (
+          <li>{tag}</li>
+        ))}
+      </ul>
+    </li>
+  ))}
+</ol>
+<nav data-part="stops" aria-label={projects.title}>
+  {projects.items.map(({ short }, index) => (
+    <button type="button" aria-label={short} aria-current={index === 0 ? 'step' : undefined}>
+      <span>{short}</span>
+    </button>
+  ))}
+</nav>

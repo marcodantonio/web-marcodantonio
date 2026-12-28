@@ -1,3 +1,6 @@
+import { parseInputText } from './input-validation'
+
+/** Validate the trimmed length without replacing the original form or JSON field. */
 export function validateString(value: unknown, maxLength: number): value is string {
-  return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= maxLength
+  return parseInputText(value, { maxLength }) !== undefined
 }

@@ -100,14 +100,26 @@ export function checkWebBaseline({ name, manifest, has }) {
   }
 
   if (manifest.dependencies['@simplewebauthn/browser']) {
-    for (const file of ['src/lib/webauthn-support.ts', 'src/lib/password-policy.ts']) {
+    for (const file of ['src/lib/webauthn-support.ts', 'src/lib/password-policy.ts', 'src/lib/login-response.ts']) {
       if (!has(file)) {
         throw new Error(name + ': missing account policy ' + file)
       }
     }
   }
 
+  const packages = { ...manifest.dependencies, ...manifest.devDependencies }
+
+  if (packages.husky || Object.keys(packages).some((key) => key.startsWith('@fontsource-variable/'))) {
+    throw new Error(name + ': use native Git hooks and local Astro fonts')
+  }
+
+  if (packages.zod || packages['lucide-react']) {
+    throw new Error(name + ': use astro/zod and local SVGs')
+  }
+
   const required = [
+    '@apidevtools/swagger-parser',
+    '@astrojs/check',
     '@axe-core/playwright',
     '@cloudflare/vite-plugin',
     '@cloudflare/vitest-plugin',
@@ -115,15 +127,17 @@ export function checkWebBaseline({ name, manifest, has }) {
     '@playwright/test',
     '@types/node',
     '@typescript/native',
+    '@vitest/browser-playwright',
     '@vitest/coverage-istanbul',
     'cf',
     'eslint',
     'eslint-import-resolver-typescript',
+    'eslint-plugin-astro',
     'eslint-plugin-import-x',
     'eslint-plugin-jsx-a11y',
     'globals',
-    'husky',
     'prettier',
+    'prettier-plugin-astro',
     'typescript',
     'typescript-eslint',
     'vite',
@@ -138,19 +152,32 @@ export function checkWebBaseline({ name, manifest, has }) {
 
   const scripts = manifest.scripts ?? {}
 
+  if (!scripts['openapi:check']) {
+    throw new Error(name + ': missing local command openapi:check')
+  }
+
   if (!scripts['db:migrate:local']) {
     throw new Error(`${name}: missing database command db:migrate:local`)
   }
 
   const stages = scripts.check?.split(' && ') ?? []
-  const astro = Boolean(manifest.dependencies?.astro)
-  const astroChecks = has('tsconfig.cloudflare.json')
-    ? ['tsconfig.node.json', 'tsconfig.cloudflare.json']
-    : ['tsconfig.json', 'tsconfig.worker.json']
-  const application = astro
-    ? ['astro check', ...astroChecks.map((file) => 'tsc --noEmit -p ' + file)]
-    : ['tsc --noEmit', 'tsc --noEmit -p tsconfig.app.json']
+
+  if (!manifest.dependencies?.astro || !manifest.dependencies['@astrojs/cloudflare']) {
+    throw new Error(name + ': missing Astro or Cloudflare adapter')
+  }
+
   const commands = {
+    prepare: 'node scripts/ci/prepare-hooks.mjs',
+    deploy: 'node scripts/ci/deploy.mjs',
+    'verify:docs': 'node scripts/ci/web-checks.mjs docs && git diff --check && git diff --cached --check',
+    'verify:wiring': 'node scripts/ci/web-checks.mjs wiring',
+    'verify:project': 'node scripts/ci/web-checks.mjs project',
+    'db:migrate:local': 'node scripts/ci/web-checks.mjs migrate-local',
+    'audit:server-boundary:check': 'node scripts/ci/web-checks.mjs server',
+    'design-system:check': 'node scripts/ci/web-checks.mjs ui',
+    'cloudflare:config:check': 'node scripts/ci/check-cloudflare-config.mjs',
+    build: 'astro build',
+    stats: 'node scripts/visits-report.mjs',
     format: 'prettier --write .',
     'format:check': 'prettier --check .',
     'stack:check': 'node scripts/ci/check-stack.mjs',
@@ -159,22 +186,28 @@ export function checkWebBaseline({ name, manifest, has }) {
     'audit:dependencies': 'npm audit --audit-level=moderate',
     'deploy:check': 'npm run cloudflare:config:check',
     'db:prune': 'node scripts/ci/d1-prune.mjs',
+    'mail:inbox': 'node scripts/mail-inbox.mjs',
+    dev: 'node scripts/dev.mjs',
+    'dev:worker:inbox': 'node scripts/dev-worker-inbox.mjs',
+    'd1:preflight': 'node scripts/ci/d1-preflight.mjs',
     'd1:preflight:local': 'node scripts/d1-preflight.mjs',
     'db:backup': 'node scripts/backup.mjs',
     'db:restore:check': 'node scripts/ci/d1-restore.mjs',
-    'bundle:check': 'node scripts/ci/enforce-bundle-gate.mjs' + (astro ? '' : ' --assets-dir dist/assets'),
+    'bundle:check': 'node scripts/ci/enforce-bundle-gate.mjs',
+    'test:dom': 'vitest run --project chrome',
+    'test:api': 'vitest run --project worker',
+    'test:node': 'vitest run --project node',
+    'api:contracts:check': 'node scripts/ci/check-api-catalog.mjs',
     'test:coverage': 'node scripts/ci/coverage-runner.mjs',
     'verify:test': 'node scripts/ci/coverage-runner.mjs --gate',
-    'worker:smoke': 'node scripts/worker-smoke.mjs' + (astro ? '' : ' --build'),
-    typegen: astro ? 'astro sync && cf workers types' : 'cf workers types --quiet',
+    'worker:smoke': 'node scripts/worker-smoke.mjs',
+    typegen: 'astro sync && cf workers types',
     lint: 'npm run typegen && npm run lint:code && npm run format:check',
     'lint:code': 'eslint . --max-warnings 0',
     typecheck: 'npm run typegen && npm run typecheck:code && npm run typecheck:tests',
-    'typecheck:code': ['npm run typecheck:tooling', ...application].join(' && '),
-    'typecheck:tests': astro
-      ? 'tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.e2e.json'
-      : 'tsc --noEmit -p tsconfig.tests.json && tsc --noEmit -p tsconfig.ui-tests.json && node scripts/ci/check-test-typecheck-coverage.mjs',
-    'typecheck:tooling': 'tsc --noEmit -p tsconfig.tooling.json',
+    'typecheck:code': 'npm run typecheck:tooling && astro check && node scripts/ci/web-checks.mjs types',
+    'typecheck:tests': 'node scripts/ci/web-checks.mjs types-tests',
+    'typecheck:tooling': 'node scripts/ci/web-checks.mjs types-tooling',
   }
 
   for (const [step, expected] of Object.entries(commands)) {
@@ -186,13 +219,17 @@ export function checkWebBaseline({ name, manifest, has }) {
   let previous = -1
 
   for (const step of [
+    'verify:wiring',
     'stack:check',
     'secrets:tracked:check',
     'verify:docs',
+    'verify:project',
     'test:tooling',
     'audit:dependencies',
+    'audit:server-boundary:check',
     'audit:outbound-fetch:check',
     'cloudflare:config:check',
+    'design-system:check',
     'format:check',
     'typegen',
     'lint:code',
@@ -201,6 +238,7 @@ export function checkWebBaseline({ name, manifest, has }) {
     'build',
     'bundle:check',
     'verify:test',
+    'api:contracts:check',
     'worker:smoke',
   ]) {
     const index = stages.indexOf('npm run ' + step)
@@ -246,8 +284,11 @@ export function checkWebFiles(projects) {
   const using = (tool) =>
     projects.filter(({ manifest }) => manifest?.dependencies?.[tool] || manifest?.devDependencies?.[tool])
   const checks = [
+    'source-boundaries',
     'cf-command',
     'cloudflare-release',
+    'cloudflare-config',
+    'release-steps',
     'check-stack',
     'check-tracked-secrets',
     'web-options',
@@ -265,11 +306,39 @@ export function checkWebFiles(projects) {
   const base = compareFiles(projects, [
     '.npmrc',
     'tsconfig.tooling.json',
+    'playwright.config.ts',
+    'src/styles/document-reset.css',
+    'scripts/ci/d1-preflight-core.mjs',
+    'scripts/ci/d1-preflight.test.mjs',
+    'tests/http-fetch.test.ts',
+    'worker/modules/visit-context.ts',
     'config/playwright-base.ts',
+    'config/local-chrome.ts',
+    'config/browser-project.ts',
+    'scripts/ci/browser-project.test.mjs',
+    'tests/dom/toast-host.browser.test.ts',
+    'tests/dom/consent.browser.test.ts',
+    'tests/dom/visit-tracking.browser.test.ts',
+    'tests/dom/turnstile.browser.test.ts',
+    'tests/dom/theme-preference.browser.test.ts',
+    'config/shared-coverage.ts',
+    'src/lib/adopted-styles.ts',
+    'tests/dom/adopted-styles.browser.test.ts',
+    'tests/dom/toast-styles.browser.test.ts',
+    'tests/dom/visit-queue.browser.test.ts',
+    'tests/visit-data.test.ts',
+    'tests/sitemap-xml.test.ts',
+    'tests/turnstile-proof.test.ts',
+    'scripts/ci/generate-api-catalog.mjs',
+    'scripts/ci/generate-api-catalog.test.mjs',
     'config/vitest-base.ts',
     'tests/e2e/axe.ts',
+    'tests/e2e/static-dom.ts',
+    'src/components/ui/toast-host.ts',
+    'src/styles/toast-feedback.css',
     'src/lib/feedback.ts',
     'tests/feedback.test.ts',
+    'worker/lib/turnstile-verification.ts',
     'worker/lib/rate-limit-decision.ts',
     'tests/rate-limit-decision.test.ts',
     'worker/modules/mail-contract.ts',
@@ -279,17 +348,39 @@ export function checkWebFiles(projects) {
     'config/eslint-base.mjs',
     'config/prettier-base.mjs',
     'tsconfig.base.json',
+    'scripts/mail-inbox.mjs',
+    'scripts/dev-inbox.mjs',
+    'scripts/ci/dev-inbox.test.mjs',
     'scripts/d1-preflight.mjs',
     'scripts/ci/eslint-typescript.test.mjs',
+    'scripts/ci/check-test-typecheck-coverage.mjs',
     'tests/application-log.test.ts',
     'worker/lib/http-adapters.ts',
     'worker/lib/input-limit.ts',
+    'worker/lib/route-path.ts',
+    'tests/route-path.test.ts',
+    'src/lib/input-validation.ts',
+    'src/lib/browser-navigation.ts',
+    'tests/dom/browser-navigation.browser.test.ts',
+    'src/lib/theme-icon.ts',
+    'tests/theme-icon.test.ts',
+    'worker/lib/input-validation.ts',
+    'tests/input-validation.test.ts',
     'tests/http-adapters.test.ts',
     'tests/input-limit.test.ts',
     'scripts/ci/web-config.test.mjs',
     'scripts/ci/coverage-runner.mjs',
+    'scripts/ci/web-checks.mjs',
+    'scripts/ci/web-checks.test.mjs',
+    'scripts/ci/prepare-hooks.mjs',
+    'scripts/ci/prepare-hooks.test.mjs',
+    'scripts/ci/font-assets.test.mjs',
+    'src/components/site-fonts.astro',
     'scripts/ci/coverage-reporter.mjs',
     'scripts/ci/coverage-contract.test.mjs',
+    'scripts/ci/validate-api-catalog.mjs',
+    'scripts/ci/validate-api-catalog.test.mjs',
+    'scripts/ci/api-catalog-coverage.test.mjs',
     'src/i18n/locale.ts',
     'src/lib/http-client.ts',
     'src/styles/interaction-base.css',
@@ -315,51 +406,125 @@ export function checkWebFiles(projects) {
     'scripts/ci/local-target.test.mjs',
     ...checks.flatMap((check) => ['scripts/ci/' + check + '.mjs', 'scripts/ci/' + check + '.test.mjs']),
   ])
-  const astro = compareFiles(using('astro'), ['scripts/ci/astro-fetch.mjs'])
+  const astro = compareFiles(using('astro'), [
+    'config/astro-base.ts',
+    'src/lib/sitemap.ts',
+    'scripts/dev.mjs',
+    'scripts/dev-worker-inbox.mjs',
+    'scripts/ci/astro-site.test.mjs',
+    'scripts/ci/astro-fetch.mjs',
+  ])
+  const baseline = compareFiles(
+    projects.filter((project) => project.has?.('scripts/ci/d1-preflight-schema.mjs')),
+    ['scripts/ci/d1-preflight.mjs', 'scripts/ci/d1-preflight-schema.mjs']
+  )
   const openapi = compareFiles(using('@apidevtools/swagger-parser'), [
+    'scripts/ci/openapi-docs.mjs',
+    'scripts/ci/openapi-docs.test.mjs',
     'scripts/ci/generate-openapi.mjs',
+    'scripts/ci/api-path-parameters.test.mjs',
     'scripts/ci/validate-openapi.mjs',
     'scripts/ci/validate-openapi.test.mjs',
   ])
-  const ui = compareFiles(using('radix-ui'), [
-    'src/components/ui/alert-dialog.tsx',
-    'src/components/ui/badge.tsx',
-    'src/components/ui/button.tsx',
-    'src/components/ui/card.tsx',
-    'src/components/ui/dialog.tsx',
-    'src/components/ui/dropdown-menu.tsx',
-    'src/components/ui/input.tsx',
-    'src/components/ui/select.tsx',
-    'src/components/ui/sheet.tsx',
-    'src/components/ui/checkbox.tsx',
-    'src/components/ui/alert-dialog-parts.ts',
-    'src/components/ui/badge-parts.ts',
-    'src/components/ui/card-parts.ts',
-    'src/components/ui/dialog-parts.ts',
-    'src/components/ui/dropdown-menu.css',
-    'src/components/ui/dropdown-menu-shortcut.css',
-    'src/components/ui/label.tsx',
-    'src/components/ui/label.css',
-    'src/components/ui/progress.tsx',
-    'src/components/ui/progress.css',
-    'src/components/ui/textarea.tsx',
-    'src/lib/use-adopted-styles.ts',
-    'src/lib/turnstile-loader.ts',
-  ])
+  const ui = compareFiles(
+    projects.filter((project) => project.has?.('src/styles/native-controls.css')),
+    [
+      'src/components/ui/alert-dialog.tsx',
+      'src/components/ui/badge.tsx',
+      'src/components/ui/button.tsx',
+      'src/components/ui/button-parts.tsx',
+      'src/components/ui/button-spinner.css',
+      'src/components/ui/portal-motion.css',
+      'src/components/ui/select-parts.ts',
+      'src/components/ui/sheet-parts.tsx',
+      'src/components/ui/slot-props.ts',
+      'tests/e2e/portal-motion.spec.ts',
+      'src/components/ui/card.tsx',
+      'src/components/ui/dialog.tsx',
+      'src/components/ui/dropdown-menu.tsx',
+      'src/components/ui/input.tsx',
+      'src/components/ui/select.tsx',
+      'src/components/ui/sheet.tsx',
+      'src/components/ui/checkbox.tsx',
+      'src/components/ui/alert-dialog-parts.ts',
+      'src/components/ui/badge-parts.ts',
+      'src/components/ui/card-parts.ts',
+      'src/components/ui/dialog-parts.ts',
+      'src/components/ui/dropdown-menu.css',
+      'src/components/ui/dropdown-menu-shortcut.css',
+      'src/components/ui/select-keyboard.ts',
+      'src/components/ui/select-popup.tsx',
+      'src/components/ui/select-position.ts',
+      'src/components/ui/select-options.tsx',
+      'src/components/ui/dropdown-menu-items.tsx',
+      'src/components/ui/dropdown-menu-position.ts',
+      'src/components/ui/dropdown-menu-state.ts',
+      'src/components/ui/dropdown-menu-keyboard.ts',
+      'src/components/ui/dropdown-menu-layer.ts',
+      'src/components/ui/modal-focus.ts',
+      'src/components/ui/modal-content.tsx',
+      'src/components/ui/use-sheet-dismissal.tsx',
+      'src/components/ui/modal.tsx',
+      'src/styles/foundation.css',
+      'tests/dom/native-dialog.browser.test.ts',
+      'tests/dom/native-select.browser.test.tsx',
+      'src/components/ui/label.tsx',
+      'src/components/ui/slot.tsx',
+      'src/components/ui/button.css',
+      'src/components/ui/dialog.css',
+      'src/components/ui/sheet.css',
+      'tests/dom/native-button-sheet.browser.test.ts',
+      'src/styles/native-controls.css',
+      'src/components/ui/select.css',
+      'src/components/ui/card.css',
+      'src/components/ui/badge.css',
+      'src/components/ui/input.css',
+      'src/components/ui/textarea.css',
+      'src/components/ui/checkbox.css',
+      'tests/dom/native-card-badge.browser.test.ts',
+      'tests/dom/native-fields.browser.test.ts',
+      'tests/dom/native-checkbox.browser.test.ts',
+      'src/components/ui/label.css',
+      'tests/dom/native-label.browser.test.ts',
+      'src/components/ui/progress.tsx',
+      'src/components/ui/progress.css',
+      'src/components/ui/textarea.tsx',
+      'src/lib/use-adopted-styles.ts',
+      'src/lib/turnstile-loader.ts',
+    ]
+  )
 
   /** @param {string} file */
   const withFile = (file) => projects.filter((project) => project.has?.(file))
   const optional = [
+    'tests/theme-bootstrap.test.ts',
+    'scripts/ci/dev-worker-inbox.test.mjs',
+    'src/lib/login-state.ts',
+    'worker/lib/route-selection.ts',
+    'tests/route-selection.test.ts',
+    'worker/lib/token-crypto.ts',
+    'tests/token-crypto.test.ts',
+    'worker/lib/oauth.ts',
+    'tests/oauth.test.ts',
+    'worker/lib/jwt-hmac.ts',
+    'tests/jwt-hmac.test.ts',
     'src/lib/toast-feedback.ts',
     'tests/toast-feedback.test.ts',
+    'scripts/ci/generate-api-linkset.mjs',
+    'scripts/ci/generate-api-linkset.test.mjs',
     'src/lib/inline-feedback.ts',
     'tests/inline-feedback.test.ts',
+    'worker/lib/base64url-bytes.ts',
+    'scripts/ops/backup-options.mjs',
     'worker/lib/pbkdf2.ts',
     'tests/pbkdf2.test.ts',
     'worker/lib/session-time.ts',
     'tests/session-time.test.ts',
     'worker/lib/totp-core.ts',
     'tests/totp-core.test.ts',
+    'src/lib/phone-prefixes.ts',
+    'worker/lib/cache-storage.ts',
+    'worker/lib/cache-public.ts',
     'src/lib/phone-countries.ts',
     'tests/phone-countries.test.ts',
     'worker/lib/turnstile-request.ts',
@@ -369,6 +534,7 @@ export function checkWebFiles(projects) {
     'scripts/ops/backup-r2-manifest.d.mts',
     'config/eslint-astro.mjs',
     'config/eslint-react.mjs',
+    'src/components/ui/icon.tsx',
     'scripts/ci/outbound-fetch-turnstile.mjs',
     'tests/passkey-login.test.ts',
     'src/lib/password-feedback.ts',
@@ -380,6 +546,7 @@ export function checkWebFiles(projects) {
     'tests/three-lifecycle.test.ts',
     'worker/lib/passkey-login.ts',
     'worker/lib/password.ts',
+    'worker/lib/password-runtime.ts',
     'worker/lib/session-cookie.ts',
     'src/lib/three-lifecycle.ts',
     'scripts/ai-workflow.mjs',
@@ -387,13 +554,23 @@ export function checkWebFiles(projects) {
     'src/i18n/catalog.ts',
     'tests/i18next-catalog.test.ts',
     'tests/login-action.test.ts',
+    'src/lib/login-response.ts',
+    'tests/login-response.test.ts',
+    'src/components/theme-icon.tsx',
+    'src/components/theme-icon.astro',
     'src/lib/password-policy.ts',
     'src/lib/model-context.ts',
     'src/lib/turnstile-script.ts',
     'src/lib/webauthn-support.ts',
   ].reduce((count, file) => count + compareFiles(withFile(file), [file]), 0)
-  const publishing = compareFiles(withFile('scripts/publish.mjs'), [
-    'scripts/dev.mjs',
+  const shield = compareFiles(
+    using('@apidevtools/swagger-parser').filter((project) => !project.has?.('scripts/ci/generate-api-linkset.mjs')),
+    ['scripts/ci/check-api-catalog.mjs', 'scripts/ci/check-api-catalog.test.mjs']
+  )
+  const publishing = compareFiles(withFile('scripts/cf.mjs'), [
+    'src/lib/api-catalog.ts',
+    'worker/lib/native-router.ts',
+    'tests/native-router.test.ts',
     'tests/bounded-input.test.ts',
     'tests/http-response.test.ts',
     'worker/lib/bounded-input.ts',
@@ -414,11 +591,14 @@ export function checkWebFiles(projects) {
       'src/lib/consent-policy.ts',
       'src/lib/consent-state.ts',
       'src/lib/visit-tracking.ts',
+      'src/lib/visit-data.ts',
+      'scripts/visits-report-core.mjs',
+      'scripts/ci/visit-core.test.mjs',
       'worker/modules/visit-source.ts',
     ]
   )
 
-  return base + astro + openapi + ui + optional + publishing + statistics
+  return base + astro + baseline + openapi + shield + ui + optional + publishing + statistics
 }
 
 if (import.meta.main) {

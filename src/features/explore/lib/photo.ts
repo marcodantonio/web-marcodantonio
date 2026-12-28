@@ -22,10 +22,10 @@ export function takePhoto({ copyTo }: Scene, canvas: HTMLCanvasElement): Promise
   context.fillRect(0, height - foot, width, foot)
   context.fillStyle = ink
   context.textBaseline = 'middle'
-  context.font = `800 ${foot * 0.42}px "Anybody Variable", sans-serif`
+  context.font = `800 ${foot * 0.42}px ${styles.getPropertyValue('--type-display').trim() || 'sans-serif'}`
   context.fillText("Marco D'Antonio", edge, height - foot / 2)
   context.textAlign = 'right'
-  context.font = `600 ${foot * 0.34}px "Instrument Sans Variable", sans-serif`
+  context.font = `600 ${foot * 0.34}px ${styles.getPropertyValue('--type-text').trim() || 'sans-serif'}`
   context.fillText('marcodantonio.it/esplora', width - edge, height - foot / 2)
 
   return new Promise((done) => paper.toBlob(done, 'image/jpeg', 0.93))

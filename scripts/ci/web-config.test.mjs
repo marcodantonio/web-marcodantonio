@@ -26,9 +26,13 @@ test('worker and app compiler options inherit strict defaults', () => {
   assert.equal(base.noUncheckedIndexedAccess, true)
   assert.equal(base.exactOptionalPropertyTypes, true)
   assert.equal(base.noEmit, true)
-  const projects = existsSync('tsconfig.cloudflare.json')
-    ? ['tsconfig.cloudflare.json', 'tsconfig.node.json']
-    : ['tsconfig.json', 'tsconfig.worker.json', 'tsconfig.app.json'].filter(existsSync)
+  const projects = ['tsconfig.json', 'tsconfig.worker.json']
+  const app = ts.readConfigFile(projects[0], ts.sys.readFile).config
+  assert.ok(app.extends.includes('astro/tsconfigs/strictest'))
+
+  if (existsSync('tsconfig.node.json')) {
+    projects.push('tsconfig.node.json')
+  }
 
   for (const file of projects) {
     const { config } = ts.readConfigFile(file, ts.sys.readFile)

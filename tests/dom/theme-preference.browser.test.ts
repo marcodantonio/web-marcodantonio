@@ -1,0 +1,191 @@
+import { expect, it, vi } from 'vitest'
+import {
+  applyDocumentTheme,
+  createThemePreference,
+  THEME_KEY,
+  preferenceStorage,
+  watchStoredTheme,
+  watchSystemTheme,
+} from '../../src/lib/theme-preference'
+
+it('reacts only to theme changes or a local storage clear and detaches cleanly', () => {
+  const changed = vi.fn()
+  const stop = watchStoredTheme(changed)
+  const dispatch = (key: string | null, newValue: string | null, storageArea = localStorage) =>
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue, storageArea }))
+
+  try {
+    dispatch('unrelated', 'dark')
+    dispatch(THEME_KEY, 'light', sessionStorage)
+    expect(changed).not.toHaveBeenCalled()
+    dispatch(THEME_KEY, 'dark')
+    dispatch(THEME_KEY, 'unknown')
+    dispatch(THEME_KEY, 'light')
+    dispatch(null, null)
+    expect(changed.mock.calls).toEqual([['dark'], [null], ['light'], [null]])
+  } finally {
+    stop()
+  }
+
+  dispatch(THEME_KEY, 'dark')
+  expect(changed).toHaveBeenCalledTimes(4)
+})
+
+it('survives quota exhaustion while leaving the persisted choice unchanged', () => {
+  const previous = localStorage.getItem(THEME_KEY)
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('Full', 'QuotaExceededError')
+  })
+
+  try {
+    expect(preferenceStorage.set(THEME_KEY, 'dark')).toBe(false)
+    expect(preferenceStorage.get(THEME_KEY)).toBe(previous)
+  } finally {
+    write.mockRestore()
+  }
+})
+
+it('uses the same media query listener for setup and teardown', () => {
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  const query = vi.spyOn(window, 'matchMedia').mockReturnValue(media)
+  const changed = vi.fn()
+  const stop = watchSystemTheme(changed)
+
+  try {
+    media.dispatchEvent(new MediaQueryListEvent('change', { matches: !media.matches }))
+    expect(changed).toHaveBeenCalledOnce()
+    stop()
+    media.dispatchEvent(new MediaQueryListEvent('change', { matches: media.matches }))
+    expect(changed).toHaveBeenCalledOnce()
+  } finally {
+    stop()
+    query.mockRestore()
+  }
+})
+
+it('applies explicit colors, avoids redundant DOM changes and restores native system mode', () => {
+  const root = document.documentElement
+  const previous = root.dataset['theme']
+  const meta = document.createElement('meta')
+  meta.name = 'theme-color'
+  meta.dataset['light'] = '#fafafa'
+  meta.dataset['dark'] = '#111111'
+  document.head.append(meta)
+  const observer = new MutationObserver(() => undefined)
+
+  try {
+    applyDocumentTheme('dark')
+    expect(root.dataset['theme']).toBe('dark')
+    expect(meta.content).toBe('#111111')
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+    applyDocumentTheme('dark')
+    expect(observer.takeRecords()).toHaveLength(0)
+    applyDocumentTheme('light')
+    expect(meta.content).toBe('#fafafa')
+    meta.remove()
+    applyDocumentTheme(null)
+    expect(root.hasAttribute('data-theme')).toBe(false)
+    applyDocumentTheme(null)
+    applyDocumentTheme('light')
+  } finally {
+    observer.disconnect()
+    meta.remove()
+
+    if (previous === undefined) {
+      delete root.dataset['theme']
+    } else {
+      root.dataset['theme'] = previous
+    }
+  }
+})
+
+it('shares a temporary choice, accepts a storage clear and detaches the last subscriber', () => {
+  const saved = localStorage.getItem(THEME_KEY)
+  localStorage.setItem(THEME_KEY, 'light')
+  const store = createThemePreference('auto')
+  const first = vi.fn()
+  const second = vi.fn()
+  expect(store.getSnapshot()).toBe('light')
+  const stopFirst = store.subscribe(first)
+  const stopSecond = store.subscribe(second)
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('Full', 'QuotaExceededError')
+  })
+
+  try {
+    store.set('dark')
+    expect(store.getSnapshot()).toBe('dark')
+    expect(first).toHaveBeenCalledOnce()
+    expect(second).toHaveBeenCalledOnce()
+    stopFirst()
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    expect(store.getSnapshot()).toBe('dark')
+    window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: localStorage }))
+    expect(store.getSnapshot()).toBe('auto')
+    expect(first).toHaveBeenCalledOnce()
+    expect(second).toHaveBeenCalledTimes(2)
+    expect(write).toHaveBeenCalledOnce()
+    stopSecond()
+    window.dispatchEvent(new StorageEvent('storage', { key: THEME_KEY, newValue: 'dark', storageArea: localStorage }))
+    expect(second).toHaveBeenCalledTimes(2)
+  } finally {
+    write.mockRestore()
+    stopFirst()
+    stopSecond()
+
+    if (saved === null) {
+      localStorage.removeItem(THEME_KEY)
+    } else {
+      localStorage.setItem(THEME_KEY, saved)
+    }
+  }
+})
+
+it('reconciles a restored page with storage without echoing remote updates', () => {
+  const saved = localStorage.getItem(THEME_KEY)
+  localStorage.removeItem(THEME_KEY)
+  const store = createThemePreference('system')
+  const changed = vi.fn()
+  const stop = store.subscribe(changed)
+
+  try {
+    expect(store.getSnapshot()).toBe('system')
+    store.set('light')
+    expect(localStorage.getItem(THEME_KEY)).toBe('light')
+    expect(store.getSnapshot()).toBe('light')
+    localStorage.setItem(THEME_KEY, 'dark')
+    window.dispatchEvent(new PageTransitionEvent('pageshow'))
+    expect(store.getSnapshot()).toBe('light')
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    expect(store.getSnapshot()).toBe('dark')
+    window.dispatchEvent(new StorageEvent('storage', { key: THEME_KEY, newValue: 'light', storageArea: localStorage }))
+    expect(store.getSnapshot()).toBe('light')
+    expect(localStorage.getItem(THEME_KEY)).toBe('dark')
+  } finally {
+    stop()
+
+    if (saved === null) {
+      localStorage.removeItem(THEME_KEY)
+    } else {
+      localStorage.setItem(THEME_KEY, saved)
+    }
+  }
+})
+
+it('retains the in-memory preference across a new subscription when writes are blocked', () => {
+  const store = createThemePreference('system')
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('Storage blocked', 'SecurityError')
+  })
+
+  try {
+    const stop = store.subscribe(vi.fn())
+    store.set('dark')
+    stop()
+    const detach = store.subscribe(vi.fn())
+    expect(store.getSnapshot()).toBe('dark')
+    detach()
+  } finally {
+    write.mockRestore()
+  }
+})

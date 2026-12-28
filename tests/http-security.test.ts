@@ -61,3 +61,11 @@ test('security headers preserve application policy, cookies and response metadat
   applyHttpSecurity(headers, { secure: true })
   expect(headers.get('Strict-Transport-Security')).toBe('max-age=31536000; includeSubDomains; preload')
 })
+
+test('Worker replies without an application CSP deny active content and embedding', () => {
+  const headers = new Headers()
+  applyHttpSecurity(headers, { secure: true })
+  expect(headers.get('Content-Security-Policy')).toBe(
+    "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+  )
+})

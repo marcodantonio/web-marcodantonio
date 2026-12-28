@@ -1,61 +1,44 @@
-import { dictionary, isLang, type Lang } from '../i18n/index.ts'
+import { clickPlace, clickTarget, visitPage, visitView } from '../../worker/modules/visit-click.ts'
+import { enLabels, itLabels } from '../i18n/control-labels.ts'
+import type { Lang } from '../i18n/locales.ts'
+import { parseVisitData, type VisitData } from './visit-data.ts'
+import { visitLocale } from './visit-labels.ts'
 
-export type VisitEvent = { kind: 'open' | 'view' | 'click'; name: string; place: string; seconds: number }
-export type Batch = { page: string; lang: Lang; theme: 'light' | 'dark'; source: string; events: VisitEvent[] }
+export { deviceOf, type VisitEvent } from './visit-data.ts'
 
-const KINDS = ['open', 'view', 'click']
-const MOST_EVENTS = 50
+export type Batch = Omit<VisitData<Lang>, 'language'> & { lang: Lang }
 
-const isText = (value: unknown, most: number): value is string => typeof value === 'string' && value.length <= most
-
-function readEvent(value: unknown): VisitEvent | null {
-  const { kind, name, place = '', seconds = 0 } = (value ?? {}) as Record<string, unknown>
-
-  if (
-    !KINDS.includes(kind as string) ||
-    !isText(name, 200) ||
-    !name ||
-    !isText(place, 80) ||
-    typeof seconds !== 'number' ||
-    !(seconds >= 0 && seconds <= 86400)
-  ) {
-    return null
-  }
-
-  return { kind: kind as VisitEvent['kind'], name, place, seconds: Math.round(seconds) }
-}
-
-/** Reads what the page sent. It keeps only the known fields, so nothing else can reach the database. */
+/** Retain the portfolio wire format and normalize labels before they reach storage. */
 export function readBatch(body: string): Batch | null {
-  let data: Record<string, unknown>
+  let input: unknown
 
   try {
-    data = JSON.parse(body) ?? {}
+    input = JSON.parse(body)
   } catch {
     return null
   }
 
-  const { page, lang, theme, source = '', events } = data
+  const batch = parseVisitData(input, {
+    ...visitLocale,
+    defaultLight: true,
+    maxPlace: 80,
+    page: visitPage,
+    open: visitPage,
+    view: visitView,
+    click: clickTarget,
+    place: clickPlace,
+  })
 
-  if (
-    !isText(page, 200) ||
-    !isLang(lang) ||
-    !isText(source, 200) ||
-    !Array.isArray(events) ||
-    !events.length ||
-    events.length > MOST_EVENTS
-  ) {
+  if (!batch) {
     return null
   }
 
-  const read = events.map(readEvent)
+  const { language, ...fields } = batch
 
-  return read.includes(null)
-    ? null
-    : { page, lang, theme: theme === 'dark' ? 'dark' : 'light', source, events: read as VisitEvent[] }
+  return { ...fields, lang: language }
 }
 
-/** Pairs each Italian text with the English one at the same place. */
+/** Match only controls, without fetching a second page catalog on the first click. */
 function pairTexts(from: unknown, to: unknown, pairs: Map<string, string>) {
   if (typeof from === 'string') {
     pairs.set(from, to as string)
@@ -72,18 +55,7 @@ let english: Map<string, string> | undefined
 
 /** The English name of a control, so a button counts once and not once for each language. */
 export function stableName(text: string): string {
-  english ??= pairTexts(dictionary.it, dictionary.en, new Map())
+  english ??= pairTexts(itLabels, enLabels, new Map())
 
   return english.get(text) ?? text
-}
-
-/** Classifies the device for aggregate reports without storing its user agent. */
-export function deviceOf(userAgent: string | null): 'phone' | 'tablet' | 'desktop' {
-  const agent = userAgent ?? ''
-
-  if (/iPad|Android(?!.*Mobile)/.test(agent)) {
-    return 'tablet'
-  }
-
-  return /Mobile|iPhone|Android/.test(agent) ? 'phone' : 'desktop'
 }

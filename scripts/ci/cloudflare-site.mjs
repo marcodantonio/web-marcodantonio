@@ -1,0 +1,38 @@
+import cloudflareConfig from '../../cloudflare.config.ts'
+export { hosts as domains } from '../../worker/lib/hosts.ts'
+
+/** D1 binding on the production Worker. */
+export const binding = 'VISITS'
+/** Expected production Worker. */
+export const workerName = 'web-portfolio'
+
+export { cloudflareConfig }
+
+/** @typedef {typeof cloudflareConfig} SiteConfig */
+
+/** Check the bindings specific to this site. @param {NonNullable<SiteConfig['worker']>} worker */
+export function hasSiteBindings(worker) {
+  const { env } = worker
+
+  return (
+    env.AI?.type === 'ai' &&
+    env.CONTACT_FROM_EMAIL?.value === 'contact@marcodantonio.it' &&
+    env.EMAIL?.type === 'send-email' &&
+    env.EMAIL.allowedSenderAddresses?.length === 1 &&
+    env.EMAIL.allowedSenderAddresses[0] === env.CONTACT_FROM_EMAIL.value &&
+    env.EMAIL.destinationAddress === 'me@marcodantonio.it' &&
+    env.MAIL_INBOX_DEV === undefined &&
+    env.SMTP_RELAY_URL === undefined &&
+    env.PUBLIC_RATE_LIMIT?.type === 'rate-limit' &&
+    env.PUBLIC_RATE_LIMIT.namespace === '3101' &&
+    env.PUBLIC_RATE_LIMIT.simple.limit === 120 &&
+    env.PUBLIC_RATE_LIMIT.simple.period === 60 &&
+    env.CONTACT_RATE_LIMIT?.type === 'rate-limit' &&
+    env.CONTACT_RATE_LIMIT.namespace === '3102' &&
+    env.CONTACT_RATE_LIMIT.simple.limit === 3 &&
+    env.CONTACT_RATE_LIMIT.simple.period === 60 &&
+    env.CROWD?.type === 'durable-object' &&
+    env.CROWD.exportName === 'Crowd' &&
+    worker.exports?.Crowd?.storage === 'sqlite'
+  )
+}

@@ -1,0 +1,27 @@
+---
+import { Font, fontData, type CssVariable } from 'astro:assets'
+
+const families = Object.keys(fontData) as CssVariable[]
+
+// Only warm the Latin subset of each style, leaving all other alphabets on demand.
+const preloads = families.flatMap((family) => {
+  const sources = new Map<string, string>()
+
+  for (const face of fontData[family]) {
+    const url = face.src[0]?.url
+
+    if (url) {
+      sources.set(face.style ?? 'normal', url)
+    }
+  }
+
+  return Array.from(new Set(sources.values()), (href) => ({ family, href }))
+})
+---
+
+{families.map((family) => (
+  <Font cssVariable={family} />
+))}
+{preloads.map(({ family, href }) => (
+  <link data-font={family} rel="preload" {href} as="font" type="font/woff2" crossorigin />
+))}

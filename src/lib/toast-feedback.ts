@@ -1,11 +1,13 @@
-import { toast } from 'sonner'
+import { showToast } from '../components/ui/toast-host'
 import { feedback, type FeedbackKind } from './feedback'
 
-/** Sonner owns the live region. A nested alert would announce the same text twice. */
+/** Deliver localized text without announcing blank updates. */
 export function notify(kind: FeedbackKind, message: string) {
   const result = feedback(kind, message)
 
   if (result.message) {
-    toast[result.kind](result.message)
+    showToast(result)
   }
+
+  return result
 }

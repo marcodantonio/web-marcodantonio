@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   explicitTheme,
+  resolveTheme,
+  themeWithDefault,
   preferenceStorage,
   systemDark,
   watchSystemTheme,
@@ -76,4 +78,13 @@ test('reads the system color without invoking deprecated listener APIs', () => {
   stop()
   expect(media.addListener).not.toHaveBeenCalled()
   expect(media.removeListener).not.toHaveBeenCalled()
+})
+
+test('resolves both automatic preferences without changing explicit colors or cookie defaults', () => {
+  expect(resolveTheme('auto', true)).toBe('dark')
+  expect(resolveTheme('system', false)).toBe('light')
+  expect(resolveTheme('dark', false)).toBe('dark')
+  expect(resolveTheme('light', true)).toBe('light')
+  expect(themeWithDefault('invalid', 'light')).toBe('light')
+  expect(themeWithDefault('dark', 'system')).toBe('dark')
 })

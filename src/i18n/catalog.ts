@@ -1,10 +1,40 @@
-import { createInstance, type ResourceLanguage } from 'i18next'
+import { createInstance, type i18n, type ResourceLanguage, type TFunction } from 'i18next'
 
 type TranslationValue = string | readonly TranslationValue[] | TranslationResource
-type TranslationResource = { readonly [key: string]: TranslationValue }
+export type TranslationResource = { readonly [key: string]: TranslationValue }
+type CatalogOptions = {
+  instance?: i18n
+  fallback?: string
+  onMissing?: () => void
+  defaults?: Record<string, string>
+}
 
-function translationBundle<T extends object>(translation: T) {
-  return { translation }
+const namespace = 'translation'
+const contentKey = 'content'
+
+/** Start an empty, synchronous engine. Only the SPA supplies its own instance and fallback. */
+export function initializeCatalog(language: string, supportedLngs: readonly string[], options: CatalogOptions = {}) {
+  const instance = options.instance ?? createInstance()
+  void instance.init({
+    initAsync: false,
+    resources: {},
+    lng: language,
+    supportedLngs,
+    fallbackLng: options.fallback ?? false,
+    ...(options.onMissing && {
+      parseMissingKeyHandler(key: string, value?: string) {
+        options.onMissing?.()
+
+        return value ?? key
+      },
+    }),
+    interpolation: {
+      escapeValue: false,
+      ...(options.defaults && { prefix: '{', suffix: '}', defaultVariables: options.defaults }),
+    },
+  })
+
+  return instance
 }
 
 function checkLanguage(languages: object, language: string, message: string) {
@@ -13,103 +43,177 @@ function checkLanguage(languages: object, language: string, message: string) {
   }
 }
 
-/** Bind each lookup to its own language without changing the engine's active locale. */
-function createResolver<L extends string, T extends object>(
-  languages: Record<L, T>,
-  resource: (value: T) => ResourceLanguage,
-  options: { empty: string; unsupported: string; defaults?: Record<string, string> }
-) {
-  const supportedLngs = Object.keys(languages)
-  const [first] = supportedLngs
-
-  if (!first) {
-    throw new RangeError(options.empty)
-  }
-
-  function initialize(language: L) {
-    const engine = createInstance()
-    void engine.init({
-      initAsync: false,
-      resources: {},
-      supportedLngs,
-      lng: language,
-      fallbackLng: false,
-      interpolation: {
-        escapeValue: false,
-        skipOnVariables: true,
-        ...(options.defaults && { prefix: '{', suffix: '}', defaultVariables: options.defaults }),
-      },
-    })
-
-    return engine
-  }
-
-  let engine: ReturnType<typeof createInstance> | undefined
+function cachedByLanguage<L extends string, T>(resolve: (language: L) => T) {
+  const values = new Map<L, T>()
 
   return (language: L) => {
-    checkLanguage(languages, language, options.unsupported)
+    const cached = values.get(language)
 
-    engine ??= initialize(language)
-
-    if (!engine.hasResourceBundle(language, 'translation')) {
-      engine.addResourceBundle(language, 'translation', resource(languages[language]))
-    }
-
-    return engine.getFixedT(language)
-  }
-}
-
-/** Return a plain-text translator for individual keys in the request language. */
-export function serverCatalog<L extends string>(languages: Record<L, ResourceLanguage>) {
-  return createResolver(languages, (value) => value, {
-    empty: 'A server catalog needs a language',
-    unsupported: 'Unsupported server language',
-  })
-}
-
-/** Resolve a typed catalog synchronously from bundled resources. */
-export function createCatalog<L extends string, T extends TranslationResource>(
-  languages: Record<L, T>,
-  defaults?: Record<string, string>
-): (language: L) => T {
-  const resolve = createResolver(languages, (content) => ({ content }), {
-    empty: 'A translation catalog needs at least one language',
-    unsupported: 'Unsupported catalog language',
-    defaults: defaults ?? {},
-  })
-  const cache = new Map<L, T>()
-
-  return (language) => {
-    const cached = cache.get(language)
-
-    if (cached) {
+    if (cached !== undefined) {
       return cached
     }
 
-    const translate = resolve(language)
-    const result = translate('content', { returnObjects: true, skipInterpolation: !defaults }) as T
-    cache.set(language, result)
+    const result = resolve(language)
+    values.set(language, result)
 
     return result
   }
 }
 
-/** Load one language on demand for an existing i18next instance. */
+// Astro may wrap the same immutable dictionary in a new object for each static page.
+const serverTranslators = new WeakMap<ResourceLanguage, Map<string, TFunction>>()
+
+/** Keep fixed translators local to a render unless it has just one immutable source. */
+export function serverCatalog<L extends string>(languages: Record<L, ResourceLanguage>) {
+  const supported = Object.keys(languages)
+
+  if (!supported.length) {
+    throw new RangeError('A server catalog needs a language')
+  }
+
+  let engine: i18n | undefined
+
+  return cachedByLanguage((language: L): TFunction => {
+    checkLanguage(languages, language, 'Unsupported server language')
+    const source = languages[language]
+    const shared = supported.length === 1 ? serverTranslators.get(source) : undefined
+    const previous = shared?.get(language)
+
+    if (previous) {
+      return previous
+    }
+
+    engine ??= initializeCatalog(language, supported)
+    engine.addResourceBundle(language, namespace, source)
+    const translate = engine.getFixedT(language, namespace)
+
+    if (supported.length === 1) {
+      serverTranslators.set(source, (shared ?? new Map<string, TFunction>()).set(language, translate))
+    }
+
+    return translate
+  })
+}
+
+/** One lazy i18next store per catalog, including when islands import more languages later. */
+function dictionary<T extends TranslationResource>(supported: string[], defaults?: Record<string, string>) {
+  let engine: i18n | undefined
+
+  return (language: string, content: T): T => {
+    engine ??= initializeCatalog(language, supported, defaults ? { defaults } : {})
+    engine.addResourceBundle(language, namespace, { [contentKey]: content })
+
+    // The store already copied the resource. Only interpolated catalogs need a recursive lookup.
+    if (!defaults) {
+      return engine.getResource(language, namespace, contentKey) as T
+    }
+
+    // Separate nested keys with the unit separator so dots and colons remain literal.
+    return engine.t(contentKey, { lng: language, returnObjects: true, keySeparator: '\u001f', nsSeparator: false }) as T
+  }
+}
+
+/** Resolve a typed catalog synchronously from bundled resources. */
+export function createCatalog<L extends string, T extends TranslationResource>(
+  languages: Record<L, T> | (() => Record<L, T>),
+  defaults?: Record<string, string>
+): (language: L) => T {
+  if (typeof languages === 'function') {
+    let read: ((language: L) => T) | undefined
+
+    return (language) => {
+      read ??= createCatalog<L, T>(languages(), defaults)
+
+      return read(language)
+    }
+  }
+
+  const supported = Object.keys(languages)
+
+  if (!supported.length) {
+    throw new RangeError('A translation catalog needs at least one language')
+  }
+
+  const resolve = dictionary<T>(supported, defaults)
+
+  return cachedByLanguage((language: L) => {
+    checkLanguage(languages, language, 'Unsupported catalog language')
+
+    return resolve(language, languages[language])
+  })
+}
+
+/** Publish a request before calling the loader. Never retain a rejected promise. */
+function sharedRequests<L extends string, T>(start: (language: L) => Promise<T>, retain: boolean) {
+  const requests = new Map<L, Promise<T>>()
+
+  return (language: L) => {
+    const existing = requests.get(language)
+
+    if (existing) {
+      return existing
+    }
+
+    const request = Promise.resolve().then(() => start(language))
+    requests.set(language, request)
+    const release = () => requests.delete(language)
+    void request.then(retain ? undefined : release, release)
+
+    return request
+  }
+}
+
+/** Share both in-flight and completed language imports across consumers. */
 export function createCatalogLoader<L extends string, T extends TranslationResource>(
   loaders: Record<L, () => Promise<T>>
 ) {
-  const pending = new Map<L, Promise<T>>()
-
-  return async (language: L) => {
+  return sharedRequests(async (language: L) => {
     checkLanguage(loaders, language, 'Unsupported catalog language')
 
-    let request = pending.get(language)
+    return { translation: await loaders[language]() }
+  }, true)
+}
 
-    if (!request) {
-      request = loaders[language]().finally(() => pending.delete(language))
-      pending.set(language, request)
+/** Prepare only the requested dictionaries before a synchronous island render. */
+export function createDeferredCatalog<L extends string, T extends TranslationResource>(
+  loaders: Record<L, () => Promise<T>>,
+  defaults?: Record<string, string>
+) {
+  const resolve = dictionary<T>(Object.keys(loaders), defaults)
+  const ready = new Map<L, T>()
+  const load = sharedRequests(async (language: L) => {
+    checkLanguage(loaders, language, 'Unsupported catalog language')
+    const result = resolve(language, await loaders[language]())
+    ready.set(language, result)
+
+    return result
+  }, true)
+
+  function read(language: L) {
+    const result = ready.get(language)
+
+    if (!result) {
+      throw new RangeError('Catalog language is not ready')
     }
 
-    return translationBundle(await request)
+    return result
   }
+
+  return { load, read }
+}
+
+/** Reuse imported data but let each instance own its installed bundles, including removal and reloading. */
+export function createCatalogInstaller<L extends string>(
+  engine: i18n,
+  load: (language: L) => Promise<{ translation: ResourceLanguage }>
+) {
+  const install = sharedRequests(async (language: L) => {
+    const bundle = await load(language)
+
+    if (!engine.hasResourceBundle(language, namespace)) {
+      engine.addResourceBundle(language, namespace, bundle.translation)
+    }
+  }, false)
+
+  return (language: L) => (engine.hasResourceBundle(language, namespace) ? Promise.resolve() : install(language))
 }

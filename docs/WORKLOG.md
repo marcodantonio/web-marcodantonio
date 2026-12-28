@@ -1,5 +1,125 @@
 # Worklog
 
+## 2026-12-28 (Local web verification)
+
+Guard the Turnstile development flag so Node can load the site configuration.
+The Astro and font tooling tests pass without Vite.
+Separate visit submission and deletion in the browser adapter. Both use
+`/api/visits` and preserve the client’s keepalive and referrer settings.
+Keep explicit locale paths in Astro middleware and allow keyboard focus on
+the contact submit button before hydration. Submission still requires Turnstile.
+Test both batches on page exit and observe the language change before paint.
+Allow up to one minute for each of the three exhaustive map traversal tests.
+Exercise rejected cache writes, failed stream cancellation, credential variants
+and propagation of health and CV errors with local mocks.
+
+## 2026-12-28 (Local audit changes)
+
+Apply 0003_contact_delivery.sql before releasing contact deduplication.
+Verify uncertain delivery, language changes, keyboard navigation and reduced
+motion on mobile. The Worker schedules a daily cleanup at 03:17 UTC using
+the same 365-day cutoff as incoming visits. No tests or deployment.
+
+The pre-push hook requires a clean working tree and one outgoing commit
+tip matching HEAD before and after verification. Deletions alone skip verification.
+Visit tracking retries pending deletions on reload when local storage is available
+and splits full batches to preserve viewing time.
+
+## 2026-12-28 (Projects and contact)
+
+Astro renders both translations of the project list and initial ranking.
+The browser keeps choices when switching languages. Check scrolling,
+reduced motion and the order after switching. Browser and Worker share
+contact constraints. The Worker rejects duplicate fields. No tests or release.
+
+## 2026-12-28 (Localized hero and timeline)
+
+Astro supplies the hero links and timeline markup in both languages.
+React retains the active timeline position and language switch. Check
+scrolling, reduced motion and switching language mid-scroll before release.
+Local changes only. Tests have not run.
+
+## 2026-12-28 (Home content)
+
+Astro renders lettering, biography and skills. Interactive motion and map
+components remain in React. The adapter owns hashed asset cache headers.
+Check navigation, HEAD responses and animations before release. Local edits
+only. Tests have not run.
+
+## 2026-12-28 (Static Astro layout)
+
+Privacy and the API catalog now use a static Astro layout without React
+hydration. Cross-page links opt into tap prefetch. The static and interactive
+layouts reuse the scroll engine. GSAP and Lenis remain installed. Exclude
+partial PDFs from the CV cache. Verify language navigation, print, consent,
+reduced motion and cache behavior before release. No tests or deployment.
+
+## 2026-12-28 (Static content)
+
+Astro renders both privacy translations. The API catalog and privacy page use
+one React shell implementation. Check the language switch, print layout and
+invalid CV cache entries before publishing. The Astro configuration rejects
+duplicate prerendered URLs. No tests or release for this change.
+
+## 2026-12-27 (Astro assets and native hooks)
+
+- Moved portrait markup into Astro and generated responsive map variants. Keep public image URLs and scene textures stable when refreshing their sources.
+- Switched to local fonts, SVGs, native Git hooks and `astro/zod`. The browser loads the other language on demand. Kept GSAP, Lenis and Three.js.
+- Limited CV caching to anonymous requests after the rate limit. Form, cache and asset regressions await local execution.
+
+## 2026-12-27 (Astro and Worker alignment)
+
+- Marked static routes in Astro, kept the existing React islands, and consolidated the theme, form controls and consent handling.
+- Moved local startup and mailbox cleanup to the Astro development process. Local D1 setup runs without mailbox credentials.
+- Added local OpenAPI generation, input validation with Zod, Worker tests and mobile and desktop accessibility cases. Browser tests, contract generation, builds and restore checks remain pending.
+
+## 2026-12-27 (Shared controls)
+
+- Updated the shared dependency and control comparison for native CSS. The site and animation dependencies are unchanged. No tests ran.
+
+## 2026-12-27 (Explore movement and coverage)
+
+- Added movement, vehicle and collision cases for Explore and checks for adaptive rendering resolution.
+- Set overall and Worker coverage targets to 100%. The new cases and thresholds have not run.
+
+## 2026-12-27 (Shared modules and CV sources)
+
+- Switched PersonAI from PDF parsing to the versioned English curriculum sources. Kept PDF downloads, GSAP and Lenis.
+- Extended full coverage requirements from 5 modules to 34. Added cases for browser storage, consent, notification lifetimes and offline CV refresh.
+- No tests, build, live refresh or release performed.
+
+## 2026-12-27 (Navigation and PersonAI)
+
+- Shared path matching, input validation, browser history and theme symbols with the other sites.
+- Added cases for navigation, Worker dispatch and CV extraction. Kept GSAP, Lenis and PDF support.
+- Added coverage requirements for five common modules. The new tests and release checks have not run.
+
+## 2026-12-27 (Browser coverage)
+
+- Added tests for consent, visit collection, theme changes, widget loading and map pixels.
+- Isolated the palette renderer and reused shared input validation. The tests have not run.
+
+
+## 2026-12-27 (Local web changes)
+
+- Aligned Turnstile actions, rate limit outcomes, mail failures, language selection and visit reports.
+- Added Chrome component coverage for notifications and checks for UI imports, Worker access and the API catalog.
+- Kept the portfolio animations and PDF reader. Tests and deployment are pending.
+
+## 2026-12-27 (Contact and visit statistics)
+
+- Switched contact mail to Cloudflare's `EMAIL` binding and replaced Sonner with native live regions. The local inbox simulates receipts.
+- Added Cloudflare rate limits alongside the per-isolate counters. Consent tests can record visit requests without writing to D1.
+- Shared Astro and browser test defaults. Kept GSAP and Lenis.
+
+## 2026-12-26 (Web adapters)
+
+- Assigned mailbox port 8027. Shared the Resend request builder and the rate-limit counter. Kept GSAP, Lenis and PDF extraction. Runtime checks deferred.
+
+## 2026-12-26 (Local alignment)
+
+- Shared Astro defaults, sitemap, catalog, theme, inbox and D1 inspection. No runtime tests or deployment.
+
 ## 2026-12-26 (Shared configuration)
 
 - ESLint, TypeScript, coverage and browser fixtures now use common defaults. The portfolio keeps its renderer, GSAP and Lenis.

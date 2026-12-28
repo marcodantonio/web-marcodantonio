@@ -1,6 +1,10 @@
 import { PALETTES } from '@/features/stage/lib/palette'
 import { siteProfile } from '@/site'
 
+/** Build this endpoint with the static site. */
+export const prerender = true
+
+/** Serve the install metadata from the site configuration. */
 export function GET() {
   const { ground } = PALETTES.light.home
 

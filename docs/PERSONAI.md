@@ -36,7 +36,19 @@ Each request includes `lang` (`it` or `en`). The Worker tells the model which la
 ## Knowledge sources
 
 - `knowledgeDocuments` in `worker/modules/personai.ts`: profile, projects, work and studies, skills, CV
-- `worker/modules/cv-text.ts`: rewritten from the PDF by each release, without phone numbers
+- `worker/modules/cv-text.ts` holds the last usable English CV text.
+
+At release time, `scripts/sync-personai-knowledge.mjs` looks up the latest
+commit on `main` that changed `dist/single-column/cv-en.pdf` in the curriculum
+repository. It fetches eight English content modules from that same commit.
+The reader accepts only the expected LaTeX records. A malformed record or
+incomplete CV stops the refresh before replacement. If the template changes,
+update the reader and its fixtures together.
+
+A network outage, temporary server error or rate limit triggers a warning.
+The release can continue with the existing module only if it passes validation.
+This copy can be older than the downloadable PDF. The download routes and
+the local build do not depend on the refresh.
 
 ## Update flow
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { publish } from '../publish.mjs'
+import { publish } from './publish.mjs'
 
 function observed() {
   const calls = []
@@ -74,4 +74,17 @@ test('checks configuration and schema even in dry runs and forwards validated re
 
   await publish(['--dry-run'], actions)
   assert.deepEqual(actions.calls, ['config', 'schema', ['deploy', '--no-provision', '--dry-run']])
+})
+
+test('a rejected asynchronous migration or verification prevents deployment and probes', async () => {
+  for (const stage of ['migrate', 'verify']) {
+    const actions = observed()
+    actions[stage] = async () => {
+      await Promise.resolve()
+      throw new Error('D1 failure')
+    }
+
+    await assert.rejects(publish([], actions), /D1 failure/u)
+    assert.deepEqual(actions.calls, stage === 'migrate' ? ['prepare'] : ['prepare', 'production'])
+  }
 })

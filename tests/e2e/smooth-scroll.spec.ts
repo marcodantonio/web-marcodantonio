@@ -39,8 +39,17 @@ test('reduced motion defers the scroll download and switching back restores whee
   })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, baseURL)
-  // The second idle enhancement mounts this live region after scroll setup has had its turn.
-  await expect(page.locator('section[aria-live="polite"][aria-relevant="additions text"]')).toBeAttached()
+  // Let the idle scroll enhancement run independently of contact feedback.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        if ('requestIdleCallback' in window) {
+          requestIdleCallback(() => resolve())
+        } else {
+          setTimeout(resolve, 1200)
+        }
+      })
+  )
   expect(downloads).toHaveLength(0)
   expect(await handlesWheel(page)).toBe(false)
 

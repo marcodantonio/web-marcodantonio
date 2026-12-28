@@ -8,6 +8,7 @@ import { expect, test } from './fixture'
 type ScriptResult = 'ready' | 'empty' | 'no-id'
 type Challenge = {
   sitekey: string
+  action: string
   theme: string
   execution: string
   appearance: string
@@ -37,6 +38,7 @@ function installProvider(result: ScriptResult) {
 
         if (
           !config.sitekey ||
+          config.action !== (element.id === 'ask-guard' ? 'personai' : 'contact') ||
           'size' in config ||
           config.execution !== 'execute' ||
           config.appearance !== 'execute' ||
@@ -141,6 +143,56 @@ async function audit(page: Page) {
     )
     .toBe(0)
   await expectAccessible(page, { targetSize: true })
+}
+
+for (const response of [
+  { status: 502, json: {} },
+  { status: 200, json: { unexpected: true } },
+]) {
+  test(`contact preserves the draft after an unexpected ${response.status} reply`, async ({
+    page,
+    baseURL,
+    pageErrors,
+  }) => {
+    const { email, message, send, release, calls } = await open(page, baseURL, 'en')
+    const form = page.locator('form[data-part="contact-form"]')
+    await expect(form).toHaveAttribute('method', 'post')
+    await expect(form).toHaveAttribute('action', '/api/contact')
+    await expect(form).toHaveAttribute('enctype', 'multipart/form-data')
+    let requests = 0
+    await page.route('**/api/contact', (route) => {
+      requests++
+
+      return route.fulfill(response)
+    })
+    release()
+    await email.fill('visitor@example.test')
+    await message.fill('Keep this draft')
+    await send.press('Enter')
+    await expect.poll(calls).toContain('execute 1')
+    await expect(form).toHaveAttribute('aria-busy', 'true')
+    await expect(email).not.toBeEditable()
+    await expect(message).not.toBeEditable()
+    await form.evaluate((element) => {
+      if (element instanceof HTMLFormElement) {
+        element.requestSubmit()
+      }
+    })
+    await page.evaluate(() => window.challenges.options[0]?.callback('proof'))
+    await expect(send).toBeEnabled()
+    await expect(form).toHaveAttribute('aria-busy', 'false')
+    await expect(message).toBeEditable()
+    await expect(message).toHaveValue('Keep this draft')
+    await expect(email).toHaveValue('visitor@example.test')
+    await expect(page.getByText(dictionary.en.errors.uncertain, { exact: true })).toBeVisible()
+    expect(requests).toBe(1)
+
+    if (response.status === 502) {
+      const expected = `Failed to load resource: the server responded with a status of 502 (Bad Gateway) (${baseURL}/api/contact)`
+      await expect.poll(() => pageErrors).toEqual([expected])
+      expect(pageErrors.shift()).toBe(expected)
+    }
+  })
 }
 
 test('a cold chat and a focused contact share one script and send independent tokens', async ({ page, baseURL }) => {
@@ -379,4 +431,57 @@ test('a chat timeout leaves the later contact submission on the same download', 
   expect(posts).toEqual(['mail fresh'])
   expect(downloads).toHaveLength(1)
   await audit(page)
+})
+
+test('contact keeps a blank draft and requests a proof only after correction', async ({ page, baseURL }) => {
+  const { email, message, send, release, calls, posts } = await open(page, baseURL, 'en')
+  release()
+  await email.fill('visitor@example.test')
+  await message.fill('   ')
+  await send.press('Enter')
+  await expect(page.getByText(dictionary.en.errors.invalid, { exact: true })).toBeVisible()
+  await expect(message).toHaveValue('   ')
+  await expect(email).toHaveValue('visitor@example.test')
+  expect(await calls()).not.toContain('execute 1')
+  expect(posts).toEqual([])
+
+  await message.fill('Corrected draft')
+  await send.press('Enter')
+  await expect.poll(calls).toContain('execute 1')
+  await page.evaluate(() => window.challenges.options[0]?.callback('proof'))
+  await expect(message).toHaveValue('')
+  expect(posts).toEqual(['mail proof'])
+})
+
+test('contact uses the current language when the reply arrives', async ({ page, baseURL }) => {
+  const { email, message, send, release, calls } = await open(page, baseURL, 'it')
+  const reply = Promise.withResolvers<void>()
+  const ids: unknown[] = []
+  await page.route('**/api/contact', async (route) => {
+    const request = route.request()
+    const form = await new Response(request.postData(), { headers: request.headers() }).formData()
+    ids.push(form.get('submissionId'))
+    await reply.promise
+    await route.fulfill({ json: { error: 'uncertain' } })
+  })
+  release()
+  await email.fill('visitor@example.test')
+  await message.fill('Draft')
+  await send.press('Enter')
+  await expect.poll(calls).toContain('execute 1')
+  const sent = page.waitForRequest('**/api/contact')
+  await page.evaluate(() => window.challenges.options[0]?.callback('proof'))
+  await sent
+  await page.locator('header button[lang="en"]').first().press('Enter')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  reply.resolve()
+  await expect(page.getByText(dictionary.en.errors.uncertain, { exact: true })).toBeVisible()
+  const draft = page.locator('#contact-message')
+  await expect(draft).toHaveValue('Draft')
+  await page.locator('[data-part="contact-form"] button[type="submit"]').press('Enter')
+  await expect.poll(async () => (await calls()).filter((call) => call.startsWith('execute '))).toHaveLength(2)
+  await page.evaluate(() => window.challenges.options.at(-1)?.callback('second-proof'))
+  await expect.poll(() => ids.length).toBe(2)
+  expect(ids[0]).toBeTruthy()
+  expect(ids[1]).toBe(ids[0])
 })

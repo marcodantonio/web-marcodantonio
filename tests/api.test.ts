@@ -1,14 +1,16 @@
 /// <reference types="@cloudflare/vitest-plugin/types" />
-import { createExecutionContext, runInDurableObject } from 'cloudflare:test'
+import { createScheduledController, createExecutionContext, runInDurableObject } from 'cloudflare:test'
 import { env as local } from 'cloudflare:workers'
 import { expect, afterAll, beforeAll, beforeEach, onTestFinished, test, vi } from 'vitest'
 import { MOST, PACE } from '@/features/explore/lib/steps'
 import { siteProfile } from '@/site'
 import events from '../migrations/0001_events.sql?raw'
+import delivery from '../migrations/0003_contact_delivery.sql?raw'
 import scores from '../migrations/0002_scores.sql?raw'
 import reportSql from '../scripts/visits-report.sql?raw'
 import api, { answer, type Crowd } from '../worker/api'
 import worker from '../worker/index'
+import { readMailReceipt } from '../worker/modules/mail-contract'
 import { readWorkersAIResponse } from '../worker/lib/workers-ai'
 
 const render = vi.hoisted(() => vi.fn())
@@ -20,7 +22,9 @@ const realFetch = globalThis.fetch
 let asked: { host: string; body: string }[] = []
 let checkPasses = true
 let cvExists = true
-let mailStatus = 200
+const sendMail = vi.fn<(letter: EmailMessageBuilder) => Promise<unknown>>()
+const contactLimit = vi.fn<RateLimit['limit']>()
+const publicLimit = vi.fn<RateLimit['limit']>()
 const runModel = vi.fn<(model: string, input: unknown) => Promise<unknown>>()
 let visitor = 0
 
@@ -28,7 +32,9 @@ let visitor = 0
 const env: Env = { ...local }
 Object.assign(env, {
   TURNSTILE_SECRET_KEY: 'test-challenge',
-  RESEND_API_KEY: 're_test',
+  EMAIL: { send: sendMail },
+  CONTACT_RATE_LIMIT: { limit: contactLimit },
+  PUBLIC_RATE_LIMIT: { limit: publicLimit },
   AI: { run: runModel },
 } satisfies Partial<Record<keyof Env, unknown>>)
 
@@ -58,13 +64,15 @@ const post = (path: string, body: unknown, headers = {}) =>
 function form(fields: Record<string, string>) {
   const body = new FormData()
 
-  Object.entries({ 'cf-turnstile-response': 'token', ...fields }).forEach(([name, value]) => body.set(name, value))
+  Object.entries({ submissionId: crypto.randomUUID(), 'cf-turnstile-response': 'token', ...fields }).forEach(
+    ([name, value]) => body.set(name, value)
+  )
 
   return body
 }
 
 beforeAll(async () => {
-  for (const statement of `${events};${scores}`
+  for (const statement of `${events};${scores};${delivery}`
     .replace(/--.*$/gm, '')
     .split(';')
     .filter((part) => part.trim())) {
@@ -81,11 +89,7 @@ beforeAll(async () => {
       return Response.json({ success: checkPasses })
     }
 
-    return host === 'api.resend.com'
-      ? Response.json(mailStatus === 200 ? { id: '1' } : { name: 'validation_error', message: 'refused' }, {
-          status: mailStatus,
-        })
-      : new Response(cvExists ? '%PDF' : null, { status: cvExists ? 200 : 404 })
+    return new Response(cvExists ? '%PDF' : null, { status: cvExists ? 200 : 404 })
   }
 })
 
@@ -94,7 +98,10 @@ afterAll(() => {
 })
 
 beforeEach(async () => {
-  ;[asked, checkPasses, cvExists, mailStatus] = [[], true, true, 200]
+  ;[asked, checkPasses, cvExists] = [[], true, true]
+  sendMail.mockReset().mockResolvedValue({ messageId: 'accepted' })
+  contactLimit.mockReset().mockResolvedValue({ success: true })
+  publicLimit.mockReset().mockResolvedValue({ success: true })
   runModel.mockReset().mockResolvedValue({ response: '{"answer":"**Marco** knows Java."}' })
   // The local D1 binding is shared even when a test fails before it can revoke consent.
   await env.VISITS.prepare('DELETE FROM events').run()
@@ -108,6 +115,21 @@ test('the first page sends a visitor who prefers English to the English page, an
   expect(moved?.headers.get('location')).toBe('/en?utm_source=cv')
   expect(await home({ 'accept-language': 'it-IT' })).toBe(null)
   expect(await home({ 'accept-language': 'en-US', cookie: 'a=1; lang=it' })).toBe(null)
+})
+
+test('the public quota blocks before the handler, separates routes and fails closed', async () => {
+  const headers = { 'cf-connecting-ip': '192.0.2.33' }
+  publicLimit.mockResolvedValueOnce({ success: false }).mockRejectedValueOnce(new Error('unavailable'))
+  const blocked = await post('/api/contact', {}, headers)
+  expect(blocked.status).toBe(429)
+  expect(blocked.headers.get('retry-after')).toBe('60')
+  expect(await blocked.json()).toEqual({ error: 'limit' })
+  expect(contactLimit).not.toHaveBeenCalled()
+  expect((await post('/api/personai', {}, headers)).status).toBe(503)
+  expect((await call('/api/health')).status).toBe(200)
+  expect(publicLimit).toHaveBeenCalledTimes(2)
+  expect(publicLimit.mock.calls[0]).not.toEqual(publicLimit.mock.calls[1])
+  expect(asked).toHaveLength(0)
 })
 
 test('both entrypoints answer API requests before delegating static pages', async () => {
@@ -187,7 +209,7 @@ test('the contact form sends a safe message, and says what went wrong', async ()
   const good = { senderEmail: 'a@b.it', message: '<b>Hi</b>\nMarco' }
 
   expect(await (await send(good)).json()).toStrictEqual({})
-  const mail = asked.find(({ host }) => host === 'api.resend.com')!.body
+  const mail = sendMail.mock.calls[0]![0].html
 
   expect(mail).toMatch(/&lt;b&gt;Hi&lt;\/b&gt;<br>Marco/)
   const invalid = await send({ ...good, senderEmail: 'a' })
@@ -196,8 +218,8 @@ test('the contact form sends a safe message, and says what went wrong', async ()
   const untrusted = await send(good, { origin: 'https://other.example' })
   expect(untrusted.status).toBe(403)
   expect(await untrusted.json()).toStrictEqual({ error: 'security' })
-  expect(asked.filter(({ host }) => host === 'api.resend.com')).toHaveLength(1)
-  mailStatus = 422
+  expect(sendMail).toHaveBeenCalledOnce()
+  sendMail.mockRejectedValueOnce(new Error('E_VALIDATION_ERROR'))
   expect(await (await send(good)).json()).toStrictEqual({ error: 'failed' })
   checkPasses = false
   expect(await (await send(good)).json()).toStrictEqual({ error: 'security' })
@@ -254,75 +276,54 @@ test('the fourth contact attempt is rate limited before any provider call', asyn
   const limited = await send()
   expect(limited.status).toBe(429)
   expect(await limited.json()).toStrictEqual({ error: 'limit' })
-  expect(asked).toHaveLength(6)
+  expect(asked).toHaveLength(3)
+  expect(sendMail).toHaveBeenCalledTimes(3)
 })
 
-async function submitContact(deliver: () => Response, from?: string, key = 're_test') {
-  const bindings = { ...env, RESEND_API_KEY: key }
+test('the contact quota blocks both denied requests and binding errors before Turnstile', async () => {
+  const headers = { 'cf-connecting-ip': '192.0.2.28' }
+  const submit = () => call('/api/contact', { method: 'POST', body: form(contact), headers })
+  const malformed = { success: true }
+  Reflect.set(malformed, 'success', 'true')
+  contactLimit
+    .mockResolvedValueOnce({ success: false })
+    .mockRejectedValueOnce(new Error('unavailable'))
+    .mockResolvedValueOnce(malformed)
 
-  if (from) {
-    bindings.CONTACT_FROM_EMAIL = from
-  } else {
-    delete bindings.CONTACT_FROM_EMAIL
-  }
+  const denied = await submit()
+  expect(denied.status).toBe(429)
+  expect(denied.headers.get('retry-after')).toBe('60')
+  const unavailable = await submit()
+  expect(unavailable.status).toBe(503)
+  expect(unavailable.headers.has('retry-after')).toBe(false)
+  expect((await submit()).status).toBe(503)
+  expect(contactLimit).toHaveBeenCalledWith({ key: 'contact:192.0.2.28' })
+  expect(asked).toHaveLength(0)
+  expect(sendMail).not.toHaveBeenCalled()
+})
 
-  onTestFinished(() => {
-    vi.restoreAllMocks()
+test('contact sends a single native message with a fixed sender and recipient', async () => {
+  const transport = vi.spyOn(globalThis, 'fetch')
+  onTestFinished(() => transport.mockRestore())
+  const response = await call('/api/contact', { method: 'POST', body: form(contact) })
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toStrictEqual({})
+  expect(transport).toHaveBeenCalledOnce()
+  expect(transport.mock.calls[0]![0]).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify')
+  expect(transport.mock.calls[0]![1]?.redirect).toBe('error')
+  expect(transport.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal)
+  expect(sendMail).toHaveBeenCalledExactlyOnceWith({
+    from: { name: 'Portfolio Contact', email: 'contact@marcodantonio.it' },
+    to: siteProfile.email,
+    subject: `New message from ${contact.senderEmail}`,
+    replyTo: contact.senderEmail,
+    text: `From: ${contact.senderEmail}\n\n${contact.message}`,
+    html: expect.stringMatching(
+      /o&#039;brien@example\.test[\s\S]*&lt;b&gt;&quot;Hi&quot;&lt;\/b&gt; &amp; you<br>Next<br>Last/
+    ),
   })
-
-  const transport = vi
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValueOnce(Response.json({ success: true }))
-    .mockImplementationOnce(async () => deliver())
-  const request = new Request(`${ORIGIN}/api/contact`, {
-    method: 'POST',
-    headers: { origin: ORIGIN, host: 'marcodantonio.it', 'cf-connecting-ip': `10.0.0.${++visitor}` },
-    body: form(contact),
-  })
-  const response = await answer(request, bindings)
-
-  if (!response) {
-    throw new Error('Missing contact route')
-  }
-
-  expect(transport.mock.calls[0][0]).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify')
-  expect(new Request(transport.mock.calls[0][0], transport.mock.calls[0][1]).redirect).toBe('error')
-  expect(transport.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
-
-  return { response, calls: transport.mock.calls }
-}
-
-test.each([undefined, 'Contact <contact@example.test>'])(
-  'contact sends a single JSON POST with sender %s',
-  async (from) => {
-    const deadline = vi.spyOn(AbortSignal, 'timeout')
-    const { response, calls } = await submitContact(() => Response.json({ id: 'accepted' }), from)
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toStrictEqual({})
-    expect(calls).toHaveLength(2)
-    const [url, init] = calls[1]
-    const mail = new Request(url, init)
-    expect(mail.url).toBe('https://api.resend.com/emails')
-    expect(mail.method).toBe('POST')
-    expect(mail.redirect).toBe('manual')
-    expect(deadline).toHaveBeenCalledWith(10_000)
-    expect(calls[0][1]?.signal).toBe(deadline.mock.results[0].value)
-    expect(init?.signal).toBe(deadline.mock.results[1].value)
-    expect(mail.headers.get('authorization')).toBe('Bearer re_test')
-    expect(mail.headers.get('content-type')).toBe('application/json')
-    expect(await mail.json()).toStrictEqual({
-      from: from ?? 'Portfolio Contact <onboarding@resend.dev>',
-      to: siteProfile.email,
-      subject: `New message from ${contact.senderEmail}`,
-      reply_to: contact.senderEmail,
-      text: `From: ${contact.senderEmail}\n\n${contact.message}`,
-      html: expect.stringMatching(
-        /o&#039;brien@example\.test[\s\S]*&lt;b&gt;&quot;Hi&quot;&lt;\/b&gt; &amp; you<br>Next<br>Last/
-      ),
-    })
-  }
-)
+})
 
 // Pull one chunk at a time so workerd cannot buffer the whole reply before cancellation.
 function mailStream(...chunks: Uint8Array[]) {
@@ -346,70 +347,77 @@ function mailStream(...chunks: Uint8Array[]) {
   return { stream, cancel }
 }
 
-test('delivery accepts a split UTF-8 acknowledgment at the 16 KiB byte limit', async () => {
+test('the inbox accepts a split UTF-8 acknowledgment at the 16 KiB byte limit', async () => {
   const bytes = new Uint8Array(16 * 1024).fill(32)
   bytes.set(new TextEncoder().encode('{"id":"é"}'))
   const split = bytes.indexOf(0xc3) + 1
   const { stream } = mailStream(bytes.slice(0, split), bytes.slice(split))
-  const { response } = await submitContact(() => new Response(stream))
-  expect(response.status).toBe(200)
-  expect(await response.json()).toStrictEqual({})
+  await expect(readMailReceipt(new Response(stream))).resolves.toEqual({ id: 'é' })
 })
 
-test('delivery stops reading when the combined chunks exceed 16 KiB', async () => {
-  const first = new TextEncoder().encode('{"id":"accepted"}'.padEnd(16 * 1024))
+test('the inbox stops reading when the combined chunks exceed 16 KiB', async () => {
+  const first = new TextEncoder().encode('{"status":"simulated"}'.padEnd(16 * 1024))
   const { stream, cancel } = mailStream(first, new Uint8Array([32]))
-  const { response, calls } = await submitContact(() => new Response(stream))
-
-  expect(response.status).toBe(502)
-  expect(await response.json()).toStrictEqual({ error: 'failed' })
+  await expect(readMailReceipt(new Response(stream))).resolves.toBeNull()
   expect(cancel).toHaveBeenCalledOnce()
-  expect(calls).toHaveLength(2)
 })
 
-test('delivery cancels a rejected response without trusting an ID in its body', async () => {
-  const { stream, cancel } = mailStream(new TextEncoder().encode('{"id":"ignored"}'))
-  const { response } = await submitContact(() => new Response(stream, { status: 503 }))
-  expect(response.status).toBe(502)
+test('the inbox cancels rejected responses without trusting their body', async () => {
+  const { stream, cancel } = mailStream(new TextEncoder().encode('{"status":"simulated"}'))
+  await expect(readMailReceipt(new Response(stream, { status: 503 }))).resolves.toBeNull()
   expect(cancel).toHaveBeenCalledOnce()
 })
 
 test.each([
-  ['missing ID', () => Response.json({})],
-  ['primitive', () => Response.json('accepted')],
-  ['invalid UTF-8 in the ID', () => new Response(new TextEncoder().encode('{"id":"x"}').with(7, 0xff))],
-  ['empty ID', () => Response.json({ id: '' })],
-  ['blank ID', () => Response.json({ id: '  ' })],
-  ['non-string ID', () => Response.json({ id: 1 })],
-  ['null', () => Response.json(null)],
-  ['invalid JSON', () => new Response('{')],
-  ['empty body', () => new Response(null, { status: 204 })],
-  ['oversized body', () => Response.json({ id: 'ignored', extra: 'x'.repeat(16 * 1024) })],
-  ['redirect', () => Response.redirect('https://other.example', 307)],
-  ['provider refusal', () => Response.json({ message: contact.senderEmail }, { status: 422 })],
-  ['provider failure', () => Response.json({ id: 'ignored' }, { status: 503 })],
+  ['missing ID', (): unknown => ({})],
+  ['foreign receipt', () => ({ id: 'ignored' })],
+  ['blank ID', () => ({ messageId: '  ' })],
+  ['non-string ID', () => ({ messageId: 1 })],
+  ['null', (): null => null],
   [
     'timeout',
     () => {
       throw new DOMException(contact.message, 'TimeoutError')
     },
   ],
-] as const)('contact returns only a generic 502 without retrying on %s', async (_reason, deliver) => {
+] as const)('contact reports uncertain delivery without retrying on %s', async (_reason, deliver) => {
   const errors = vi.spyOn(console, 'error')
-  const { response, calls } = await submitContact(deliver)
+  onTestFinished(() => errors.mockRestore())
+  sendMail.mockImplementationOnce(async () => deliver())
+  const response = await call('/api/contact', { method: 'POST', body: form(contact) })
 
   expect(response.status).toBe(502)
-  expect(await response.json()).toStrictEqual({ error: 'failed' })
-  expect(calls).toHaveLength(2)
+  expect(await response.json()).toStrictEqual({ error: 'uncertain' })
+  expect(asked).toHaveLength(1)
+  expect(sendMail).toHaveBeenCalledOnce()
   expect(errors.mock.calls).toStrictEqual([['contact: delivery failed']])
 })
 
-test('contact fails before sending mail without a configured key', async () => {
-  const { response, calls } = await submitContact(() => Response.json({ id: 'ignored' }), undefined, '  ')
+test('a hosted request cannot opt into the development inbox or fall back to a real send', async () => {
+  const bindings = { ...env }
+  Object.assign(bindings, { MAIL_INBOX_DEV: '1', SMTP_RELAY_URL: 'http://127.0.0.1:8027/send-email' })
+  const request = new Request(`${ORIGIN}/api/contact`, {
+    method: 'POST',
+    headers: { origin: ORIGIN, host: 'marcodantonio.it', 'cf-connecting-ip': `10.0.0.${++visitor}` },
+    body: form(contact),
+  })
+  expect((await answer(request, bindings))?.status).toBe(502)
+  expect(asked).toHaveLength(1)
+  expect(sendMail).not.toHaveBeenCalled()
+})
 
-  expect(response.status).toBe(502)
-  expect(await response.json()).toStrictEqual({ error: 'failed' })
-  expect(calls).toHaveLength(1)
+test.each(['EMAIL', 'CONTACT_FROM_EMAIL'])('contact fails without %s', async (binding) => {
+  const bindings = { ...env }
+  Reflect.deleteProperty(bindings, binding)
+  const request = new Request(`${ORIGIN}/api/contact`, {
+    method: 'POST',
+    headers: { origin: ORIGIN, host: 'marcodantonio.it', 'cf-connecting-ip': `10.0.0.${++visitor}` },
+    body: form(contact),
+  })
+  const response = await answer(request, bindings)
+  expect(response?.status).toBe(502)
+  expect(asked).toHaveLength(1)
+  expect(sendMail).not.toHaveBeenCalled()
 })
 
 const question = { question: 'Java?', lang: 'en', turnstileToken: 'token' }
@@ -433,13 +441,17 @@ test('chat and contact keep separate limits and reset on their own schedules', a
     expect((await ask()).status).toBe(200)
   }
 
-  expect((await send()).status).toBe(429)
+  const limited = await send()
+  expect(limited.status).toBe(429)
+  expect(limited.headers.get('retry-after')).toBe('900')
   const blocked = await ask()
   expect(blocked.status).toBe(429)
   expect(blocked.headers.get('retry-after')).toBe('300')
   clock.mockReturnValue(5 * 60_000)
   expect((await ask()).status).toBe(200)
-  expect((await send()).status).toBe(429)
+  const remaining = await send()
+  expect(remaining.status).toBe(429)
+  expect(remaining.headers.get('retry-after')).toBe('600')
   clock.mockReturnValue(15 * 60_000)
   expect((await send()).status).toBe(200)
 })
@@ -719,7 +731,24 @@ test.each([
 
   const response = await post(path, {}, headers)
   expect(response.status).toBe(429)
+  expect(Number(response.headers.get('retry-after'))).toBeGreaterThan(0)
+  expect(response.body).toBeNull()
   expect(response.headers.getSetCookie()).toEqual([])
+})
+
+test('the scheduled cleanup expires old events without a new visit', async () => {
+  const cutoff = Date.now() - 365 * 86400000
+
+  for (const at of [cutoff - 1, cutoff]) {
+    await env.VISITS.prepare(
+      "INSERT INTO events (at, visitor, visit, kind, name, place, seconds, page, lang, theme, device, country, source) VALUES (?, 'guest', 'session', 'open', 'home', '', 0, '/', 'it', 'light', 'desktop', 'IT', 'other')"
+    )
+      .bind(at)
+      .run()
+  }
+
+  await worker.scheduled(createScheduledController({ scheduledTime: cutoff + 365 * 86400000 }), env)
+  expect((await env.VISITS.prepare('SELECT at FROM events').all()).results).toEqual([{ at: cutoff }])
 })
 
 test('a visit expires after a year and revoking consent only erases that visitor from the report', async () => {
@@ -855,7 +884,10 @@ test('the live map distinguishes full capacity from too many connection attempts
     expect((await join()).status).toBe(503)
   }
 
-  expect((await join()).status).toBe(429)
+  const limited = await join()
+  expect(limited.status).toBe(429)
+  expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+  expect(limited.body).toBeNull()
 })
 
 test('the Worker accepts a request that rejects provider redirects', () => {
@@ -869,4 +901,25 @@ test('returns public liveness without reflecting request data', async () => {
   expect(response.status).toBe(200)
   expect(response.headers.get('cache-control')).toBe('no-store')
   expect(await response.json()).toStrictEqual({ ok: true, timestamp: expect.any(String) })
+})
+
+test('contact claims one delivery across concurrent requests and binds the ID to the draft', async () => {
+  const submissionId = crypto.randomUUID()
+  const submit = (message = contact.message) =>
+    call('/api/contact', { method: 'POST', body: form({ ...contact, submissionId, message }) })
+  const results = await Promise.all([submit(), submit()])
+  expect(results.map((response) => response.status)).toContain(200)
+  expect(await (await submit()).json()).toEqual({})
+  expect((await submit('Different')).status).toBe(400)
+  expect(sendMail).toHaveBeenCalledOnce()
+})
+
+test('only a definite rejection releases a contact claim', async () => {
+  const submissionId = crypto.randomUUID()
+  const submit = () => call('/api/contact', { method: 'POST', body: form({ ...contact, submissionId }) })
+  sendMail.mockRejectedValueOnce(new Error('E_VALIDATION_ERROR')).mockResolvedValueOnce({})
+  expect(await (await submit()).json()).toEqual({ error: 'failed' })
+  expect(await (await submit()).json()).toEqual({ error: 'uncertain' })
+  expect(await (await submit()).json()).toEqual({ error: 'uncertain' })
+  expect(sendMail).toHaveBeenCalledTimes(2)
 })

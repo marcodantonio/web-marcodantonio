@@ -1,5 +1,25 @@
 const transient = new Set([502, 503, 504])
 
+/** One deadline per attempt, including consumption of the response body. */
+export function requestSignal(caller?: AbortSignal | null): AbortSignal {
+  caller?.throwIfAborted()
+  const deadline = AbortSignal.timeout(10_000)
+
+  return caller ? AbortSignal.any([caller, deadline]) : deadline
+}
+
+/** Only the endpoint knows how to interpret an error body. */
+export async function requireOk(
+  response: Response,
+  message: string | ((response: Response) => Promise<string>)
+): Promise<Response> {
+  if (!response.ok) {
+    throw new Error(typeof message === 'string' ? message : await message(response))
+  }
+
+  return response
+}
+
 /** Each attempt has its own deadline. Caller cancellation applies to both. */
 export async function requestWithTimeout(
   init: RequestInit,
@@ -9,9 +29,7 @@ export async function requestWithTimeout(
   let retry = method === 'GET' || method === 'HEAD'
 
   for (;;) {
-    init.signal?.throwIfAborted()
-    const deadline = AbortSignal.timeout(10_000)
-    const signal = init.signal ? AbortSignal.any([init.signal, deadline]) : deadline
+    const signal = requestSignal(init.signal)
     let response: Response
 
     try {
@@ -19,7 +37,7 @@ export async function requestWithTimeout(
     } catch (error) {
       init.signal?.throwIfAborted()
 
-      if (!retry || !(deadline.aborted || error instanceof TypeError)) {
+      if (!retry || !(signal.aborted || error instanceof TypeError)) {
         throw error
       }
 

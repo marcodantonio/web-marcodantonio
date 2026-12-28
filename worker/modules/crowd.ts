@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { MOST, type News, PACE, readStep, type Step } from '@/features/explore/lib/steps'
+import { emptyLimitFailure } from '../lib/rate-limit'
 import { consumeRateLimit, getClientFingerprint, isSameOrigin } from '../lib/security'
 
 /** What the server knows about one visitor. It is only in the memory of the connection, and goes away with it. */
@@ -90,8 +91,13 @@ export function joinCrowd(request: Request, env: Env): Response | Promise<Respon
     return refuse(403)
   }
 
-  if (!consumeRateLimit(`crowd:${getClientFingerprint(headers)}`, { limit: 20, windowMs: 60 * 1000 }).allowed) {
-    return refuse(429)
+  const { allowed, retryAfterSeconds } = consumeRateLimit(`crowd:${getClientFingerprint(headers)}`, {
+    limit: 20,
+    windowMs: 60 * 1000,
+  })
+
+  if (!allowed) {
+    return emptyLimitFailure(retryAfterSeconds)
   }
 
   return env.CROWD.getByName('map').fetch(request)

@@ -81,7 +81,7 @@ test('switching languages updates privacy and 404 titles and preserves the 404 a
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/privacy?example=1')
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
-  await page.locator('header button[lang="en"]').press('Enter')
+  await page.locator('header a[lang="en"]').press('Enter')
   await expect(page).toHaveURL('/en/privacy?example=1')
   await expect(page).toHaveTitle(en.privacy.title + " - Marco D'Antonio")
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', en.privacy.sub)

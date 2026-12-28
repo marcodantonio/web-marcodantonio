@@ -17,8 +17,11 @@ const pragmas = new Set([
 ])
 const forbidden = new Set([constants.SQLITE_ATTACH, constants.SQLITE_DETACH, constants.SQLITE_CREATE_VTABLE])
 
-/** @param {DatabaseSync} db @param {string[]} files */
-function load(db, files) {
+/** Only controlled errors may cross the command boundary. */
+class RestoreError extends Error {}
+
+/** Confine SQL to the in-memory database. @param {DatabaseSync} db */
+export function restrictSql(db) {
   db.exec('PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF')
   // SQLite also authorizes VACUUM INTO as ATTACH. No SQL-controlled file names.
   db.setAuthorizer((action, name, argument, database) => {
@@ -33,20 +36,22 @@ function load(db, files) {
 
     return denied ? constants.SQLITE_DENY : constants.SQLITE_OK
   })
+}
 
-  for (const file of files) {
-    if (!lstatSync(file).isFile() || realpathSync(file) !== resolve(file)) {
-      throw new Error('Invalid local file')
-    }
-
-    const sql = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file))
-
-    if (!sql.trim() || sql.includes('\0')) {
-      throw new Error('Empty or truncated SQL')
-    }
-
-    db.exec(sql)
+/** Read the bytes used for both execution and the preflight digest. @param {string} file */
+export function readSqlFile(file) {
+  if (!lstatSync(file).isFile() || realpathSync(file) !== resolve(file)) {
+    throw new RestoreError('could not read a local SQL file')
   }
+
+  const bytes = readFileSync(file)
+  const sql = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+
+  if (!sql.trim() || sql.includes('\0')) {
+    throw new RestoreError('has empty or truncated SQL')
+  }
+
+  return { bytes, sql }
 }
 
 /** Compare the DDL stored by SQLite, including constraints, indexes, views and triggers. @param {DatabaseSync} db */
@@ -75,16 +80,67 @@ const missingParent = `SELECT 1 FROM main.sqlite_schema AS child, pragma_foreign
     SELECT 1 FROM main.sqlite_schema WHERE type = 'table' AND name = fk."table" COLLATE NOCASE
   )`
 
-/** Only for a trusted local SQL export. @param {string[]} args */
-function verify(args) {
-  const [option, file] = args
-
-  if (args.length !== 2 || option !== '--file' || !file?.endsWith('.sql') || /^-|^\/\/|[:\\]/u.test(file)) {
-    return 'requires --file <local-export.sql>'
+/** Validate after the entire import, including exports with children first. @param {DatabaseSync} db */
+export function assertDatabaseIntegrity(db) {
+  if (db.isTransaction) {
+    throw new RestoreError('has an unfinished transaction')
   }
 
+  if (db.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok') {
+    throw new RestoreError('failed the integrity check')
+  }
+
+  if (db.prepare('PRAGMA foreign_key_check').get() || db.prepare(missingParent).get()) {
+    throw new RestoreError('failed the foreign key check')
+  }
+}
+
+/** SQL dumps can omit provider metadata. An included ledger must match this revision.
+ * @param {DatabaseSync} db @param {string[]} names
+ */
+export function assertRestoreHistory(db, names) {
+  const ledger = db
+    .prepare("SELECT 1 FROM main.sqlite_schema WHERE type='table' AND name='d1_migrations' COLLATE NOCASE")
+    .get()
+
+  if (!ledger) {
+    return
+  }
+
+  const history = db
+    .prepare('SELECT name FROM main.d1_migrations ORDER BY id')
+    .all()
+    .map((row) => row.name)
+
+  if (!isDeepStrictEqual(history, names)) {
+    throw new RestoreError('has incompatible migration history')
+  }
+}
+
+/** Count only tables from the checked local schema. No row or count goes to stdout.
+ * @param {DatabaseSync} db @param {string[]} tables
+ */
+export function countTables(db, tables) {
+  /** @type {Array<[string, number]>} */
+  const counts = []
+
+  for (const name of tables) {
+    const identifier = '"' + name.replaceAll('"', '""') + '"'
+    const count = db.prepare('SELECT COUNT(*) AS n FROM main.' + identifier).get()?.n
+
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+      throw new RestoreError('could not read an application table')
+    }
+
+    counts.push([name, count])
+  }
+
+  return Object.fromEntries(counts)
+}
+
+/** Rehearse a trusted SQL export without creating local D1 state. @param {string} file */
+export function inspectRestore(file) {
   const baseline = new DatabaseSync(':memory:', { allowExtension: false, defensive: true })
-  // Exports may put children before parents. Validate references after the complete import.
   const db = new DatabaseSync(':memory:', {
     allowExtension: false,
     defensive: true,
@@ -95,37 +151,54 @@ function verify(args) {
     const names = readdirSync(migrations)
       .filter((name) => name.endsWith('.sql'))
       .sort()
-    load(
-      baseline,
-      names.map((name) => join(migrations, name))
-    )
+    restrictSql(baseline)
+
+    for (const name of names) {
+      baseline.exec(readSqlFile(join(migrations, name)).sql)
+    }
+
+    assertDatabaseIntegrity(baseline)
     const expected = schema(baseline)
+    const tables = expected.flatMap(({ type, name }) => (type === 'table' && typeof name === 'string' ? [name] : []))
 
-    if (!expected.some((row) => row.type === 'table')) {
-      return 'has no reference schema'
+    if (!tables.length) {
+      throw new RestoreError('has no reference schema')
     }
 
-    load(db, [file])
+    restrictSql(db)
+    db.exec(readSqlFile(file).sql)
+    assertDatabaseIntegrity(db)
 
-    if (baseline.isTransaction || db.isTransaction) {
-      return 'has an unfinished transaction'
+    if (!isDeepStrictEqual(schema(db), expected)) {
+      throw new RestoreError('does not match the migration schema')
     }
 
-    if (db.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok') {
-      return 'failed the integrity check'
-    }
+    assertRestoreHistory(db, names)
 
-    if (db.prepare('PRAGMA foreign_key_check').get() || db.prepare(missingParent).get()) {
-      return 'failed the foreign key check'
-    }
-
-    return isDeepStrictEqual(schema(db), expected) ? null : 'does not match the migration schema'
-  } catch {
+    return { applicationTableCount: tables.length, canary: countTables(db, tables) }
+  } catch (error) {
     // SQLite and filesystem errors can include the export path or private SQL.
-    return 'could not read or apply a local SQL file'
+    throw error instanceof RestoreError ? error : new RestoreError('could not read or apply a local SQL file')
   } finally {
     db.close()
     baseline.close()
+  }
+}
+
+/** @param {string[]} args */
+function verify(args) {
+  const [option, file] = args
+
+  if (args.length !== 2 || option !== '--file' || !file?.endsWith('.sql') || /^-|^\/\/|[:\\]/u.test(file)) {
+    return 'requires --file <local-export.sql>'
+  }
+
+  try {
+    inspectRestore(file)
+
+    return null
+  } catch (error) {
+    return error instanceof RestoreError ? error.message : 'could not read or apply a local SQL file'
   }
 }
 

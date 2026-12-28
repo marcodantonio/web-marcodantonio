@@ -1,0 +1,41 @@
+import { readFile } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createAstroConfig } from '../../config/astro-base.ts'
+import { locale } from '../../src/i18n/locales.ts'
+import config from '../../astro.config.ts'
+
+test('the site uses the same browser baseline and external styles for every Astro route', () => {
+  assert.deepEqual(config.vite.build.cssTarget, ['safari18', 'ios18', 'chrome125', 'firefox128'])
+  assert.equal(config.vite.build.assetsInlineLimit, 0)
+  assert.equal(config.build.inlineStylesheets, 'never')
+  assert.equal(config.vite.server.strictPort, true)
+  assert.deepEqual(config.vite.server.watch.ignored, ['**/.cloudflare/**', '**/.wrangler/**', '**/.playwright-cli/**'])
+  assert.equal(config.vite.resolve?.alias?.['@'], undefined)
+  assert.equal(config.prerenderConflictBehavior, 'error')
+  assert.equal(config.output, 'server')
+  assert.equal(config.session, false)
+  assert.equal(config.adapter.name, '@astrojs/cloudflare')
+})
+
+test('the official adapter compiles local images without a site-specific service override', async () => {
+  const base = await readFile(new URL('../../config/astro-base.ts', import.meta.url), 'utf8')
+  assert.match(base, /imageService: 'compile'/u)
+  const site = createAstroConfig({ worker: { prerenderEnvironment: 'node' } })
+  assert.equal(site.adapter.name, config.adapter.name)
+  assert.equal(site.build.inlineStylesheets, 'never')
+  assert.deepEqual(site.vite.build.cssTarget, config.vite.build.cssTarget)
+})
+
+test('locale links follow the site catalog without adding redirects or automatic prefetch', () => {
+  assert.deepEqual(config.i18n.locales, [...locale.languages])
+  assert.equal(config.i18n.defaultLocale, locale.fallback)
+  assert.equal(config.i18n.routing, 'manual')
+
+  assert.deepEqual(config.prefetch, { prefetchAll: false, defaultStrategy: 'tap' })
+})
+
+test('the base preserves the native Astro policy selected by a site', () => {
+  const security = { csp: { algorithm: 'SHA-256' } }
+  assert.deepEqual(createAstroConfig({ security }).security, security)
+})

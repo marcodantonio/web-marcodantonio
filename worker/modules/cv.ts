@@ -6,7 +6,11 @@ export async function sendCv(lang: Lang): Promise<Response> {
   const upstream = await fetch(getCvSourceUrl(lang), { cache: 'no-store' }).catch(() => null)
 
   // The copy on this site is older, but it is better than an error.
-  if (!upstream?.ok || !upstream.body) {
+  if (upstream?.status !== 200 || !upstream.body || upstream.headers.has('Content-Range')) {
+    if (upstream?.body) {
+      void upstream.body.cancel().catch(() => undefined)
+    }
+
     return new Response(null, { status: 302, headers: { Location: '/MarcoDAntonioCV.pdf' } })
   }
 

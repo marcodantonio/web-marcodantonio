@@ -1,8 +1,11 @@
 /** Facts that do not change with the language. */
 
 export const SITE_URL = 'https://marcodantonio.it'
+
+/** Resolve a path against the public site URL. */
 export const absoluteUrl = (path: string) => new URL(path, SITE_URL).toString()
 
+/** Profile details shared by the localized pages. */
 export const siteProfile = {
   name: "Marco D'Antonio",
   jobTitle: 'Software Developer',
@@ -12,10 +15,10 @@ export const siteProfile = {
   email: 'me@marcodantonio.it',
 }
 
-// Public site key for Cloudflare Turnstile. This is safe to ship to the client.
-// The real key works only on the live domains, so development uses the public Cloudflare test key.
-export const turnstileSiteKey = import.meta.env.DEV ? '1x00000000000000000000BB' : '0x4AAAAAAAHDJccxT4ArHOdv'
+/** Use the public Turnstile test key only in Vite development mode. */
+export const turnstileSiteKey = import.meta.env?.DEV ? '1x00000000000000000000BB' : '0x4AAAAAAAHDJccxT4ArHOdv'
 
+/** Public profiles linked from the site. */
 export const socialLinks = [
   { href: 'https://linkedin.com/in/marcodantonio00', label: 'LinkedIn' },
   { href: 'https://github.com/marcodantonio', label: 'GitHub' },

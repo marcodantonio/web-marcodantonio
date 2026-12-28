@@ -1,4 +1,4 @@
-import { Camera, CircleHelp, Flag, Map as MapIcon, Volume2, VolumeX } from 'lucide-react'
+import { Camera, CircleHelp, Flag, Map as MapIcon, Volume2, VolumeX } from '@/components/ui/icons'
 import { HELP } from '@/features/explore/help'
 import { MISSION_LIST } from '@/features/explore/missions'
 import { useLanguage } from '@/contexts/language-context'

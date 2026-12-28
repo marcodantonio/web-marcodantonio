@@ -1,6 +1,6 @@
 import { isAllowedOrigin, requestOrigin } from './http-security'
 import { hosts } from './hosts'
-import { rateLimitAllows } from './rate-limit-decision'
+import { decideRateWindow, rateLimitKey, rateWindowRetryAfter } from './rate-limit-decision'
 
 type HeadersLike = Pick<Headers, 'get'>
 
@@ -98,25 +98,15 @@ export function consumeRateLimit(
   options: { limit: number; windowMs: number }
 ): { allowed: boolean; retryAfterSeconds: number } {
   const now = Date.now()
-  const state = rateLimitStore.get(key)
+  const bucket = rateLimitKey(key)
+  const state = rateLimitStore.get(bucket)
 
-  if (!state || state.resetAt <= now) {
-    rateLimitStore.set(key, { count: 1, resetAt: now + options.windowMs })
+  const current = state && { count: state.count, expiresAt: state.resetAt }
+  const { allowed, record } = decideRateWindow(current, now, options.limit, now + options.windowMs)
 
-    return { allowed: true, retryAfterSeconds: Math.ceil(options.windowMs / 1000) }
+  if (allowed) {
+    rateLimitStore.set(bucket, { count: record.count, resetAt: record.expiresAt })
   }
 
-  if (!rateLimitAllows({ attempt: state.count + 1, limit: options.limit })) {
-    return {
-      allowed: false,
-      retryAfterSeconds: Math.max(1, Math.ceil((state.resetAt - now) / 1000)),
-    }
-  }
-
-  state.count += 1
-
-  return {
-    allowed: true,
-    retryAfterSeconds: Math.max(1, Math.ceil((state.resetAt - now) / 1000)),
-  }
+  return { allowed, retryAfterSeconds: rateWindowRetryAfter(record, now) }
 }

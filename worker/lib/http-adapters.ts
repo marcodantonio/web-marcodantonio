@@ -23,8 +23,33 @@ export function flatError<S extends number, D extends object>(
   details?: D
 ) {
   const publicDetails = details && Object.keys(details).length > 0 ? details : undefined
-  const failure = apiError(status, { code, message, requestId }, publicDetails)
-  const { message: error, ...fields } = failure.error
+  const fields = { code, message, ...(requestId === undefined ? {} : { requestId }) }
+  const failure = apiError(status, fields, publicDetails)
+  const { message: error, ...rest } = failure.error
 
-  return { status: failure.status, body: { error, ...fields } }
+  return { status: failure.status, body: { error, ...rest } }
+}
+
+/** A tee can wait for its other reader. Cleanup must never delay or replace the HTTP result. */
+export function discardBody(source: { cancel(): Promise<unknown> }) {
+  void source.cancel().catch(() => undefined)
+}
+
+/** Apply the final headers once. HEAD keeps the selected status and metadata, never the body. */
+export function finalizeResponse(request: Request, response: Response, headers?: Headers) {
+  const head = request.method === 'HEAD'
+
+  if (!headers && (!head || response.body === null)) {
+    return response
+  }
+
+  if (head && response.body) {
+    discardBody(response.body)
+  }
+
+  return new Response(head ? null : response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: headers ?? response.headers,
+  })
 }

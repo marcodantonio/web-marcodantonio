@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { chromium } from '@playwright/test'
+import { playwrightBase } from '../../config/playwright-base.ts'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
@@ -15,7 +16,7 @@ test('the site imports keyboard and pointer defaults with its own focus color', 
 
   assert.ok(entry.includes(link))
   const css = entry.replace(link, read('../../src/styles/interaction-base.css'))
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({ ...playwrightBase.use.launchOptions, channel: playwrightBase.use.channel })
 
   try {
     const page = await browser.newPage({ colorScheme: 'light' })

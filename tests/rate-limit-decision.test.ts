@@ -1,6 +1,16 @@
 import { mock } from 'node:test'
 import { expect, test } from 'vitest'
-import { rateLimitAllows, consumeBinding } from '../worker/lib/rate-limit-decision'
+import {
+  bindingLimitResponse,
+  consumeBinding,
+  decideBinding,
+  decideRateWindow,
+  rateLimitAllows,
+  rateLimitKey,
+  rateLimitResponse,
+  rateWindowRetryAfter,
+  readRateLimitRetry,
+} from '../worker/lib/rate-limit-decision'
 
 test('the last attempt is allowed and the next one is rejected', () => {
   expect(rateLimitAllows({ attempt: 3, limit: 3 })).toBe(true)
@@ -22,4 +32,120 @@ test('binding failures propagate without retry', async () => {
 
   await expect(consumeBinding({ limit }, 'account')).rejects.toThrow('unavailable')
   expect(limit.mock.callCount()).toBe(1)
+})
+
+test('only an explicit denial carries the native retry interval', async () => {
+  const limit = mock.fn(async ({ key }: { key: string }) => ({ success: key === 'allowed' }))
+
+  expect(await decideBinding({ limit }, 'allowed')).toEqual({ allowed: true })
+  expect(await decideBinding({ limit }, 'blocked')).toEqual({ allowed: false, status: 429, retryAfterSeconds: 60 })
+  expect(limit.mock.callCount()).toBe(2)
+})
+
+test('malformed results and binding errors fail closed without leaking a key or retrying', async () => {
+  const malformed = { success: true }
+  Reflect.set(malformed, 'success', 'false')
+  const limit = mock.fn(async ({ key }: { key: string }) => {
+    if (key === 'private') {
+      throw new Error(key)
+    }
+
+    return malformed
+  })
+
+  for (const key of ['private', 'malformed']) {
+    expect(await decideBinding({ limit }, key)).toEqual({ allowed: false, status: 503 })
+  }
+
+  expect(limit.mock.callCount()).toBe(2)
+})
+
+test('retry hints round up to whole seconds and discard invalid error metadata', () => {
+  const record = { count: 1, expiresAt: 2500 }
+
+  expect(rateWindowRetryAfter(record, 1499)).toBe(2)
+  expect(rateWindowRetryAfter(record, 2499)).toBe(1)
+  expect(readRateLimitRetry({ retryAfterSeconds: 12 })).toBe(12)
+
+  for (const retryAfterSeconds of [0, -1, 1.5, Infinity, '60', undefined]) {
+    expect(readRateLimitRetry({ retryAfterSeconds })).toBeUndefined()
+  }
+})
+
+test('a full window stays unchanged until its exact expiry', () => {
+  const full = { count: 2, expiresAt: 1500 }
+
+  expect(decideRateWindow(full, 1499, 2, 2000)).toEqual({ allowed: false, reset: false, record: full })
+  expect(decideRateWindow(full, 1500, 2, 2500)).toEqual({
+    allowed: true,
+    reset: true,
+    record: { count: 1, expiresAt: 2500 },
+  })
+})
+
+test('the last accepted request keeps the original deadline', () => {
+  const first = decideRateWindow(undefined, 500, 2, 1000)
+
+  expect(decideRateWindow(first.record, 900, 2, 1900)).toEqual({
+    allowed: true,
+    reset: false,
+    record: { count: 2, expiresAt: 1000 },
+  })
+})
+
+test('scopes keep opaque subjects intact and share one anonymous bucket without an address', () => {
+  expect(rateLimitKey(' 2001:db8::1 ', 'visits:delete')).toBe('visits:delete:2001:db8::1')
+  expect(rateLimitKey('aBc', 'auth:accountId')).toBe('auth:accountId:aBc')
+  expect(rateLimitKey(' ', 'public')).toBe('public:anonymous')
+  expect(rateLimitKey(undefined)).toBe('anonymous')
+  expect(rateLimitKey('login:user')).toBe('login:user')
+})
+
+test('native limits use one binding call and render only failures with the site envelope', async () => {
+  const keys: string[] = []
+  const binding = {
+    async limit({ key }: { key: string }) {
+      keys.push(key)
+
+      if (key === 'broken') {
+        throw new Error('private')
+      }
+
+      return { success: key === 'allowed' }
+    },
+  }
+
+  const render = mock.fn((status: 429 | 503) =>
+    Response.json({ error: status === 429 ? 'limited' : 'offline' }, { status })
+  )
+
+  expect(await bindingLimitResponse(binding, 'allowed', render)).toBeUndefined()
+  expect(render.mock.callCount()).toBe(0)
+  const limited = await bindingLimitResponse(binding, ' ', render)
+  expect(limited?.status).toBe(429)
+  expect(limited?.headers.get('Retry-After')).toBe('60')
+  expect(limited?.headers.get('Cache-Control')).toBe('no-store')
+  expect(await limited?.json()).toEqual({ error: 'limited' })
+  const broken = await bindingLimitResponse(binding, 'broken', render)
+  expect(broken?.status).toBe(503)
+  expect(broken?.headers.has('Retry-After')).toBe(false)
+  expect(broken?.headers.get('Cache-Control')).toBe('no-store')
+  expect(await broken?.json()).toEqual({ error: 'offline' })
+  expect(keys).toEqual(['allowed', 'anonymous', 'broken'])
+  expect(render.mock.callCount()).toBe(2)
+})
+
+test('only a valid quota denial sets a delay and the response can have an empty body', () => {
+  const empty = (status: 429 | 503) => new Response(null, { status, headers: { 'Retry-After': '999' } })
+  const response = rateLimitResponse({ status: 429, retryAfterSeconds: 7 }, empty)
+  expect(response.body).toBeNull()
+  expect(response.headers.get('Retry-After')).toBe('7')
+  expect(rateLimitResponse({ status: 503, retryAfterSeconds: 7 }, empty).headers.has('Retry-After')).toBe(false)
+  expect(rateLimitResponse({ status: 429, retryAfterSeconds: -1 }, empty).headers.has('Retry-After')).toBe(false)
+})
+
+test('missing retry details never produce a delay', () => {
+  for (const value of [undefined, null, false, 1, '12', {}]) {
+    expect(readRateLimitRetry(value)).toBeUndefined()
+  }
 })

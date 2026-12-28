@@ -7,9 +7,9 @@ export const astroRecommended = [astro.configs.recommended, astro.configs['flat/
 /** Astro sites with separate Worker, unit and browser projects. */
 export function astroProjects(sourceFiles) {
   return [
-    typedProject(['worker/**/*.ts', '*.config.ts'], './tsconfig.worker.json'),
+    typedProject(['worker/**/*.ts', '*.config.ts', 'config/*.ts'], './tsconfig.worker.json'),
     typedProject([...sourceFiles, 'astro.config.ts'], './tsconfig.json'),
     typedProject(['tests/*.ts'], './tsconfig.test.json'),
-    typedProject(['tests/e2e/**/*.ts', 'playwright.config.ts'], './tsconfig.e2e.json'),
+    typedProject(['tests/e2e/**/*.ts', 'tests/dom/**/*.ts', 'playwright.config.ts'], './tsconfig.e2e.json'),
   ]
 }

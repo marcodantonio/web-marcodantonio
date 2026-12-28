@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "allowJs": true,
+    "allowImportingTsExtensions": true,
     "checkJs": true,
     "noEmit": true,
     "strict": true,
@@ -12,6 +13,7 @@
   "include": [
     "scripts/ci/cf-command.mjs",
     "scripts/ci/check-stack.mjs",
+    "scripts/ci/web-checks.mjs",
     "scripts/ci/check-tracked-secrets.mjs",
     "scripts/ci/check-outbound-fetch.mjs",
     "scripts/ci/d1-backup.mjs",

@@ -101,7 +101,7 @@ export function prune(bindings, args) {
 
 if (import.meta.main) {
   try {
-    const { targets } = await import('../backup.mjs')
+    const { targets } = await import('./d1-bindings.mjs')
     console.log(JSON.stringify(prune(targets, process.argv.slice(2))))
   } catch {
     console.error('D1 retention failed. Check --target, --out-dir, --days and confirmation.')

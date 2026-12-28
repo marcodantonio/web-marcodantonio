@@ -152,7 +152,7 @@ function pushFixture(t) {
   git('config', 'commit.gpgSign', 'false')
   mkdirSync(join(root, 'web'))
   // Run the real hook in a disposable repository. Intercept both build commands.
-  const hook = join(import.meta.dirname, '../../.husky/pre-push')
+  const hook = join(import.meta.dirname, '../../.githooks/pre-push')
   const script = `
     set -e
     exec 3>&1
@@ -263,6 +263,7 @@ test('a merge excludes published history only from the selected remote and keeps
   const main = snapshot('published cleanup', historical)
   const merged = snapshot('merge', branch, main)
   const zeros = '0'.repeat(base.length)
+  git('update-ref', 'HEAD', merged)
   git('update-ref', 'refs/remotes/origin/main', main)
   git('update-ref', 'refs/remotes/fork/work', merged)
 
@@ -291,6 +292,7 @@ test('stale tracking refs for pushed destinations cannot hide a local commit beh
   git('add', '--all')
   const tip = git('commit-tree', git('write-tree'), '-p', local, '-m', 'cleanup')
   const zeros = '0'.repeat(base.length)
+  git('update-ref', 'HEAD', tip)
   git('update-ref', 'refs/remotes/origin/work', local)
   git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/work')
   git('update-ref', 'refs/remotes/fork/main', tip)
@@ -345,4 +347,20 @@ test('empty assignment lines cannot consume the next binding, and public test ke
   assert.equal(scanContent(assignment(fixture + '_OTHER'), 'tests/check.test.ts').length, 1)
   const looksLikeTest = ['SMTP_PASS', 'test-' + 'Z'.repeat(22)].join('=')
   assert.equal(scanContent(looksLikeTest, 'worker/config.ts').length, 1)
+})
+
+test('verification requires a clean checkout of the exact outgoing commit', (t) => {
+  const { file, git, push } = pushFixture(t)
+  writeFileSync(file, 'initial')
+  git('add', '--all')
+  git('commit', '--quiet', '-m', 'base')
+  const base = git('rev-parse', 'HEAD')
+  const attempt = () => push([['refs/heads/main', base, 'refs/heads/main', '0'.repeat(base.length)]])
+  assert.equal(attempt().status, 0)
+  writeFileSync(file, 'edited')
+  assert.notEqual(attempt().status, 0)
+  git('add', '--all')
+  assert.notEqual(attempt().status, 0)
+  git('commit', '--quiet', '-m', 'next')
+  assert.notEqual(attempt().status, 0)
 })

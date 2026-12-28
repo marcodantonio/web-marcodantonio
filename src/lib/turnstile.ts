@@ -6,11 +6,14 @@ import { turnstileSiteKey } from '@/site'
 const LOAD_LIMIT = 15_000
 const ANSWER_LIMIT = 30_000
 
+export type TurnstileAction = 'contact' | 'personai'
+
 type TurnstileApi = {
   render: (
     element: HTMLElement,
     options: {
       sitekey: string
+      action: TurnstileAction
       theme: Theme
       execution: 'execute'
       appearance: 'execute'
@@ -43,7 +46,7 @@ function loadScript(ready: () => void, failed: () => void) {
 }
 
 /** Each guard owns its widget, deadline and pending submission. */
-export function createTurnstile(theme: Theme) {
+export function createTurnstile(theme: Theme, action: TurnstileAction) {
   let container: HTMLElement | null = null
   let detach: ReturnType<typeof loadScript> | undefined
   let widget: { api: TurnstileApi; id: string } | undefined
@@ -78,6 +81,7 @@ export function createTurnstile(theme: Theme) {
 
     const id = api.render(element, {
       sitekey: turnstileSiteKey,
+      action,
       theme,
       execution: 'execute',
       appearance: 'execute',

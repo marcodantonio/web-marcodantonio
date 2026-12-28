@@ -1,6 +1,9 @@
+/**
+ * FILE: site.css
+ * USAGE: Load after reset.css.
+ * SCOPE: Portfolio chapters, native controls and the shared stage.
+ */
 @import './interaction-base.css';
-
-/* The one-page site: one 3D stage behind seven chapters. */
 
 /* Registered, so a chapter or theme change fades every color together. */
 @property --ground { syntax: "<color>"; inherits: true; initial-value: #0a1233; }
@@ -17,8 +20,8 @@
   --signal: #0a4f86;
   --lift: #ffffff;
   --soft: color-mix(in oklab, var(--ink), var(--ground) 18%);
-  --type-display: "Anybody Variable", "Arial Black", sans-serif;
-  --type-text: "Instrument Sans Variable", system-ui, sans-serif;
+  --type-display: var(--site-display), "Arial Black", sans-serif;
+  --type-text: var(--site-text), system-ui, sans-serif;
   --edge: clamp(20px, 5vw, 88px);
   --bar: 72px; --foot: 72px;
   --settle: cubic-bezier(0.16, 1, 0.3, 1);
@@ -65,7 +68,7 @@ body {
   pointer-events: none;
 }
 
-#content { position: relative; z-index: 1; outline: none; overflow-x: clip; }
+#content { position: relative; z-index: 1; outline-offset: calc(-1 * var(--focus-width)); overflow-x: clip; }
 
 /* The pointer is on something of the stage that reacts. */
 html[data-reach="press"] { cursor: pointer; }
@@ -125,7 +128,7 @@ html[data-decoding] :is(main, header, footer) { text-shadow: 0 0 14px color-mix(
   background: color-mix(in oklab, var(--ink), transparent 90%);
 
   legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  button {
+  :is(button, a) {
     position: relative;
     display: flex;
     align-items: center;
@@ -136,7 +139,7 @@ html[data-decoding] :is(main, header, footer) { text-shadow: 0 0 14px color-mix(
     font-size: 0.8125rem;
     font-weight: 600;
   }
-  button[aria-pressed="true"] { color: var(--ground); }
+  button[aria-pressed="true"], a[aria-current="page"] { color: var(--ground); }
   i { position: absolute; inset: 0; border-radius: 10px; background: var(--ink); }
   span { position: relative; }
 }
@@ -362,7 +365,6 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
   legend { float: left; margin-right: 8px; font-weight: 700; }
   button { padding: 0.3em 0.9em; border-radius: 8px; background: color-mix(in oklab, var(--ink), transparent 90%); cursor: pointer; font-weight: 600; }
   button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
-  /* On a phone the podium above shows the ranking. */
   ol { display: none; flex-direction: column; gap: 4px; }
   li { position: relative; padding: 5px 12px; overflow: hidden; border-radius: 8px; background: color-mix(in oklab, var(--ink), transparent 94%); font-weight: 600; }
   li i { position: absolute; inset: 0; background: color-mix(in oklab, var(--signal), transparent 68%); transform-origin: left; }
@@ -476,10 +478,10 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
   align-items: stretch;
   gap: 8px;
 
-  label { font-weight: 700; }
-  input, textarea { margin-bottom: 14px; padding: 14px 16px; border-radius: 12px; background: color-mix(in oklab, var(--ground), var(--lift) 45%); font-size: 1.0625rem; }
-  textarea { min-height: 140px; resize: vertical; }
-  button { align-self: flex-start; }
+  [data-part="form-label"] { font-weight: 700; }
+  [data-native-field] { margin-bottom: 14px; padding: 14px 16px; border-radius: 12px; background: color-mix(in oklab, var(--ground), var(--lift) 45%); font-size: 1.0625rem; }
+  textarea[data-native-field] { min-height: 140px; }
+  [data-native-button] { align-self: flex-start; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
 [data-part="socials"] {
   display: flex;
@@ -517,7 +519,7 @@ html:not([data-stage="off"]) [data-part="portrait"] { opacity: 0; }
   gap: 56px;
   min-height: calc(100svh - var(--foot));
   padding: calc(var(--bar) + 10svh) var(--edge) 72px;
-  outline: none;
+  outline-offset: calc(-1 * var(--focus-width));
 
   > section { display: flex; flex-direction: column; gap: 18px; max-width: 60rem; }
   h2 { font-family: var(--type-display); font-size: 1.75rem; font-variation-settings: "wdth" 100, "wght" 750; line-height: 1.1; }
@@ -746,7 +748,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   min-height: 0;
   padding: 22px;
   overflow-y: auto;
-  outline: none;
+  outline-offset: calc(-1 * var(--focus-width));
   transition: opacity 0.35s ease, transform 0.6s var(--settle);
 
   > [data-part="close"] { position: absolute; top: 8px; right: 8px; margin: 0; }
@@ -1187,11 +1189,11 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 }
 @media (max-width: 480px) {
   [data-part="site-header"] { gap: 8px; }
-  [data-part="switch"] button { width: 32px; }
+  [data-part="switch"] :is(button, a) { width: 32px; }
 }
 @media (max-width: 359px) {
   [data-part="site-header"] { gap: 5px; padding-inline: 14px; }
-  [data-part="switch"] button { width: 29px; }
+  [data-part="switch"] :is(button, a) { width: 29px; }
 }
 
 /* Text comes in from the side where it stays, but never leaves the window. Browsers without scroll timelines show it at once. */
@@ -1218,6 +1220,8 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   [data-part="projects"] { display: flex; flex-direction: column; }
   [data-part="project"] { position: static; min-height: 100svh; padding-bottom: 6svh; }
   [data-part="project"][data-side="right"] { align-self: flex-end; }
+  [data-part="project"][data-state] { pointer-events: auto; }
+  [data-part="taste"] ol { display: flex; }
   [data-part="project"][data-state] > * { opacity: 1; transform: none; }
   [data-part="stops"], [data-part="year"] { display: none; }
   /* The list is a sheet that slides over the timeline. */
@@ -1246,10 +1250,10 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 /* More contrast: no soft text, and an edge on each surface that only a color marks. */
 @media (prefers-contrast: more) {
   :root, html[data-theme='dark'] { --soft: var(--ink); }
-  input, textarea, [data-part="switch"], [data-part="action"][data-tone="quiet"], [data-part="prompts"] button { outline: 1px solid var(--ink); }
+  :is(input, textarea, [data-part="switch"], [data-part="action"][data-tone="quiet"], [data-part="prompts"] button):not(:focus-visible) { outline: 1px solid var(--ink); }
 }
 @media (forced-colors: active) {
-  input, textarea, button, [data-part="action"] { outline: 1px solid ButtonText; }
+  :is(input, textarea, button, [data-part="action"]):not(:focus-visible) { outline: 1px solid ButtonText; }
   [aria-pressed="true"] { outline: 3px solid Highlight; }
 }
 
@@ -1258,7 +1262,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   @page { margin: 16mm; }
   :root, html[data-theme='dark'] { --ground: #fff !important; --ink: #000 !important; --signal: #000 !important; --soft: #333; --lift: #fff; }
   html { font-size: 11pt; }
-  astro-island > :not(main), form, main [data-part="action"], [data-chapter="ask"], [data-part="taste"] { display: none !important; }
+  body > :is(header, footer, [data-part="consent"]), astro-island > :not(main, astro-slot:has(> main)), form, main [data-part="action"], [data-chapter="ask"], [data-part="taste"] { display: none !important; }
   * { transition: none !important; }
   main :is([data-part], [data-chapter]) { min-height: 0; margin: 0 !important; padding: 0 !important; max-width: none; width: auto; transform: none; align-self: auto !important; }
   main > [data-chapter] { padding-bottom: 9mm !important; }

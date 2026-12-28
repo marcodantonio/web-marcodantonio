@@ -1,22 +1,6 @@
-import { dictionary } from '@/i18n'
-import { getCvDownloadPath } from '@/lib/cv'
-import { explorePath, homePath, missingPath, privacyPath } from '@/lib/locale'
-import { socialLinks } from '@/site'
+import { anchors, externalTargets, pages, pathsAndDownloads, places, views } from '../../src/lib/visit-labels.ts'
 
-const paths = [homePath, privacyPath, explorePath].flatMap((path) => [path('it'), path('en')])
-const pages = new Set([...paths, missingPath('it'), missingPath('en')])
-const links = new Set([
-  ...paths,
-  getCvDownloadPath('it'),
-  getCvDownloadPath('en'),
-  ...socialLinks.map(({ href }) => href),
-])
-const places = new Set([
-  'home',
-  ...Object.keys(dictionary.en.nav).map((id) => (id === 'experience' ? 'path' : id)),
-  ...dictionary.en.projects.items.map(({ short }) => `projects: ${short}`),
-])
-const views = new Set([...pages, ...places])
+const links = new Set([...pathsAndDownloads, ...externalTargets])
 
 function publicLabel(value: string, allowed: ReadonlySet<string>): string {
   const label = value.split(/[?#]/u, 1)[0]!
@@ -44,7 +28,9 @@ export function linkTarget(name: string): string {
     return 'blob'
   }
 
-  if (/^(?:\/(?:en)?)?#(?:content|home|about|projects|experience|skills|ask|contact)$/u.test(name)) {
+  const anchor = /^(?:\/(?:en)?)?#([a-z]+)$/u.exec(name)?.[1]
+
+  if (anchor && anchors.includes(anchor)) {
     return name
   }
 

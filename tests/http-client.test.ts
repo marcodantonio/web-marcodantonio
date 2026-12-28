@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { requestWithTimeout } from '../src/lib/http-client'
+import { requestSignal, requestWithTimeout, requireOk } from '../src/lib/http-client'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -71,4 +71,32 @@ it('preserves server retry instructions and permanent errors', async () => {
   expect(await requestWithTimeout({}, send)).toBe(denied)
   await expect(requestWithTimeout({}, send)).rejects.toBe(error)
   expect(send).toHaveBeenCalledTimes(3)
+})
+
+it('combines each deadline with caller cancellation and keeps its reason', () => {
+  const caller = new AbortController()
+  const first = requestSignal(caller.signal)
+  const second = requestSignal(caller.signal)
+  const reason = new Error('left page')
+
+  expect(first).not.toBe(second)
+  caller.abort(reason)
+  expect(first.reason).toBe(reason)
+  expect(second.reason).toBe(reason)
+  expect(() => requestSignal(caller.signal)).toThrow(reason)
+})
+
+it('leaves successful responses untouched and reads error details only on failure', async () => {
+  const success = new Response('keep')
+  const message = vi.fn((response: Response) => response.text())
+
+  expect(await requireOk(success, message)).toBe(success)
+  expect(success.bodyUsed).toBe(false)
+  expect(message).not.toHaveBeenCalled()
+
+  const failed = new Response('unavailable', { status: 503 })
+  await expect(requireOk(failed, 'offline')).rejects.toThrow('offline')
+  expect(failed.bodyUsed).toBe(false)
+  await expect(requireOk(failed, message)).rejects.toThrow('unavailable')
+  expect(message).toHaveBeenCalledTimes(1)
 })

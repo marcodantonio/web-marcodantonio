@@ -1,0 +1,11 @@
+---
+import { getRelativeLocaleUrl } from 'astro:i18n'
+import { localizedPages } from '../lib/locale'
+
+const links = localizedPages(getRelativeLocaleUrl)
+---
+
+{/* The same island can move between home and the map without requesting another document. */}
+{links.map(({ it, en }) => (
+  <template data-language-link data-it={it} data-en={en}></template>
+))}

@@ -124,3 +124,4 @@ __pycache__/
 
 # Local code index
 .tokensave/
+/tmp/openapi/

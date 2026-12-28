@@ -1,8 +1,41 @@
-import { type Choice, CONSENT_COOKIE, CONSENT_SECONDS, readChoice } from './consent-policy'
+import { type Choice, CONSENT_COOKIE, CONSENT_SECONDS, readChoice } from './consent-policy.ts'
 
 /** The question waits for the first paint. An answer lasts 180 days. */
 export const CONSENT_DELAY_MS = 1200
 export type { Choice }
+
+const removalKey = 'visit-removal-pending'
+
+/** Persist only the pending operation, never a visitor or page identifier. */
+export function markVisitRemoval(pending: boolean) {
+  try {
+    if (pending) {
+      window.localStorage.setItem(removalKey, '1')
+    } else {
+      window.localStorage.removeItem(removalKey)
+    }
+  } catch {
+    // The tracker still retains the deletion in memory when storage is disabled.
+  }
+}
+
+/** Restore an unfinished deletion before the next visit starts. */
+export function visitRemovalPending() {
+  try {
+    return window.localStorage.getItem(removalKey) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** A blocked cookie store gives no permission to collect visits. */
+export function visitCookies(): string {
+  try {
+    return document.cookie
+  } catch {
+    return ''
+  }
+}
 
 /** The footer can revoke a saved yes before the page has read it into memory. */
 export function changeChoice(cookies: string, current: Choice | undefined, next: Choice) {
@@ -22,6 +55,15 @@ export function watchVisitConsent(
   let current: Choice | undefined
   let stop: (() => void) | undefined
   let refused = false
+  let recovering = false
+  let promptTimer: ReturnType<typeof setTimeout> | undefined
+
+  function cancelPrompt() {
+    clearTimeout(promptTimer)
+    promptTimer = undefined
+  }
+
+  let explicitRemoval = false
 
   function refresh() {
     // Defer observation until the first read or an early answer from the footer.
@@ -29,15 +71,21 @@ export function watchVisitConsent(
       listeners = new AbortController()
       const { signal } = listeners
       window.addEventListener('focus', refresh, { signal })
+      window.addEventListener('online', refresh, { signal })
       window.addEventListener('pageshow', refresh, { signal })
       document.addEventListener('visibilitychange', refresh, { signal })
-      window.cookieStore?.addEventListener('change', refresh, { signal })
+
+      try {
+        window.cookieStore?.addEventListener('change', refresh, { signal })
+      } catch {
+        // Focus, visibility and page restoration still trigger a fresh cookie read.
+      }
     }
 
-    const saved = readChoice(document.cookie)
+    const saved = readChoice(visitCookies())
     // An ignored cookie write must not restart visits after an explicit refusal.
-    refused = refused && saved === 'yes'
-    const choice = refused ? 'no' : saved
+    refused = refused && saved !== 'no'
+    const choice = refused && saved === 'yes' ? 'no' : saved
 
     if (current !== choice) {
       current = choice
@@ -46,22 +94,53 @@ export function watchVisitConsent(
       changed(choice)
     }
 
+    if (choice !== 'yes' && (explicitRemoval || (!recovering && visitRemovalPending()))) {
+      explicitRemoval = false
+      recovering = true
+      void Promise.resolve(forget()).finally(() => {
+        recovering = false
+      })
+    }
+
     return choice
   }
 
   return {
     refresh,
+    cancelPrompt,
+    // Astro can restore a saved choice immediately. React can defer the first read until mounted.
+    ask(show: () => void, delay?: number) {
+      cancelPrompt()
+
+      if (delay === undefined && refresh()) {
+        return
+      }
+
+      promptTimer = setTimeout(() => {
+        if (!refresh()) {
+          show()
+        }
+      }, delay ?? CONSENT_DELAY_MS)
+    },
     choose(next: Choice) {
-      const { cookie, revoke } = changeChoice(document.cookie, current, next)
+      cancelPrompt()
+      const { cookie, revoke } = changeChoice(visitCookies(), current, next)
       refused = next === 'no'
-      document.cookie = cookie
-      refresh()
+
+      try {
+        document.cookie = cookie
+      } catch {
+        // The local refusal and deletion still apply if the browser blocks storage.
+      }
 
       if (revoke) {
-        void forget()
+        explicitRemoval = true
       }
+
+      refresh()
     },
     dispose() {
+      cancelPrompt()
       listeners?.abort()
       listeners = undefined
       stop?.()

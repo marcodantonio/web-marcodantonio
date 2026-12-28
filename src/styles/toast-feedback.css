@@ -1,0 +1,76 @@
+/**
+ * FILE: toast-feedback.css
+ * USAGE: Native notifications across page and dialog surfaces.
+ * SCOPE: The stack and its individual messages.
+ */
+
+/* Stay within small screens and leave the rest of the page interactive. */
+[data-part='toast-host'] {
+  position: fixed;
+  z-index: 10000;
+  inset-inline: 0;
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
+  margin-inline: auto;
+  inline-size: min(26rem, 100% - 2rem);
+  max-block-size: 70dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+/* Follow the page palette, including theme changes while a notice is open. */
+[data-part='toast'] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.625rem 0.625rem 1rem;
+  background-color: var(--ground, hsl(var(--background)));
+  color: var(--ink, hsl(var(--foreground)));
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-inline-start: 0.3rem solid currentColor;
+  border-radius: 0.75rem;
+}
+
+[data-part='toast'][data-kind='success'] {
+  border-inline-start-color: light-dark(#13724c, #75e0b0);
+}
+
+[data-part='toast'][data-kind='error'] {
+  border-inline-start-color: light-dark(#ac2735, #ff9096);
+}
+
+[data-part='toast'] > p {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* A stable target for touch and keyboard dismissal. */
+[data-part='toast'] > button {
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+[data-part='toast'] > button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+[data-part='toast'] > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

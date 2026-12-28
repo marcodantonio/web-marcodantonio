@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ArrowRight, X } from 'lucide-react'
+import { ArrowRight, X } from '@/components/ui/icons'
 import Scores from '@/features/explore/scores'
 import { skillGroups, siteProfile, socialLinks } from '@/site'
 import { useLanguage } from '@/contexts/language-context'

@@ -1,7 +1,54 @@
 import { expect, test, vi } from 'vitest'
-import { submitMail } from '../worker/modules/mail-contract'
+import { inboxUrl } from '../worker/lib/inbox-site'
+import {
+  deliverMailOnce,
+  localInbox,
+  mailDeliveryConfirmed,
+  prepareMailDelivery,
+  readMailReceipt,
+  requireSimulatedReceipt,
+  submitCloudflareMail,
+  submitMail,
+} from '../worker/modules/mail-contract'
 
 const letter = { to: 'recipient@example.test', subject: 'Test', text: 'Body' }
+
+test('inbox mode needs only the local flag and always submits to the fixed loopback address', async () => {
+  const fetchCapture = vi.fn().mockResolvedValue(Response.json({ status: 'simulated' }))
+  vi.stubGlobal('fetch', fetchCapture)
+
+  try {
+    const inbox = localInbox({ MAIL_INBOX_DEV: '1' }, true)
+    expect(inbox).not.toBeNull()
+    await inbox?.capture({ ...letter, from: { email: 'host@example.test' }, to: [{ email: letter.to }] })
+    expect(fetchCapture).toHaveBeenCalledExactlyOnceWith(
+      inboxUrl,
+      expect.objectContaining({ method: 'POST', redirect: 'manual' })
+    )
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('inbox mode rejects conflicting settings and cannot be enabled outside development', () => {
+  expect(localInbox({}, true)).toBeNull()
+  expect(localInbox({ MAIL_INBOX_DEV: '1', SMTP_RELAY_URL: inboxUrl }, true)?.mode).toBe('local')
+  expect(() => localInbox({ MAIL_INBOX_DEV: '1' }, false)).toThrow('Invalid development')
+  expect(() => localInbox({ MAIL_INBOX_DEV: '0' }, true)).toThrow('Invalid development')
+  expect(() => localInbox({ SMTP_RELAY_URL: inboxUrl }, true)).toThrow('Invalid development')
+  expect(() => localInbox({ MAIL_INBOX_DEV: '1', SMTP_RELAY_URL: 'https://relay.example.test' }, true)).toThrow(
+    'Invalid development'
+  )
+})
+
+test('a failed, empty or oversized receipt cannot confirm local delivery', async () => {
+  const failed = new Response('unavailable', { status: 503 })
+  await expect(readMailReceipt(failed)).resolves.toBeNull()
+  expect(failed.bodyUsed).toBe(true)
+  await expect(readMailReceipt(new Response(null, { status: 204 }))).resolves.toBeNull()
+  const oversized = Response.json({ status: 'simulated', extra: 'x'.repeat(16 * 1024) })
+  await expect(readMailReceipt(oversized)).resolves.toBeNull()
+})
 
 test('local capture never reports provider acceptance', async () => {
   const capture = vi.fn()
@@ -9,19 +56,190 @@ test('local capture never reports provider acceptance', async () => {
   expect(capture).toHaveBeenCalledExactlyOnceWith(letter)
 })
 
-test.each(['cloudflare', 'resend'] as const)('requires the receipt issued by %s', async (mode) => {
-  const receipt = mode === 'cloudflare' ? 'messageId' : 'id'
-  const send = vi.fn().mockResolvedValue({ [receipt]: 'receipt' })
+test('only a Cloudflare messageId confirms acceptance', async () => {
+  const mode = 'cloudflare'
+  const send = vi.fn().mockResolvedValue({ messageId: 'receipt' })
   await expect(submitMail(letter, { mode, send })).resolves.toEqual({ status: 'accepted', messageId: 'receipt' })
   expect(send).toHaveBeenCalledExactlyOnceWith(letter)
 
-  const otherReceipt = mode === 'cloudflare' ? { id: 'foreign' } : { messageId: 'foreign' }
-
-  for (const response of [null, true, otherReceipt, {}, { id: 1, messageId: 2 }, { [receipt]: '  ' }]) {
+  for (const response of [null, true, { id: 'foreign' }, {}, { id: 1, messageId: 2 }, { messageId: '  ' }]) {
     send.mockResolvedValueOnce(response)
     await expect(submitMail(letter, { mode, send })).resolves.toEqual({ status: 'uncertain' })
   }
 
   send.mockRejectedValueOnce(new Error('offline'))
   await expect(submitMail(letter, { mode, send })).rejects.toThrow('offline')
+})
+
+test('a failed local capture is never interpreted as an explicit binding rejection', async () => {
+  const capture = vi.fn().mockRejectedValue({ code: 'E_RATE_LIMIT_EXCEEDED' })
+  await expect(deliverMailOnce(letter, { mode: 'local', capture })).resolves.toEqual({
+    status: 'uncertain',
+    code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN',
+  })
+  expect(capture).toHaveBeenCalledOnce()
+})
+
+test('only an explicit binding rejection releases a delivery intent for retry', async () => {
+  for (const error of [{ code: 'E_RATE_LIMIT_EXCEEDED' }, new Error('E_SENDER_NOT_VERIFIED')]) {
+    const send = vi.fn().mockRejectedValue(error)
+    await expect(submitCloudflareMail(letter, { send })).resolves.toEqual({
+      status: 'rejected',
+      code: error instanceof Error ? error.message : error.code,
+    })
+    expect(send).toHaveBeenCalledExactlyOnceWith(letter)
+  }
+})
+
+test('an ambiguous send is never repeated or exposed as a provider rejection', async () => {
+  for (const error of [
+    new TypeError('connection reset'),
+    new DOMException('timeout', 'TimeoutError'),
+    new Error('E_INTERNAL_SERVER_ERROR'),
+    new Error('E_RATE_LIMIT_EXCEEDED: recipient@example.test'),
+    Object.assign(new Error('E_RATE_LIMIT_EXCEEDED'), { code: 'E_UNKNOWN' }),
+    'E_RATE_LIMIT_EXCEEDED',
+  ]) {
+    const send = vi.fn().mockRejectedValue(error)
+    await expect(submitCloudflareMail(letter, { send })).resolves.toEqual({
+      status: 'uncertain',
+      code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN',
+    })
+    expect(send).toHaveBeenCalledOnce()
+  }
+})
+
+test('a missing receipt blocks replay without suppressing a separate direct request', async () => {
+  const send = vi.fn().mockResolvedValueOnce({ messageId: '  ' }).mockResolvedValueOnce({ messageId: 'next' })
+  await expect(submitCloudflareMail(letter, { send })).resolves.toEqual({
+    status: 'uncertain',
+    code: 'MAIL_PROVIDER_RESPONSE_INVALID',
+  })
+  expect(send).toHaveBeenCalledOnce()
+  await expect(submitCloudflareMail(letter, { send })).resolves.toEqual({ status: 'accepted', messageId: 'next' })
+  expect(send).toHaveBeenCalledTimes(2)
+})
+
+test('an unsupported transport cannot send even with a valid-looking receipt', async () => {
+  const send = vi.fn().mockResolvedValue({ messageId: 'receipt' })
+  const transport = { mode: 'cloudflare' as const, send }
+  Reflect.set(transport, 'mode', 'other')
+  await expect(submitMail(letter, transport)).rejects.toThrow()
+  expect(send).not.toHaveBeenCalled()
+})
+
+test('only the selected transport can confirm a delivery', () => {
+  const inbox = localInbox({ MAIL_INBOX_DEV: '1' }, true)
+  const simulated = { status: 'simulated' } as const
+  const accepted = { status: 'accepted', messageId: 'receipt' } as const
+
+  expect(mailDeliveryConfirmed(simulated, inbox)).toBe(true)
+  expect(mailDeliveryConfirmed(accepted, null)).toBe(true)
+  expect(mailDeliveryConfirmed(accepted, inbox)).toBe(false)
+  expect(mailDeliveryConfirmed(simulated, null)).toBe(false)
+  expect(mailDeliveryConfirmed({ status: 'rejected', code: 'E_RECIPIENT_SUPPRESSED' }, null)).toBe(false)
+  expect(mailDeliveryConfirmed({ status: 'uncertain', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }, inbox)).toBe(false)
+})
+
+test('the configured local token is attached only to the loopback request', async () => {
+  const token = crypto.randomUUID()
+  const transport = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ status: 'simulated' }))
+  vi.stubGlobal('fetch', transport)
+
+  try {
+    const inbox = localInbox({ MAIL_INBOX_DEV: '1', SMTP_RELAY_TOKEN: token }, true)
+    const send = vi.fn()
+    const deliver = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { inbox, binding: { send } })
+    await expect(deliver()).resolves.toEqual({ status: 'simulated' })
+    expect(transport).toHaveBeenCalledExactlyOnceWith(
+      inboxUrl,
+      expect.objectContaining({ headers: expect.objectContaining({ 'x-relay-token': token }) })
+    )
+    expect(transport.mock.calls[0]?.[1]?.body).not.toContain(token)
+    expect(send).not.toHaveBeenCalled()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('preparing a cloud delivery has no side effects and keeps private intent fields out of the envelope', async () => {
+  const send = vi.fn().mockResolvedValue({ messageId: 'provider-id' })
+  const from = { email: 'host@example.test', name: 'Host' }
+  const replyTo = { email: 'reply@example.test' }
+  const headers = { 'X-Reference': 'opaque' }
+  const deliver = prepareMailDelivery(
+    {
+      ...letter,
+      from,
+      to: [{ email: letter.to }, from],
+      replyTo,
+      html: '<p>Body</p>',
+      tags: ['private'],
+      idempotencyKey: 'private',
+    },
+    { binding: { send }, inbox: null, headers }
+  )
+  expect(send).not.toHaveBeenCalled()
+  await expect(deliver()).resolves.toEqual({ status: 'accepted', messageId: 'provider-id' })
+  expect(send).toHaveBeenCalledExactlyOnceWith({
+    ...letter,
+    from,
+    to: [letter.to, from],
+    replyTo: replyTo.email,
+    html: '<p>Body</p>',
+    headers,
+  })
+})
+
+test('a cloud delivery requires a usable binding before taking ownership of a message', async () => {
+  const message = { ...letter, from: 'sender@example.test' }
+  expect(() => prepareMailDelivery(message, { inbox: null, binding: undefined })).toThrow()
+  const send = vi.fn().mockRejectedValue({ code: 'E_RECIPIENT_SUPPRESSED' })
+  const deliver = prepareMailDelivery(message, { inbox: null, binding: { send } })
+  await expect(deliver()).resolves.toEqual({ status: 'rejected', code: 'E_RECIPIENT_SUPPRESSED' })
+  expect(send).toHaveBeenCalledExactlyOnceWith(message)
+})
+
+test('local delivery retains the intent and reply address without touching the cloud binding', async () => {
+  const send = vi.fn()
+  const capture = vi.fn()
+  const inbox = { mode: 'local' as const, capture }
+  const from = 'host@example.test'
+  const replyTo = 'reply@example.test'
+  const deliver = prepareMailDelivery(
+    { ...letter, from, replyTo, idempotencyKey: 'intent' },
+    { binding: { send }, inbox, headers: { 'X-Reference': 'cloud-only' } }
+  )
+  expect(capture).not.toHaveBeenCalled()
+  await expect(deliver()).resolves.toEqual({ status: 'simulated' })
+  expect(capture).toHaveBeenCalledExactlyOnceWith({
+    ...letter,
+    from: { email: from },
+    to: [{ email: letter.to }],
+    replyTo: { email: replyTo },
+    idempotencyKey: 'intent',
+  })
+  const named = { email: from, name: 'Sender' }
+  capture.mockRejectedValueOnce(new Error('unavailable'))
+  const retry = prepareMailDelivery({ ...letter, from: named, to: [named] }, { binding: undefined, inbox })
+  await expect(retry()).resolves.toEqual({ status: 'uncertain', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' })
+  expect(capture).toHaveBeenLastCalledWith({ ...letter, from: named, to: [named] })
+  expect(send).not.toHaveBeenCalled()
+})
+
+test('only a simulated receipt acknowledges a local capture, even with a provider id', async () => {
+  for (const body of [null, true, {}, { status: 'accepted', messageId: 'provider-id' }]) {
+    await expect(requireSimulatedReceipt(Response.json(body))).rejects.toThrow('Local mail capture failed')
+  }
+
+  await expect(requireSimulatedReceipt(Response.json({ status: 'simulated' }))).resolves.toBeUndefined()
+})
+
+test('a malformed explicit error code cannot release an intent through the error message', async () => {
+  const send = vi.fn().mockRejectedValue(Object.assign(new Error('E_SENDER_NOT_VERIFIED'), { code: null }))
+  await expect(submitCloudflareMail(letter, { send })).resolves.toEqual({
+    status: 'uncertain',
+    code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN',
+  })
+  expect(send).toHaveBeenCalledOnce()
 })

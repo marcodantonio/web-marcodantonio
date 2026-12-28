@@ -1,26 +1,26 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { toast } from 'sonner'
+import { notify } from '../src/lib/toast-feedback'
 import { showContactResult } from '../src/features/home/contact.tsx'
 import { spellWord } from '../src/features/stage/lib/signal.ts'
 import { dictionary, type ErrorCode } from '../src/i18n/index.ts'
 
+vi.mock('../src/lib/toast-feedback', () => ({ notify: vi.fn() }))
 vi.mock('../src/features/stage/lib/signal.ts', () => ({ spellWord: vi.fn() }))
 
 afterEach(() => {
-  toast.dismiss()
   vi.clearAllMocks()
 })
 
 describe.each(['it', 'en'] as const)('contact feedback in %s', (lang) => {
   const t = dictionary[lang]
-  const failures: ErrorCode[] = ['security', 'invalid', 'limit', 'failed', 'offline']
+  const failures: ErrorCode[] = ['security', 'invalid', 'limit', 'failed', 'offline', 'uncertain']
 
   test('delivery confirms the submission and clears the form', () => {
     const form = { reset: vi.fn() }
 
     showContactResult(t, undefined, form)
 
-    expect(toast.getToasts()).toMatchObject([{ type: 'success', title: t.contact.sent }])
+    expect(notify).toHaveBeenCalledExactlyOnceWith('success', t.contact.sent)
     expect(spellWord).toHaveBeenCalledExactlyOnceWith(t.stage.thanks)
     expect(form.reset).toHaveBeenCalledOnce()
   })
@@ -30,7 +30,7 @@ describe.each(['it', 'en'] as const)('contact feedback in %s', (lang) => {
 
     showContactResult(t, error, form)
 
-    expect(toast.getToasts()).toMatchObject([{ type: 'error', title: t.errors[error] }])
+    expect(notify).toHaveBeenCalledExactlyOnceWith('error', t.errors[error])
     expect(spellWord).not.toHaveBeenCalled()
     expect(form.reset).not.toHaveBeenCalled()
   })

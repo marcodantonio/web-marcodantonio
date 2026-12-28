@@ -132,7 +132,12 @@ export default function Stage({ word: fixed }: { word?: string | undefined }) {
         // The engine includes the 2D painter and can start even when the WebGL module fails to load.
         tryWebGL ? import('@/features/stage/lib/scenery').catch(() => null) : null,
         // A space matches several subsets. Load the greeting and let drawWord use the CSS fallback on failure.
-        document.fonts.load('900 100px "Anybody Variable"', latest.current.word).catch(() => undefined),
+        document.fonts
+          .load(
+            '900 100px ' + (getComputedStyle(root).getPropertyValue('--type-display').trim() || 'sans-serif'),
+            latest.current.word
+          )
+          .catch(() => undefined),
       ])
 
       if (life.signal.aborted) {

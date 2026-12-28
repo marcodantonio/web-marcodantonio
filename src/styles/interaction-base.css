@@ -15,14 +15,23 @@
     outline-offset: var(--focus-offset);
   }
 
-  /* Native input controls should use the surrounding document typography. */
-  :where(button, input, select, textarea) {
-    font: inherit;
-    letter-spacing: inherit;
+  /* Allow native controls to shrink inside panels and narrow form rows. */
+  :where([data-native-field], [data-native-slider]) {
+    max-inline-size: 100%;
   }
 
-  :where(button, summary, [role='button'], input:is([type='submit'], [type='button'], [type='reset'])) {
+  /* Keep the browser's cursor on editable fields. */
+  :where(
+    button,
+    summary,
+    [role='button'],
+    input:is([type='submit'], [type='button'], [type='reset'], [type='checkbox'], [type='radio'])
+  ) {
     cursor: pointer;
+  }
+
+  :where(input[type='file'])::file-selector-button {
+    cursor: inherit;
   }
 
   :is(:disabled, [aria-disabled='true']) {

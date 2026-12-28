@@ -55,7 +55,13 @@ function createDirector() {
   let leave: (() => void) | null = null
   /** True when the page of the site is ready behind the paint. */
   let home = false
-  let calm: (() => void)[] = []
+  const calm: (() => void)[] = []
+
+  function releaseWaiters() {
+    for (const ready of calm.splice(0)) {
+      ready()
+    }
+  }
 
   function enter(next: Act) {
     act = next
@@ -63,8 +69,7 @@ function createDirector() {
     hooks?.onAct(next)
 
     if (next === 'wait') {
-      calm.forEach((ready) => ready())
-      calm = []
+      releaseWaiters()
     }
 
     if (next !== 'off' && !frame) {
@@ -178,6 +183,8 @@ function createDirector() {
 
       if (options.first === 'wait') {
         this.cloud()
+      } else {
+        enter('off')
       }
 
       const sizes = new ResizeObserver(() => painter?.resize())
@@ -188,7 +195,12 @@ function createDirector() {
         sizes.disconnect()
         cancelAnimationFrame(frame)
         frame = 0
+        hooks?.onLift(0)
+        gap = wanted = from = shown = load = 0
+        act = 'off'
+        land = null
         painter = hooks = null
+        releaseWaiters()
       }
     },
     setTheme(next: Theme) {

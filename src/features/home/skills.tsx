@@ -1,17 +1,27 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import ElasticTitle from '@/features/stage/elastic-title'
 import { useLanguage } from '@/contexts/language-context'
-import { skillGroups } from '@/site'
+import { usePortfolioImages } from '@/contexts/portfolio-images'
 import { TEXT_SIDE } from '@/features/stage/lib/palette'
 import { SKILL_EVENT, stageSignal } from '@/features/stage/lib/signal'
-
-/** Position of the first skill of each category among all skills. */
-const starts = skillGroups.map((_, at) => skillGroups.slice(0, at).reduce((sum, group) => sum + group.skills.length, 0))
 
 /** Each category is a machine on the canvas, and each skill is one part of it. Hover works both ways. */
 export default function Skills() {
   const { t } = useLanguage()
-  const listRef = useRef<HTMLUListElement>(null)
+  const { skills } = usePortfolioImages()
+  const listRef = useRef<HTMLDivElement>(null)
+
+  // Keep the original chips and their Three.js hover state when the language changes.
+  useLayoutEffect(() => {
+    listRef.current?.querySelectorAll<HTMLElement>('[data-category]').forEach((heading) => {
+      const category = heading.dataset.category!
+      const label = t.skills.categories[category] ?? category
+
+      if (heading.textContent !== label) {
+        heading.textContent = label
+      }
+    })
+  }, [t.skills.categories])
 
   useEffect(() => {
     const light = () => {
@@ -27,22 +37,9 @@ export default function Skills() {
 
   return (
     <section data-chapter="skills" id="skills" aria-labelledby="skills-title">
-      <div data-part="sheet" data-side={TEXT_SIDE.skills}>
+      <div ref={listRef} data-part="sheet" data-side={TEXT_SIDE.skills}>
         <ElasticTitle id="skills-title" text={t.skills.title} />
-        <ul ref={listRef} data-part="skills">
-          {skillGroups.map((group, index) => (
-            <li key={group.category} data-group={index}>
-              <h3>{t.skills.categories[group.category] ?? group.category}</h3>
-              <ul data-part="skill-list">
-                {group.skills.map((skill, at) => (
-                  <li key={skill} data-skill={starts[index]! + at}>
-                    {skill}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
+        {skills}
       </div>
     </section>
   )
