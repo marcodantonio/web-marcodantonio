@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import process from 'node:process'
 import { test } from 'node:test'
 import { scanContent } from './check-tracked-secrets.mjs'
@@ -158,7 +158,7 @@ function pushFixture(t) {
     exec 3>&1
 
     make() {
-      :
+      echo "$1" >&2
     }
 
     npm() {
@@ -363,4 +363,28 @@ test('verification requires a clean checkout of the exact outgoing commit', (t) 
   assert.notEqual(attempt().status, 0)
   git('commit', '--quiet', '-m', 'next')
   assert.notEqual(attempt().status, 0)
+})
+
+test('native changes already on a fork still need checks on the target branch', (t) => {
+  const { root, file, git, push } = pushFixture(t)
+  writeFileSync(file, 'initial')
+  git('add', '--all')
+  git('commit', '--quiet', '-m', 'base')
+  const base = git('rev-parse', 'HEAD')
+  mkdirSync(join(root, 'app'))
+  writeFileSync(join(root, 'app', 'Change.swift'), '// fixture')
+  git('add', '--all')
+  git('commit', '--quiet', '-m', 'native change')
+  const head = git('rev-parse', 'HEAD')
+  git('update-ref', 'refs/remotes/fork/other', head)
+
+  for (const remote of [base, '0'.repeat(head.length)]) {
+    const result = push([['refs/heads/main', head, 'refs/heads/main', remote]])
+    assert.equal(result.status, 0)
+    assert.ok(result.stdout.includes(head))
+    // Only the web subproject has a native application alongside it.
+    if (basename(join(import.meta.dirname, '../..')) === 'web') {
+      assert.match(result.stderr, /^test$/mu)
+    }
+  }
 })

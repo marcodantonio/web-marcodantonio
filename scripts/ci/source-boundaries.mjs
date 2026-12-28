@@ -6,7 +6,10 @@ import ts from 'typescript'
 /** Parse Astro frontmatter separately from scripts sent to the browser. */
 function scripts(file, source) {
   if (!file.endsWith('.astro')) {
-    return [{ code: source, server: /(?:\.server\.[jt]s[x]?$|^src\/(?:middleware\.|pages\/.*\.ts$))/u.test(file) }]
+    const server =
+      file === 'src/actions/index.ts' || /(?:\.server\.[jt]s[x]?$|^src\/(?:middleware\.|pages\/.*\.ts$))/u.test(file)
+
+    return [{ code: source, server }]
   }
 
   const frontmatter = /^---\s*\r?\n([\s\S]*?)^---\s*$/mu.exec(source)
@@ -95,6 +98,7 @@ export function inspectSource(file, source, scope) {
       const path = target(file, node)
       const runtime =
         path === 'cloudflare:workers' ||
+        /^src\/actions(?:\/index(?:\.ts)?)?$/u.test(path ?? '') ||
         /\.server(?:\.[cm]?[jt]sx?)?$/u.test(path ?? '') ||
         (/^worker\//u.test(path ?? '') &&
           !/^worker\/modules\/(?:visit-source|visit-click|images\/image-variants\.constants|rental-requests\/rental-requests\.domain)(?:\.ts)?$/u.test(

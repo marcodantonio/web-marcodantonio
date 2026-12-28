@@ -1,6 +1,6 @@
 import cloudflare, { type Options } from '@astrojs/cloudflare'
 import type { AstroUserConfig } from 'astro'
-import { defineConfig } from 'astro/config'
+import { defineConfig, type fontProviders } from 'astro/config'
 import { locale } from '../src/i18n/locales.ts'
 import { fonts } from './fonts.ts'
 
@@ -13,8 +13,15 @@ type SiteConfig = Pick<
   vite?: Pick<NonNullable<AstroUserConfig['vite']>, 'build' | 'optimizeDeps' | 'plugins'>
 }
 
+/** Expose the local font provider through Astro's public configuration types. */
+export type SiteAstroConfig = AstroUserConfig<
+  (typeof locale.languages)[number][],
+  never,
+  ReturnType<typeof fontProviders.local>[]
+>
+
 /** Apply Worker defaults and let each site group its large browser dependencies. */
-export function createAstroConfig({ vite = {}, worker, clientGroups, ...site }: SiteConfig) {
+export function createAstroConfig({ vite = {}, worker, clientGroups, ...site }: SiteConfig): SiteAstroConfig {
   return defineConfig({
     ...site,
     fonts,
