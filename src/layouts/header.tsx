@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUp, Menu, X } from '@/components/ui/icons'
-import { ThemeIcon } from './theme-icon'
+import { ThemeIcon } from '@/components/theme-icon'
 import { useLanguage } from '@/contexts/language-context'
 import { useNavigation } from '@/contexts/navigation-context'
 import { useTheme } from '@/contexts/theme-context'

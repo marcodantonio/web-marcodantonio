@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { createRouter, type Handler } from '../worker/lib/native-router.ts'
+import { routePolicy } from '../worker/lib/route-policy.ts'
 
 const bindings = { site: 'one' }
 type TestHandler = Handler<typeof bindings>
@@ -24,7 +25,7 @@ test('dispatches the original Fetch request once with its bindings, query and un
   expect(post).toHaveBeenCalledOnce()
 })
 
-test('matches own paths and methods only, with no decoding or slash folding', async () => {
+test('matches own paths and methods only, decoding literals without folding separators', async () => {
   const handler = vi.fn(() => new Response(null, { status: 202 }))
   const inherited = vi.fn(() => new Response(null, { status: 403 }))
   const routes = { '/api/data': { GET: handler, POST: handler } }
@@ -32,7 +33,7 @@ test('matches own paths and methods only, with no decoding or slash folding', as
   Object.setPrototypeOf(routes['/api/data'], { ALL: inherited, HEAD: inherited })
   const dispatch = createRouter<typeof bindings>(routes, implicit)
 
-  for (const path of ['/hidden', '/api//data', '/api/data/', '/%61pi/data', '/api%2Fdata', '/api/Data']) {
+  for (const path of ['/hidden', '/api//data', '/api/data/', '/%2561pi/data', '/api%2Fdata', '/api/Data']) {
     expect(await dispatch(request(path), bindings)).toBeNull()
   }
 
@@ -40,11 +41,11 @@ test('matches own paths and methods only, with no decoding or slash folding', as
     const response = await dispatch(request('/api/data', method), bindings)
     expect(response?.status).toBe(405)
     expect(response?.body).toBeNull()
-    expect(response?.headers.get('Allow')).toBe('GET, POST')
+    expect(response?.headers.get('Allow')).toBe('GET, HEAD, POST')
   }
 
   expect(handler).not.toHaveBeenCalled()
-  expect((await dispatch(request('/api/data', 'HEAD'), bindings))?.status).toBe(202)
+  expect((await dispatch(request('/%61pi/data', 'HEAD'), bindings))?.status).toBe(202)
   expect(inherited).not.toHaveBeenCalled()
 })
 
@@ -53,6 +54,20 @@ test('delegating a page to the site skips dispatch, even if a route exists', asy
   const dispatch = createRouter<typeof bindings>({ '/': { GET: handler } }, { ...strict, beforeMatch: () => null })
   expect(await dispatch(request('/'), bindings)).toBeNull()
   expect(handler).not.toHaveBeenCalled()
+})
+
+test('a 405 from ALL gains the concrete Allow list and retains the handler response', async () => {
+  const dispatch = createRouter<typeof bindings>({
+    '/item': {
+      GET: () => new Response('item'),
+      ALL: () => new Response('denied', { status: 405, headers: { 'X-Guard': 'checked' } }),
+    },
+  })
+  const response = await dispatch(request('/item', 'DELETE'), bindings)
+  expect(response?.status).toBe(405)
+  expect(response?.headers.get('Allow')).toBe('GET, HEAD')
+  expect(response?.headers.get('X-Guard')).toBe('checked')
+  expect(await response?.text()).toBe('denied')
 })
 
 test('prefers explicit methods, then the selected HEAD policy, then an own ALL fallback', async () => {
@@ -127,4 +142,72 @@ test('only handler faults reach the local error policy', async () => {
   })
   await expect(guarded(request('/item'), bindings)).rejects.toThrow('guard failure')
   expect(onHandlerError).toHaveBeenCalledOnce()
+})
+
+test('spreading the site policy keeps request guards and the effective method together', async () => {
+  const methods: string[] = []
+  const dispatch = createRouter<typeof bindings>(
+    { '/item': { GET: () => new Response(null, { status: 202 }) } },
+    {
+      ...routePolicy,
+      beforeMatch: (_, _env, url) => (url.searchParams.has('block') ? new Response(null, { status: 429 }) : undefined),
+      beforeHandler: (_, _env, _url, method) => {
+        methods.push(method)
+
+        return undefined
+      },
+    }
+  )
+
+  expect((await dispatch(request('/item?block'), bindings))?.status).toBe(429)
+  expect(methods).toEqual([])
+  const head = await dispatch(request('/item', 'HEAD'), bindings)
+  const expected = { explicit: [], implicit: ['GET'] }
+  expect(methods).toEqual(expected[routePolicy.head])
+  expect(head?.status).toBe({ explicit: undefined, implicit: 202 }[routePolicy.head])
+})
+
+test('pre-match and selected handlers agree on the decoded path while HEAD never returns a stream', async () => {
+  const seen: string[] = []
+  const dispatch = createRouter<typeof bindings>(
+    {
+      '/api/items': {
+        GET: (input, _env, url) => {
+          seen.push(input.method + url.pathname)
+
+          return new Response('body', { headers: { 'X-Query': url.search } })
+        },
+      },
+    },
+    {
+      ...routePolicy,
+      beforeMatch: (input, _env, url) => {
+        seen.push(input.method + url.pathname)
+
+        return url.searchParams.has('block') ? new Response('blocked', { status: 403 }) : undefined
+      },
+    }
+  )
+
+  const input = request('/%61pi/it%65ms?q=%2F', 'HEAD')
+  const result = await dispatch(input, bindings)
+  expect(input.method).toBe('HEAD')
+  expect(seen).toEqual(['HEAD/api/items', 'GET/api/items'])
+  expect(result?.body).toBeNull()
+  expect(result?.headers.get('X-Query')).toBe('?q=%2F')
+  const blocked = await dispatch(request('/api/items?block', 'HEAD'), bindings)
+  expect(blocked?.status).toBe(403)
+  expect(blocked?.body).toBeNull()
+})
+
+test('the default router and the exported site policy agree on HEAD and method misses', async () => {
+  const routes = { '/item': { GET: () => new Response(null, { status: 202 }) } }
+  const dispatch = createRouter<typeof bindings>(routes)
+  const head = await dispatch(request('/item', 'HEAD'), bindings)
+  const mismatch = await dispatch(request('/item', 'DELETE'), bindings)
+  const statuses = { explicit: undefined, implicit: 202 }
+  const failures = { 'not-found': undefined, 'method-not-allowed': 405 }
+
+  expect(head?.status).toBe(statuses[routePolicy.head])
+  expect(mismatch?.status).toBe(failures[routePolicy.methodMismatch])
 })

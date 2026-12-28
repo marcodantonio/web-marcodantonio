@@ -8,12 +8,19 @@ type JsonContext<S extends number> = {
 
 type ResponsePolicy = Omit<Parameters<typeof applyHttpSecurity>[1], 'secure'>
 
+function privateJson(response: Response) {
+  const { headers } = response
+  headers.set('Cache-Control', 'no-store')
+  headers.delete('CDN-Cache-Control')
+  headers.delete('Cloudflare-CDN-Cache-Control')
+  headers.delete('Surrogate-Control')
+
+  return response
+}
+
 /** Private JSON replies retain caller headers, including cookies and retry hints. */
 export function json(body: unknown, status = 200, headers?: HeadersInit) {
-  const responseHeaders = new Headers(headers)
-  responseHeaders.set('Cache-Control', 'no-store')
-
-  return Response.json(body, { status, headers: responseHeaders })
+  return privateJson(Response.json(body, { status, headers: headers ?? {} }))
 }
 
 /** Keep the public body separate from status and preserve each router's pending headers. */
@@ -24,13 +31,13 @@ export function respondError<S extends number>(
   if ('json' in destination) {
     destination.header('Cache-Control', 'no-store')
 
-    return destination.json(failure.body, failure.status)
+    return privateJson(destination.json(failure.body, failure.status))
   }
 
   return json(failure.body, failure.status, destination.headers)
 }
 
-/** Expose only the code on endpoints with a compact error body. */
+/** Keep the legacy code alongside the common public error fields. */
 export function failure(code: string, status: number, headers?: HeadersInit) {
   return respondError(compactError(status, code), { headers })
 }

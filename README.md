@@ -31,7 +31,7 @@ Use the Node version in `.nvmrc` and npm 12.2.3 as recorded in `.npm-version`.
 Run `npm ci` in this folder.
 
 ```bash
-npm run dev -- --port 8787  # Apply local D1 migrations and start the site on port 8787
+npm run dev -- --port 3000  # Apply local D1 migrations and start the site on port 3000
 npm run dev:chat            # Use the online chat model with a Cloudflare login
 npm run db:migrate:local    # Apply local D1 migrations (also npm run database)
 npm run stats -- --local    # Read local visits. Without a flag, stats reads remote D1

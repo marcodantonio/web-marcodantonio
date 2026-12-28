@@ -87,6 +87,16 @@ test('the real local gate rejects missing tools, late checks and omitted browser
   assert.throws(() => checkWebBaseline(project), /Playwright/u)
 })
 
+test('reserves the larger ESLint heap for the dashboard while retaining the zero-warning gate', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+  const project = { name: 'site', manifest, has }
+  manifest.scripts['lint:code'] =
+    manifest.name === 'aircheck-saas'
+      ? 'eslint . --max-warnings 0'
+      : 'node --max-old-space-size=8192 ./node_modules/eslint/bin/eslint.js . --max-warnings 0'
+  assert.throws(() => checkWebBaseline(project), /lint:code/u)
+})
+
 test('requires a local database command and a Cloudflare config check before build', () => {
   const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
   const project = { name: 'site', manifest, has }

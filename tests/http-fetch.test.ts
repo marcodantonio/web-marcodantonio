@@ -34,7 +34,11 @@ test('distinguishes malformed captures from literal percent signs and encoded se
 })
 
 test('keeps absent request metadata out of the flat error before serialization', () => {
-  expect(flatError(400, 'invalid', 'Invalid').body).toStrictEqual({ code: 'invalid', error: 'Invalid' })
+  expect(flatError(400, 'invalid', 'Invalid').body).toStrictEqual({
+    code: 'invalid',
+    error: 'Invalid',
+    message: 'Invalid',
+  })
 })
 
 test('returns the original response when no transport changes are needed', async () => {

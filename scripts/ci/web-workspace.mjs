@@ -114,6 +114,10 @@ export function checkStructure(project) {
     'config',
     'tests/e2e',
     'tests/router-equivalence.test.ts',
+    'tests/web-journey.test.ts',
+    'tests/e2e/web-journey.spec.ts',
+    'tests/dom/i18n-loading.browser.test.ts',
+    'scripts/ci/frontend-layout.test.mjs',
     'tests/http-equivalence.test.ts',
     'tests/catalog-equivalence.test.ts',
     'tests/delivery-equivalence.test.ts',
@@ -127,8 +131,13 @@ export function checkStructure(project) {
   }
 
   requireExports(project, {
-    'src/i18n/index.ts': ['locale', 'getTranslations', 'loadLanguage'],
-    'src/i18n/catalog.ts': ['createCatalogLoader', 'prepareCatalog'],
+    'src/i18n/index.ts': ['locale', 'getTranslations', 'loadLanguage', 'loadLanguageResources'],
+    'src/i18n/catalog.ts': ['createCatalogLoader', 'prepareCatalog', 'bindTranslations'],
+    'src/components/ui/native-field.ts': ['nativeField'],
+    'src/lib/resources/exclusive-action.ts': ['exclusiveAction'],
+    'src/lib/resources/shared-read.ts': ['sharedRead'],
+    'worker/lib/route-policy.ts': ['routePolicy', 'routeSource'],
+    'worker/lib/route-selection.ts': ['resolveRoute'],
     'src/components/ui/native-button.ts': ['nativeButton'],
     'src/middleware-http.server.ts': ['finalizeHttp'],
     'src/components/ui/toast-host.ts': ['showToast'],
@@ -142,7 +151,7 @@ export function checkStructure(project) {
     'worker/lib/api-error.ts': ['apiError'],
     'worker/lib/safe-log.ts': ['logFailure'],
     'worker/lib/rate-limit-decision.ts': ['decideBinding', 'rateLimitResponse'],
-    'worker/modules/mail-contract.ts': ['prepareMailDelivery', 'decideMailDelivery'],
+    'worker/modules/mail-contract.ts': ['prepareMailDelivery', 'decideMailDelivery', 'deliverMailOnce'],
     'worker/modules/visit-context.ts': ['visitContext'],
   })
 
@@ -156,6 +165,7 @@ export function checkStructure(project) {
       'worker/lib/session-lifecycle.ts': ['nextSessionStep', 'revokeSessionCredentials'],
       'src/lib/password-policy.ts': ['getPasswordStrength', 'getLoginAction'],
       'src/lib/login-state.ts': ['getAuthAction', 'getLoginState'],
+      'worker/lib/recognized-browser.ts': ['selectRecognizedBrowserSlot'],
       'worker/lib/passkey-login.ts': ['isValidPasskeyCounter'],
       'worker/lib/session-cookie.ts': ['readCookie'],
       'worker/lib/totp-core.ts': ['hotp', 'encodeTotpSecret'],

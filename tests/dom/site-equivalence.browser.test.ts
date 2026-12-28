@@ -10,7 +10,8 @@ import { CONSENT_DELAY_MS, watchVisitConsent } from '../../src/lib/consent-state
 import { applyDocumentTheme, createThemePreference, THEME_KEY } from '../../src/lib/theme-preference'
 import { forgetVisits, startVisits } from '../../src/lib/visits'
 
-const start = startVisits
+let language: string
+const start = (onConsentLost: () => void) => startVisits({ language: () => language, onConsentLost })
 const site = {
   mode: 'resolve',
   path: '/',
@@ -51,6 +52,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', request.mockClear())
   history.replaceState(null, '', site.path + '?utm_source=launch&trace=private#private')
   root.lang = 'it'
+  language = 'it'
   applyDocumentTheme('light')
   panel.id = 'consent'
   const section = document.createElement('section')
@@ -161,6 +163,7 @@ describe('site DOM equivalence', () => {
       theme: 'light',
       events: [{ kind: 'open', name: site.page }],
     })
+    language = 'en'
     applyDocumentTheme('dark')
     const link = document.createElement('a')
     link.href = site.href + '?trace=private#private'
@@ -175,6 +178,7 @@ describe('site DOM equivalence', () => {
     expect(methods()).toEqual(['POST', 'POST'])
     expect(JSON.parse(String(request.mock.calls[1]?.[1].body))).toEqual({
       ...base,
+      [site.language]: 'en',
       theme: site.theme,
       events: [
         { kind: 'click', name: site.click, place: site.place },

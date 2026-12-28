@@ -1,3 +1,11 @@
+/** Rendered content has no provider, recipient or retry metadata. */
+export type MailContent = { subject: string; text: string; html?: string }
+
+/** Separate optional sections without altering whitespace inside a translated paragraph. */
+export function mailParagraphs(...sections: (string | undefined)[]) {
+  return sections.filter(Boolean).join('\n\n')
+}
+
 /** Keep localized access instructions, expiry and recovery options in reading order. */
 export function accessMail(copy: {
   subject: string
@@ -6,10 +14,11 @@ export function accessMail(copy: {
   expiry: string
   link?: string
   notice?: string
-}) {
-  const paragraphs = [copy.intro, copy.instruction, copy.expiry, copy.link, copy.notice]
-
-  return { subject: copy.subject, text: paragraphs.filter(Boolean).join('\n\n') }
+}): Pick<MailContent, 'subject' | 'text'> {
+  return {
+    subject: copy.subject,
+    text: mailParagraphs(copy.intro, copy.instruction, copy.expiry, copy.link, copy.notice),
+  }
 }
 
 function escapeContact(value: string) {
@@ -22,7 +31,7 @@ function escapeContact(value: string) {
 }
 
 /** Render a contact notification from a validated sender address and plain message. */
-export function contactMail(sender: string, message: string) {
+export function contactMail(sender: string, message: string): Required<MailContent> {
   const body = escapeContact(message).replaceAll(/\r\n?|\n/g, '<br>')
 
   return {

@@ -6,13 +6,17 @@ export type VisitAdapter = {
   page: () => string
   nameOf: (target: Element) => string | null | undefined
   placeNow?: () => string
-  language?: () => string
+  language?: (() => string) | undefined
   theme?: () => 'dark' | 'light'
   canSend?: () => boolean
   previousPage?: () => string | undefined
   onDispatch?: (events: readonly VisitWireEvent[]) => void
   onConsentLost?: (() => void) | undefined
 }
+
+/** A fixed public route is supplied only by sites that bind a clock to one page. */
+export type VisitStartOptions<Page extends string = never> = Pick<VisitAdapter, 'language' | 'onConsentLost'> &
+  ([Page] extends [never] ? { page?: never } : { page: Page })
 
 function sourceNow() {
   const { hostname, search } = window.location
@@ -37,7 +41,15 @@ function sourceNow() {
   }
 }
 
-const consentControls = '#consent, [data-part="consent"], [data-part="visit-consent"]'
+// Ignore both the panel and its external settings controls, including nested icons.
+const consentControls = [
+  '#consent',
+  '[data-part="consent"]',
+  '[data-part="visit-consent"]',
+  '[aria-controls~="consent"]',
+  '[aria-controls~="visit-consent"]',
+  '[popovertarget="consent"]',
+].join(', ')
 
 /** Resolve live dimensions only when the consent clock asks for them. */
 export function visitAdapter(site: VisitAdapter) {

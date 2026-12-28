@@ -5,7 +5,6 @@ import {
   decideMailDelivery,
   deliverMailOnce,
   localInbox,
-  mailDeliveryConfirmed,
   prepareMailDelivery,
   readMailReceipt,
   requireSimulatedReceipt,
@@ -135,12 +134,17 @@ test('only the selected transport can confirm a delivery', () => {
   const simulated = { status: 'simulated' } as const
   const accepted = { status: 'accepted', messageId: 'receipt' } as const
 
-  expect(mailDeliveryConfirmed(simulated, inbox)).toBe(true)
-  expect(mailDeliveryConfirmed(accepted, null)).toBe(true)
-  expect(mailDeliveryConfirmed(accepted, inbox)).toBe(false)
-  expect(mailDeliveryConfirmed(simulated, null)).toBe(false)
-  expect(mailDeliveryConfirmed({ status: 'rejected', code: 'E_RECIPIENT_SUPPRESSED' }, null)).toBe(false)
-  expect(mailDeliveryConfirmed({ status: 'uncertain', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }, inbox)).toBe(false)
+  expect(decideMailDelivery(simulated, inbox)).toEqual({ action: 'complete', messageId: null })
+  expect(decideMailDelivery(accepted, null)).toEqual({ action: 'complete', messageId: 'receipt' })
+  expect(decideMailDelivery(accepted, inbox).action).toBe('reconcile')
+  expect(decideMailDelivery(simulated, null).action).toBe('reconcile')
+  expect(decideMailDelivery({ status: 'rejected', code: 'E_RECIPIENT_SUPPRESSED' }, null)).toEqual({
+    action: 'retry',
+    code: 'E_RECIPIENT_SUPPRESSED',
+  })
+  expect(decideMailDelivery({ status: 'uncertain', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }, inbox).action).toBe(
+    'reconcile'
+  )
 })
 
 test('the configured local token is attached only to the loopback request', async () => {
@@ -152,7 +156,7 @@ test('the configured local token is attached only to the loopback request', asyn
     const inbox = localInbox({ MAIL_INBOX_DEV: '1', SMTP_RELAY_TOKEN: token }, true)
     const send = vi.fn()
     const deliver = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { inbox, binding: { send } })
-    await expect(deliver()).resolves.toEqual({ status: 'simulated' })
+    await expect(deliver()).resolves.toEqual({ action: 'complete', messageId: null })
     expect(transport).toHaveBeenCalledExactlyOnceWith(
       inboxUrl,
       expect.objectContaining({ headers: expect.objectContaining({ 'x-relay-token': token }) })
@@ -182,7 +186,7 @@ test('preparing a cloud delivery has no side effects and keeps private intent fi
     { binding: { send }, inbox: null, headers }
   )
   expect(send).not.toHaveBeenCalled()
-  await expect(deliver()).resolves.toEqual({ status: 'accepted', messageId: 'provider-id' })
+  await expect(deliver()).resolves.toEqual({ action: 'complete', messageId: 'provider-id' })
   expect(send).toHaveBeenCalledExactlyOnceWith({
     ...letter,
     from,
@@ -198,7 +202,7 @@ test('a cloud delivery requires a usable binding before taking ownership of a me
   expect(() => prepareMailDelivery(message, { inbox: null, binding: undefined })).toThrow()
   const send = vi.fn().mockRejectedValue({ code: 'E_RECIPIENT_SUPPRESSED' })
   const deliver = prepareMailDelivery(message, { inbox: null, binding: { send } })
-  await expect(deliver()).resolves.toEqual({ status: 'rejected', code: 'E_RECIPIENT_SUPPRESSED' })
+  await expect(deliver()).resolves.toEqual({ action: 'retry', code: 'E_RECIPIENT_SUPPRESSED' })
   expect(send).toHaveBeenCalledExactlyOnceWith(message)
 })
 
@@ -213,7 +217,7 @@ test('local delivery retains the intent and reply address without touching the c
     { binding: { send }, inbox, headers: { 'X-Reference': 'cloud-only' } }
   )
   expect(capture).not.toHaveBeenCalled()
-  await expect(deliver()).resolves.toEqual({ status: 'simulated' })
+  await expect(deliver()).resolves.toEqual({ action: 'complete', messageId: null })
   expect(capture).toHaveBeenCalledExactlyOnceWith({
     ...letter,
     from: { email: from },
@@ -224,7 +228,7 @@ test('local delivery retains the intent and reply address without touching the c
   const named = { email: from, name: 'Sender' }
   capture.mockRejectedValueOnce(new Error('unavailable'))
   const retry = prepareMailDelivery({ ...letter, from: named, to: [named] }, { binding: undefined, inbox })
-  await expect(retry()).resolves.toEqual({ status: 'uncertain', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' })
+  await expect(retry()).resolves.toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' })
   expect(capture).toHaveBeenLastCalledWith({ ...letter, from: named, to: [named] })
   expect(send).not.toHaveBeenCalled()
 })
@@ -250,7 +254,7 @@ test('concurrent and later callers share one prepared delivery receipt', async (
   const send = vi.fn().mockResolvedValue({ messageId: 'receipt' })
   const deliver = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { inbox: null, binding: { send } })
   const [first, concurrent] = await Promise.all([deliver(), deliver()])
-  expect(first).toEqual({ status: 'accepted', messageId: 'receipt' })
+  expect(first).toEqual({ action: 'complete', messageId: 'receipt' })
   expect(concurrent).toEqual(first)
   expect(await deliver()).toEqual(first)
   expect(send).toHaveBeenCalledOnce()
@@ -261,16 +265,15 @@ test('only an explicit refusal permits preparing a fresh delivery attempt', asyn
   const send = vi.fn().mockRejectedValueOnce({ code: 'E_RATE_LIMIT_EXCEEDED' }).mockResolvedValueOnce({})
   const options = { inbox: null, binding: { send } }
   const first = prepareMailDelivery(message, options)
-  expect(decideMailDelivery(await first(), null)).toEqual({ action: 'retry', code: 'E_RATE_LIMIT_EXCEEDED' })
-  expect(await first()).toEqual({ status: 'rejected', code: 'E_RATE_LIMIT_EXCEEDED' })
+  const refusal = await first()
+  expect(refusal).toEqual({ action: 'retry', code: 'E_RATE_LIMIT_EXCEEDED' })
+  expect(await first()).toBe(refusal)
   expect(send).toHaveBeenCalledOnce()
 
   const retry = prepareMailDelivery(message, options)
-  expect(decideMailDelivery(await retry(), null)).toEqual({
-    action: 'reconcile',
-    code: 'MAIL_PROVIDER_RESPONSE_INVALID',
-  })
-  expect(await retry()).toEqual({ status: 'uncertain', code: 'MAIL_PROVIDER_RESPONSE_INVALID' })
+  const missing = await retry()
+  expect(missing).toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_RESPONSE_INVALID' })
+  expect(await retry()).toBe(missing)
   expect(send).toHaveBeenCalledTimes(2)
 })
 
@@ -279,15 +282,15 @@ test('failed capture and conflicting receipts never authorize another send', asy
   const inbox = { mode: 'local' as const, capture }
   const deliver = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { inbox, binding: undefined })
   const uncertain = { action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }
-  expect(decideMailDelivery(await deliver(), inbox)).toEqual(uncertain)
-  expect(decideMailDelivery(await deliver(), inbox)).toEqual(uncertain)
+  expect(await deliver()).toEqual(uncertain)
+  expect(await deliver()).toEqual(uncertain)
   expect(capture).toHaveBeenCalledOnce()
   expect(decideMailDelivery({ status: 'rejected', code: 'E_VALIDATION_ERROR' }, inbox)).toEqual(uncertain)
   expect(decideMailDelivery({ status: 'rejected', code: 'other' }, null)).toEqual(uncertain)
   expect(decideMailDelivery({ status: 'simulated' }, null)).toEqual(uncertain)
   expect(decideMailDelivery({ status: 'simulated' }, inbox)).toMatchObject({ action: 'complete' })
   expect(decideMailDelivery({ status: 'accepted', messageId: 'id' }, null)).toMatchObject({ action: 'complete' })
-  expect(mailDeliveryConfirmed({ status: 'accepted', messageId: '  ' }, null)).toBe(false)
+  expect(decideMailDelivery({ status: 'accepted', messageId: '  ' }, null).action).toBe('reconcile')
 })
 
 test('a receipt read failure after submission cannot count as a provider rejection', async () => {
@@ -309,4 +312,69 @@ test('local mailboxes isolate captured copies from later edits and other preview
   draft.tags.push('edited')
   expect(inbox.messages).toEqual([{ ...letter, tags: ['preview'] }])
   expect(other.messages).toEqual([])
+})
+
+test('a prepared attempt keeps the original addresses and headers while a claim is acquired', async () => {
+  const sender = { email: 'host@example.test', name: 'Host' }
+  const recipients = [{ email: letter.to }]
+  const tags = ['access']
+  const headers = { 'X-Reference': 'first' }
+  const input = { ...letter, from: sender, to: recipients, replyTo: sender, tags }
+  const send = vi.fn().mockResolvedValue({ messageId: 'receipt' })
+  const capture = vi.fn()
+  const inbox = { mode: 'local' as const, capture }
+  const local = prepareMailDelivery(input, { inbox, binding: undefined })
+  const cloud = prepareMailDelivery(input, { inbox: null, binding: { send }, headers })
+  sender.email = 'changed@example.test'
+  recipients.push({ email: 'other@example.test' })
+  tags.push('changed')
+  headers['X-Reference'] = 'second'
+  expect(await local()).toEqual({ action: 'complete', messageId: null })
+  expect(await cloud()).toEqual({ action: 'complete', messageId: 'receipt' })
+  const original = { email: 'host@example.test', name: 'Host' }
+  expect(capture).toHaveBeenCalledExactlyOnceWith({
+    ...letter,
+    from: original,
+    to: [{ email: letter.to }],
+    replyTo: original,
+    tags: ['access'],
+  })
+  expect(send).toHaveBeenCalledExactlyOnceWith({
+    ...letter,
+    from: original,
+    to: [letter.to],
+    replyTo: original,
+    headers: { 'X-Reference': 'first' },
+  })
+})
+
+test('reentrant delivery observes the same immutable decision without a second dispatch', async () => {
+  const message = { ...letter, from: 'sender@example.test' }
+  let nested: Promise<unknown> | undefined
+  const send = vi.fn(async () => {
+    nested = deliver()
+
+    return { messageId: 'receipt' }
+  })
+  const deliver = prepareMailDelivery(message, { inbox: null, binding: { send } })
+  const pending = deliver()
+  const decision = await pending
+  expect(nested).toBe(pending)
+  expect(decision).toEqual({ action: 'complete', messageId: 'receipt' })
+  expect(Reflect.set(decision, 'action', 'retry')).toBe(false)
+  expect(await deliver()).toEqual({ action: 'complete', messageId: 'receipt' })
+  expect(send).toHaveBeenCalledOnce()
+})
+
+test('an unreadable provider error leaves the claim closed', async () => {
+  const send = vi.fn().mockRejectedValue({
+    get code() {
+      throw new Error('E_RATE_LIMIT_EXCEEDED')
+    },
+  })
+  const deliver = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { inbox: null, binding: { send } })
+  const result = await deliver()
+  expect(result).toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' })
+  expect(await deliver()).toBe(result)
+  expect(send).toHaveBeenCalledOnce()
 })

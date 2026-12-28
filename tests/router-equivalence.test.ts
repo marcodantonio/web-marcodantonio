@@ -40,7 +40,8 @@ test.each(policies)('HEAD follows $head selection and preserves the original met
 
   if (policy.head === 'implicit') {
     expect(head?.status).toBe(202)
-    expect(calls).toEqual(['/api/items/one:GET', 'HEAD'])
+    expect(head?.body).toBeNull()
+    expect(calls).toEqual(['/api/items/one:GET', 'GET'])
   } else {
     expect(head).toBeNull()
     expect(calls).toEqual([])
@@ -59,7 +60,7 @@ test.each(policies)('HEAD follows $head selection and preserves the original met
     expect(mismatch).toBeNull()
   } else {
     expect(mismatch?.status).toBe(405)
-    expect(mismatch?.headers.get('Allow')).toBe('GET')
+    expect(mismatch?.headers.get('Allow')).toBe('GET, HEAD')
   }
 })
 

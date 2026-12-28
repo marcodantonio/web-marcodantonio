@@ -1,3 +1,5 @@
+import { nativeRateLimitPeriod } from './rate-limit-policy.ts'
+
 type Counter = { attempt: number; limit: number }
 type Binding = { limit(options: { key: string }): Promise<{ success: boolean }> }
 
@@ -41,7 +43,7 @@ export function decideRateLimit(allowed: unknown, retryAfterSeconds: number): Ra
 export async function decideBinding(binding: Binding, key: string): Promise<RateLimitDecision> {
   const allowed = await consumeBinding(binding, key).catch(() => null)
 
-  return decideRateLimit(allowed, 60)
+  return decideRateLimit(allowed, nativeRateLimitPeriod)
 }
 
 /** Only a positive whole number of seconds can become a Retry-After header. */

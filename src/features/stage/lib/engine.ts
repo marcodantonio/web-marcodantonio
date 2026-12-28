@@ -32,11 +32,28 @@ export type Stage = { setTheme(theme: Theme): void; setWord(word: string): void;
 /** Builds the parts of the stage, connects them, and draws them in each frame. Without WebGL, a flat sketch takes the place of the 3D scenery. */
 export async function createStage({ canvas, front, webgl, theme, word, skills, still }: Options): Promise<Stage> {
   const touch = !window.matchMedia('(hover: hover) and (pointer: fine)').matches
-  const face = await readPortrait().catch(() => ({
-    side: 1,
-    colors: new Float32Array(3).fill(0.5),
-    data: new Float32Array(1),
-  }))
+  const loading = new AbortController()
+  const { signal: pending } = loading
+
+  canvas.addEventListener('webglcontextlost', () => loading.abort(), { signal: pending })
+  window.addEventListener(
+    'pagehide',
+    (event) => {
+      if (!event.persisted) {
+        loading.abort()
+      }
+    },
+    { signal: pending }
+  )
+
+  const face = await readPortrait(pending)
+    .catch(() => {
+      pending.throwIfAborted()
+
+      return { side: 1, colors: new Float32Array(3).fill(0.5), data: new Float32Array(1) }
+    })
+    .finally(() => loading.abort())
+
   const space = createSpace({ theme, mask: drawWord(word), skills, face, touch, flat: !webgl, still })
   const scenery = (webgl ?? createSketch)(canvas, front, space)
   const { scene } = scenery

@@ -12,6 +12,7 @@ import {
   rateWindowRetryAfter,
   readRateLimitRetry,
 } from '../worker/lib/rate-limit-decision'
+import { nativeRateLimit } from '../worker/lib/rate-limit-policy'
 
 test('the last attempt is allowed and the next one is rejected', () => {
   expect(rateLimitAllows({ attempt: 3, limit: 3 })).toBe(true)
@@ -181,4 +182,23 @@ test('a denial without a delay clears a stale retry hint without changing the si
   expect(response.headers.has('Retry-After')).toBe(false)
   expect(response.headers.get('Cache-Control')).toBe('no-store')
   expect(await response.json()).toEqual({ error: 'limited' })
+})
+
+test('the configured binding period matches the delay on a native denial', async () => {
+  const policy = nativeRateLimit('3102', 3)
+  expect(policy).toEqual({ namespace: '3102', simple: { limit: 3, period: 60 } })
+  expect(nativeRateLimit('2111', 200)).toEqual({ namespace: '2111', simple: { limit: 200, period: 60 } })
+  const binding = { limit: async () => ({ success: false }) }
+  const decision = await decideBinding(binding, 'contact')
+  expect(decision).toEqual({ allowed: false, status: 429, retryAfterSeconds: policy.simple.period })
+})
+
+test('invalid namespaces and quotas cannot silently produce a different binding', () => {
+  for (const namespace of ['', ' ', ' 3102', '3102 ']) {
+    expect(() => nativeRateLimit(namespace, 3)).toThrow(RangeError)
+  }
+
+  for (const limit of [0, -1, 0.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(() => nativeRateLimit('3102', limit)).toThrow(RangeError)
+  }
 })

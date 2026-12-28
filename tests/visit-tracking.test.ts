@@ -546,7 +546,7 @@ test('a cookie change restarts a stopped tracker once and disposal releases all 
   const cookieStore = new EventTarget()
   Object.assign(tab, { cookieStore })
   const changed = vi.fn()
-  const visits = watchVisitConsent(start, forgetVisits, changed)
+  const visits = watchVisitConsent((onConsentLost) => start({ onConsentLost }), forgetVisits, changed)
   visits.refresh()
   click()
   page.cookie = 'consent=no'

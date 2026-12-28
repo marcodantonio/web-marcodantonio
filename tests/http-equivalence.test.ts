@@ -38,7 +38,7 @@ it.each(['GET', 'HEAD'])('preserves the same failure metadata through Worker and
     if (method === 'HEAD') {
       expect(response.body).toBeNull()
     } else {
-      expect(await response.json()).toEqual({ error: 'limited' })
+      expect(await response.json()).toEqual({ error: 'limited', code: 'limited', message: 'Too many requests.' })
     }
   }
 })
@@ -72,9 +72,14 @@ it('keeps private JSON and both public error formats uncacheable', async () => {
   expect(created.status).toBe(201)
   expect(await created.json()).toEqual({ id: 1 })
   expect(invalid.status).toBe(422)
-  expect(await invalid.json()).toEqual({ code: 'invalid', error: 'Invalid', requestId: 'r1' })
+  expect(await invalid.json()).toEqual({ code: 'invalid', error: 'Invalid', message: 'Invalid', requestId: 'r1' })
   expect(failed.status).toBe(500)
-  expect(await failed.json()).toEqual({ success: false, error: { code: 'failed', message: 'Failed', details: null } })
+  expect(await failed.json()).toEqual({
+    code: 'failed',
+    message: 'Failed',
+    success: false,
+    error: { code: 'failed', message: 'Failed', details: null },
+  })
 })
 
 it('propagates the original render failure without retrying', async () => {

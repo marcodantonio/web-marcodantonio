@@ -1,10 +1,7 @@
-import { z } from 'astro/zod'
 import { discardBody } from './http-adapters'
 import { inputLimit } from './input-limit'
 import { isInputObject } from './input-validation'
 import { parseJsonInput } from './json-input'
-
-const jsonObjectSchema = z.custom<Record<string, unknown>>(isInputObject)
 
 /** Stop reading at the byte ceiling even when Content-Length is missing or inaccurate. */
 export async function readJsonObject(request: Request, maxBytes: number): Promise<Record<string, unknown> | undefined> {
@@ -36,7 +33,7 @@ export async function readJsonObject(request: Request, maxBytes: number): Promis
       size += chunk.value.byteLength
     }
 
-    return parseJsonInput(bytes.subarray(0, size), jsonObjectSchema)
+    return parseJsonInput(bytes.subarray(0, size), isInputObject)
   } catch {
     return
   } finally {

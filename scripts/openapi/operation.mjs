@@ -59,8 +59,12 @@ const Scores = record({
 /** Schema and authentication definitions for local consumers. */
 export const components = { schemas: { Health, Question, Answer, Contact, ScoreInput, Scores, VisitBatch } }
 
+function errorContent(code) {
+  return json(record({ code, message: text, error: code }))
+}
+
 function error(code) {
-  return { description: code, content: json(record({ error: { type: 'string', const: code } })) }
+  return { description: code, content: errorContent({ type: 'string', const: code }) }
 }
 
 const quota = {
@@ -137,7 +141,7 @@ export const operations = [
       403: error('security'),
       502: {
         description: 'Rejected or unconfirmed delivery. Never retry an uncertain delivery with a new ID.',
-        content: json(record({ error: { type: 'string', enum: ['failed', 'uncertain'] } })),
+        content: errorContent({ type: 'string', enum: ['failed', 'uncertain'] }),
       },
     },
   }),

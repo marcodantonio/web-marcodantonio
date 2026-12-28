@@ -381,6 +381,38 @@ it('ignores a malformed referrer without exposing it or losing the opening', asy
   expect(JSON.parse(String(request.mock.calls[0]![1].body)).source).toBe('other')
 })
 
+it('excludes consent launchers and their descendants before resolving a public click label', async () => {
+  const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok)
+  const nameOf = vi.fn<(target: Element) => string>(() => 'details')
+  const button = document.body.appendChild(document.createElement('button'))
+  button.type = 'button'
+  const icon = button.appendChild(document.createElement('span'))
+
+  try {
+    stop = startSiteVisits({ ...site, request, nameOf })
+    await drain()
+    button.setAttribute('aria-controls', 'consent')
+    icon.click()
+    button.setAttribute('aria-controls', 'other visit-consent')
+    icon.click()
+    button.removeAttribute('aria-controls')
+    button.setAttribute('popovertarget', 'consent')
+    icon.click()
+    expect(nameOf).not.toHaveBeenCalled()
+    button.setAttribute('popovertarget', 'details')
+    icon.click()
+    expect(nameOf).toHaveBeenCalledExactlyOnceWith(icon)
+    vi.advanceTimersByTime(15_000)
+    await drain()
+    expect(JSON.parse(String(request.mock.calls[1]![1].body)).events).toEqual([
+      { kind: 'click', name: 'details', place: 'home' },
+      { kind: 'view', name: 'home', seconds: 15 },
+    ])
+  } finally {
+    button.remove()
+  }
+})
+
 it('does not sample controls or time from an ineligible route between two public flushes', async () => {
   const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok)
   const nameOf = vi.fn(() => 'details')

@@ -44,6 +44,13 @@ test('worker and app compiler options inherit strict defaults', () => {
   }
 })
 
+test('ESLint checks all files with no warnings and reserves extra heap only for AirCheck', () => {
+  const { name, scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
+  const eslint =
+    name === 'aircheck-saas' ? 'node --max-old-space-size=8192 ./node_modules/eslint/bin/eslint.js' : 'eslint'
+  assert.equal(scripts['lint:code'], eslint + ' . --max-warnings 0')
+})
+
 test('typed ESLint rules cover workers, Playwright and Axe', async () => {
   const eslint = new ESLint()
 

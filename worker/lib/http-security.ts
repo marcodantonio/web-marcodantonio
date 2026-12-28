@@ -26,34 +26,4 @@ export function applyHttpSecurity(headers: Headers, policy: SecurityPolicy) {
   }
 }
 
-function parseHttpUrl(value: string) {
-  try {
-    const url = new URL(value)
-
-    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
-      return null
-    }
-
-    return url
-  } catch {
-    return null
-  }
-}
-
-/** Only an absent Origin can fall back to Referer. Keep an invalid Origin distinct from absence. */
-export function requestOrigin(headers: Pick<Headers, 'get'>): string | null {
-  const origin = headers.get('origin')
-
-  if (origin !== null) {
-    return origin || 'null'
-  }
-
-  const referer = headers.get('referer')
-
-  return referer ? (parseHttpUrl(referer)?.origin ?? null) : null
-}
-
-/** Compare serialized browser origins exactly, including scheme and non-default ports. */
-export function isAllowedOrigin(origin: string | null, allowed: readonly string[]): boolean {
-  return origin !== null && allowed.includes(origin) && parseHttpUrl(origin)?.origin === origin
-}
+export { isAllowedOrigin, requestOrigin } from './csrf-origin.ts'

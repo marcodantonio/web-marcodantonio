@@ -14,7 +14,7 @@ export function decodeJson(bytes: Uint8Array, allowEmpty = false): unknown {
 /** Route schemas own validation errors. Only malformed input uses the decoding error policy. */
 export function parseJsonInput<T>(
   bytes: Uint8Array,
-  schema: { parse(value: unknown): T },
+  schema: { parse(value: unknown): T } | ((value: unknown) => value is T),
   options: { allowEmpty?: boolean | undefined; invalidJson?: () => Error } = {}
 ): T {
   let value: unknown
@@ -25,5 +25,13 @@ export function parseJsonInput<T>(
     throw options.invalidJson?.() ?? error
   }
 
-  return schema.parse(value)
+  if (typeof schema !== 'function') {
+    return schema.parse(value)
+  }
+
+  if (!schema(value)) {
+    throw new TypeError('Invalid JSON input shape')
+  }
+
+  return value
 }

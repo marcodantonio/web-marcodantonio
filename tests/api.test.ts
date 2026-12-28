@@ -123,7 +123,7 @@ test('the public quota blocks before the handler, separates routes and fails clo
   const blocked = await post('/api/contact', {}, headers)
   expect(blocked.status).toBe(429)
   expect(blocked.headers.get('retry-after')).toBe('60')
-  expect(await blocked.json()).toEqual({ error: 'limit' })
+  expect(await blocked.json()).toEqual({ error: 'limit', code: 'limit', message: expect.stringMatching(/\S/u) })
   expect(contactLimit).not.toHaveBeenCalled()
   expect((await post('/api/personai', {}, headers)).status).toBe(503)
   expect((await call('/api/health')).status).toBe(200)
@@ -158,10 +158,10 @@ test('both entrypoints answer API requests before delegating static pages', asyn
 test.each([
   ['/api/contact', 'POST'],
   ['/api/personai', 'POST'],
-  ['/api/scores', 'GET, POST'],
+  ['/api/scores', 'GET, HEAD, POST'],
   ['/api/visits', 'POST, DELETE'],
-  ['/api/crowd', 'GET'],
-  ['/cv/en', 'GET'],
+  ['/api/crowd', 'GET, HEAD'],
+  ['/cv/en', 'GET, HEAD'],
 ])('an unsupported method on %s advertises the available handlers', async (path, allowed) => {
   const response = await call(path, { method: 'PUT' })
   expect(response.status).toBe(405)
@@ -214,15 +214,31 @@ test('the contact form sends a safe message, and says what went wrong', async ()
   expect(mail).toMatch(/&lt;b&gt;Hi&lt;\/b&gt;<br>Marco/)
   const invalid = await send({ ...good, senderEmail: 'a' })
   expect(invalid.status).toBe(400)
-  expect(await invalid.json()).toStrictEqual({ error: 'invalid' })
+  expect(await invalid.json()).toStrictEqual({
+    error: 'invalid',
+    code: 'invalid',
+    message: expect.stringMatching(/\S/u),
+  })
   const untrusted = await send(good, { origin: 'https://other.example' })
   expect(untrusted.status).toBe(403)
-  expect(await untrusted.json()).toStrictEqual({ error: 'security' })
+  expect(await untrusted.json()).toStrictEqual({
+    error: 'security',
+    code: 'security',
+    message: expect.stringMatching(/\S/u),
+  })
   expect(sendMail).toHaveBeenCalledOnce()
   sendMail.mockRejectedValueOnce(new Error('E_VALIDATION_ERROR'))
-  expect(await (await send(good)).json()).toStrictEqual({ error: 'failed' })
+  expect(await (await send(good)).json()).toStrictEqual({
+    error: 'failed',
+    code: 'failed',
+    message: expect.stringMatching(/\S/u),
+  })
   checkPasses = false
-  expect(await (await send(good)).json()).toStrictEqual({ error: 'security' })
+  expect(await (await send(good)).json()).toStrictEqual({
+    error: 'security',
+    code: 'security',
+    message: expect.stringMatching(/\S/u),
+  })
 })
 
 test('Turnstile refuses an error status even if the body contains a success flag', async () => {
@@ -234,7 +250,11 @@ test('Turnstile refuses an error status even if the body contains a success flag
   const response = await call('/api/contact', { method: 'POST', body })
 
   expect(response.status).toBe(403)
-  expect(await response.json()).toStrictEqual({ error: 'security' })
+  expect(await response.json()).toStrictEqual({
+    error: 'security',
+    code: 'security',
+    message: expect.stringMatching(/\S/u),
+  })
   expect(transport).toHaveBeenCalledTimes(1)
 })
 
@@ -244,7 +264,11 @@ test('a malformed form or an empty challenge fails before contacting the provide
   for (const body of ['unreadable', form({ ...contact, 'cf-turnstile-response': '   ' })]) {
     const response = await call('/api/contact', { method: 'POST', body })
     expect(response.status).toBe(403)
-    expect(await response.json()).toStrictEqual({ error: 'security' })
+    expect(await response.json()).toStrictEqual({
+      error: 'security',
+      code: 'security',
+      message: expect.stringMatching(/\S/u),
+    })
   }
 
   expect(asked).toHaveLength(0)
@@ -261,7 +285,11 @@ test.each([
 
   const response = await call('/api/contact', { method: 'POST', body: form(contact) })
   expect(response.status).toBe(403)
-  expect(await response.json()).toStrictEqual({ error: 'security' })
+  expect(await response.json()).toStrictEqual({
+    error: 'security',
+    code: 'security',
+    message: expect.stringMatching(/\S/u),
+  })
   expect(transport).toHaveBeenCalledTimes(1)
 })
 
@@ -275,7 +303,7 @@ test('the fourth contact attempt is rate limited before any provider call', asyn
 
   const limited = await send()
   expect(limited.status).toBe(429)
-  expect(await limited.json()).toStrictEqual({ error: 'limit' })
+  expect(await limited.json()).toStrictEqual({ error: 'limit', code: 'limit', message: expect.stringMatching(/\S/u) })
   expect(asked).toHaveLength(3)
   expect(sendMail).toHaveBeenCalledTimes(3)
 })
@@ -387,7 +415,11 @@ test.each([
   const response = await call('/api/contact', { method: 'POST', body: form(contact) })
 
   expect(response.status).toBe(502)
-  expect(await response.json()).toStrictEqual({ error: 'uncertain' })
+  expect(await response.json()).toStrictEqual({
+    error: 'uncertain',
+    code: 'uncertain',
+    message: expect.stringMatching(/\S/u),
+  })
   expect(asked).toHaveLength(1)
   expect(sendMail).toHaveBeenCalledOnce()
   expect(errors.mock.calls).toStrictEqual([['contact: delivery failed']])
@@ -459,7 +491,11 @@ test('chat and contact keep separate limits and reset on their own schedules', a
 test.each(['{', '', 'null', '[]', '"text"'])('invalid chat request %# fails before verification', async (body) => {
   const response = await call('/api/personai', { method: 'POST', body })
   expect(response.status).toBe(400)
-  expect(await response.json()).toStrictEqual({ error: 'invalid' })
+  expect(await response.json()).toStrictEqual({
+    error: 'invalid',
+    code: 'invalid',
+    message: expect.stringMatching(/\S/u),
+  })
   expect(asked).toHaveLength(0)
   expect(runModel).not.toHaveBeenCalled()
 })
@@ -478,7 +514,11 @@ test.each([
   runModel.mockResolvedValueOnce(result)
   const response = await post('/api/personai', question)
   expect(response.status).toBe(500)
-  expect(await response.json()).toStrictEqual({ error: 'failed' })
+  expect(await response.json()).toStrictEqual({
+    error: 'failed',
+    code: 'failed',
+    message: expect.stringMatching(/\S/u),
+  })
   expect(runModel).toHaveBeenCalledOnce()
 })
 
@@ -499,7 +539,7 @@ test('the chat answers in plain text, and never reads a phone number', async () 
   const limited = await ask(same)
   expect(limited.status).toBe(429)
   expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
-  expect(await limited.json()).toEqual({ error: 'limit' })
+  expect(await limited.json()).toEqual({ error: 'limit', code: 'limit', message: expect.stringMatching(/\S/u) })
   expect(runModel).toHaveBeenCalledTimes(9)
 })
 
@@ -511,7 +551,7 @@ test.each([
 ] as const)('the chat rejects %s before asking the model', async (_label, fields, headers, status, error) => {
   const response = await post('/api/personai', { ...question, ...fields }, headers)
   expect(response.status).toBe(status)
-  expect(await response.json()).toStrictEqual({ error })
+  expect(await response.json()).toStrictEqual({ error, code: error, message: expect.stringMatching(/\S/u) })
   expect(runModel).not.toHaveBeenCalled()
 })
 
@@ -542,7 +582,11 @@ test('a provider exception returns a generic chat error', async () => {
   runModel.mockRejectedValueOnce(new Error('offline'))
   const response = await post('/api/personai', question)
   expect(response.status).toBe(500)
-  expect(await response.json()).toStrictEqual({ error: 'failed' })
+  expect(await response.json()).toStrictEqual({
+    error: 'failed',
+    code: 'failed',
+    message: expect.stringMatching(/\S/u),
+  })
   expect(runModel).toHaveBeenCalledOnce()
 })
 
@@ -918,8 +962,20 @@ test('only a definite rejection releases a contact claim', async () => {
   const submissionId = crypto.randomUUID()
   const submit = () => call('/api/contact', { method: 'POST', body: form({ ...contact, submissionId }) })
   sendMail.mockRejectedValueOnce(new Error('E_VALIDATION_ERROR')).mockResolvedValueOnce({})
-  expect(await (await submit()).json()).toEqual({ error: 'failed' })
-  expect(await (await submit()).json()).toEqual({ error: 'uncertain' })
-  expect(await (await submit()).json()).toEqual({ error: 'uncertain' })
+  expect(await (await submit()).json()).toEqual({
+    error: 'failed',
+    code: 'failed',
+    message: expect.stringMatching(/\S/u),
+  })
+  expect(await (await submit()).json()).toEqual({
+    error: 'uncertain',
+    code: 'uncertain',
+    message: expect.stringMatching(/\S/u),
+  })
+  expect(await (await submit()).json()).toEqual({
+    error: 'uncertain',
+    code: 'uncertain',
+    message: expect.stringMatching(/\S/u),
+  })
   expect(sendMail).toHaveBeenCalledTimes(2)
 })

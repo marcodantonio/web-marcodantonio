@@ -40,13 +40,23 @@ test('public module contracts require named values without executing peer code',
 })
 
 test('every site keeps local behavior suites alongside the common implementation', () => {
-  const absent = 'tests/router-equivalence.test.ts'
-  const project = {
-    name: 'site',
-    manifest: {},
-    has: (file) => file !== absent,
-    read: () => assert.fail('Unexpected read'),
-  }
+  for (const absent of [
+    'tests/router-equivalence.test.ts',
+    'tests/web-journey.test.ts',
+    'tests/e2e/web-journey.spec.ts',
+    'tests/dom/i18n-loading.browser.test.ts',
+    'scripts/ci/frontend-layout.test.mjs',
+  ]) {
+    const project = {
+      name: 'site',
+      manifest: {},
+      has: (file) => file !== absent,
+      read: () => assert.fail('Unexpected read'),
+    }
 
-  assert.throws(() => checkStructure(project), /router-equivalence/u)
+    assert.throws(
+      () => checkStructure(project),
+      (error) => error.message.includes(absent)
+    )
+  }
 })

@@ -1,5 +1,5 @@
 import Explore from '@/features/explore/explore'
-import SiteShell from '@/components/site-shell'
+import SiteShell from '@/layouts/site-shell'
 import { PortfolioImages, type PortfolioProps } from '@/contexts/portfolio-images'
 import { explorePath } from '@/lib/locale'
 

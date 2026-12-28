@@ -43,7 +43,7 @@ test('contact recognizes only simulated development mail and never retries throu
   const failed = await submit('accepted')
   expect(failed.status).toBe(502)
   expect(failed.headers.get('Cache-Control')).toBe('no-store')
-  expect(await failed.json()).toEqual({ error: 'uncertain' })
+  expect(await failed.json()).toEqual({ error: 'uncertain', code: 'uncertain', message: expect.stringMatching(/\S/u) })
   expect(errors.mock.calls).toEqual([['contact: delivery failed']])
   expect(relay).toHaveBeenCalledTimes(4)
   expect(send).not.toHaveBeenCalled()
@@ -76,7 +76,7 @@ test('invalid form fields stop before the mail provider even after a successful 
     const request = new Request(origin + '/api/contact', { headers, method: 'POST', body })
     const response = await sendContact(request, local as Env)
     expect(response.status).toBe(400)
-    expect(await response.json()).toEqual({ error: 'invalid' })
+    expect(await response.json()).toEqual({ error: 'invalid', code: 'invalid', message: expect.stringMatching(/\S/u) })
   }
 
   expect(challenge).toHaveBeenCalledTimes(fields.length)
@@ -106,7 +106,11 @@ test('contact rejects repeated fields instead of sending the first value', async
     const request = new Request(origin + '/api/contact', { headers, method: 'POST', body })
     const response = await sendContact(request, local as Env)
     expect(response.status).toBe(field === proof ? 403 : 400)
-    expect(await response.json()).toEqual({ error: field === proof ? 'security' : 'invalid' })
+    expect(await response.json()).toEqual({
+      error: field === proof ? 'security' : 'invalid',
+      code: field === proof ? 'security' : 'invalid',
+      message: expect.stringMatching(/\S/u),
+    })
   }
 
   expect(limit).toHaveBeenCalledTimes(3)

@@ -33,12 +33,24 @@ test('checks language, theme and every event kind before projecting public field
   })
 })
 
+test('normalizes either language key without bypassing validation of the configured field', () => {
+  const legacy = { page: 'home', lang: 'en', theme: 'dark', events: [open] }
+  const portfolio = { ...rules, languageKey: 'lang' } as const
+  expect(parseVisitData(legacy, rules)).toStrictEqual(parseVisitData({ ...batch, language: 'en' }, rules))
+  expect(parseVisitData(batch, portfolio)).toStrictEqual(parseVisitData(batch, rules))
+  expect(parseVisitData({ ...batch, lang: 'en' }, rules)?.language).toBe('it')
+  expect(parseVisitData({ ...legacy, language: null }, rules)).toBeUndefined()
+  expect(parseVisitData({ ...batch, lang: '' }, portfolio)).toBeUndefined()
+  expect(parseVisitData({ ...legacy, lang: 'fr' }, rules)).toBeUndefined()
+  expect(parseVisitData({ ...batch, language: 'fr' }, portfolio)).toBeUndefined()
+})
+
 test('applies the selected language key, theme policy and site place limit', () => {
   const portfolio = { ...rules, languageKey: 'lang', defaultLight: true, maxPlace: 80 } as const
   const click = { kind: 'click', name: 'link', place: 'a'.repeat(80) }
   const input = { ...batch, lang: 'en', theme: 'system', events: [click] }
 
-  expect(parseVisitData(batch, portfolio)).toBeUndefined()
+  expect(parseVisitData({ ...batch, language: undefined }, portfolio)).toBeUndefined()
   expect(parseVisitData(input, portfolio)).toMatchObject({ language: 'en', theme: 'light' })
   expect(parseVisitData({ ...input, theme: 'dark' }, portfolio)?.theme).toBe('dark')
   expect(parseVisitData({ ...input, events: [{ ...click, place: click.place + 'a' }] }, portfolio)).toBeUndefined()

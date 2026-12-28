@@ -12,6 +12,7 @@ test('native contact fields keep their labels, submission names and focus withou
   const message = form.getByRole('textbox', { name: contact.message })
   const send = form.getByRole('button', { name: contact.send })
   await expect(form).toHaveAttribute('aria-labelledby', 'contact-title')
+  await expect(form.locator('label[for="contact-email"]')).toHaveAttribute('data-native-label')
   await expect(email).toHaveAttribute('name', 'senderEmail')
   await expect(email).toHaveAttribute('type', 'email')
   await expect(email).toHaveAttribute('autocomplete', 'email')

@@ -101,7 +101,9 @@ export function parseVisitData<Language extends string>(
   }
 
   const { page: rawPage, source = '', events } = input
-  const language = input[rules.languageKey]
+  // Prefer the site's wire key even when its value is invalid. Only a missing key permits the alias.
+  const alias = rules.languageKey === 'language' ? 'lang' : 'language'
+  const language = Object.hasOwn(input, rules.languageKey) ? input[rules.languageKey] : input[alias]
   const theme = rules.defaultLight && input['theme'] !== 'dark' ? 'light' : input['theme']
 
   if (

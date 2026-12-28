@@ -148,7 +148,10 @@ export function createCatalog<L extends string, T extends TranslationResource>(
 }
 
 /** Publish a request before calling the loader. Never retain a rejected promise. */
-function sharedRequests<L extends string, T>(start: (language: L) => Promise<T>, retain: boolean) {
+export function createLanguageLoader<L extends string, T>(
+  start: (language: L) => T | Promise<T>,
+  retain = true
+): (language: L) => Promise<T> {
   const requests = new Map<L, Promise<T>>()
 
   return (language: L) => {
@@ -172,13 +175,13 @@ type Loaders<L extends string, T> = Record<L, () => Promise<T>>
 /** Publish synchronous reads only after import and conversion both succeed. */
 function resourceStore<L extends string, T, R>(loaders: Loaders<L, T>, convert: (language: L, source: T) => R) {
   const ready = new Map<L, R>()
-  const load = sharedRequests(async (language: L) => {
+  const load = createLanguageLoader(async (language: L) => {
     checkLanguage(loaders, language, 'Unsupported catalog language')
     const result = convert(language, await loaders[language]())
     ready.set(language, result)
 
     return result
-  }, true)
+  })
 
   function read(language: L) {
     const result = ready.get(language)
@@ -211,10 +214,11 @@ export function createDeferredCatalog<L extends string, T extends TranslationRes
 /** Islands opt into selected languages. Standalone renders can read any language synchronously. */
 export async function prepareCatalog<L extends string, T extends TranslationResource>(
   loaders: Loaders<L, T>,
-  initial?: readonly NoInfer<L>[]
+  initial?: readonly NoInfer<L>[],
+  defaults?: Record<string, string>
 ) {
   if (initial) {
-    const catalog = createDeferredCatalog(loaders)
+    const catalog = createDeferredCatalog(loaders, defaults)
     await Promise.all(initial.map(catalog.load))
 
     return catalog
@@ -222,9 +226,23 @@ export async function prepareCatalog<L extends string, T extends TranslationReso
 
   const languages = Object.keys(loaders) as L[]
   const entries = await Promise.all(languages.map(async (lang) => [lang, await loaders[lang]()] as const))
-  const read = createCatalog<L, T>(() => Object.fromEntries(entries) as Record<L, T>)
+  const read = createCatalog<L, T>(() => Object.fromEntries(entries) as Record<L, T>, defaults)
 
-  return { read, load: async (language: L) => read(language) }
+  return { read, load: createLanguageLoader(read) }
+}
+
+/** Keep page metadata in the bundle while giving every consumer the same fixed dictionary. */
+export function bindTranslations<L extends string, B extends { translation: TranslationResource }>(catalog: {
+  read: (language: L) => B
+  load: (language: L) => Promise<B>
+}) {
+  const getTranslations = (language: L): B['translation'] => catalog.read(language).translation
+  const loadLanguageResources = Object.assign(catalog.load, { read: getTranslations })
+  const loadLanguage = createLanguageLoader((language: L) =>
+    loadLanguageResources(language).then((bundle): B['translation'] => bundle.translation)
+  )
+
+  return { getTranslations, loadLanguage, loadLanguageResources }
 }
 
 /** Reuse imported data but let each instance own its installed bundles, including removal and reloading. */
@@ -232,7 +250,7 @@ export function createCatalogInstaller<L extends string>(
   engine: i18n,
   load: (language: L) => Promise<{ translation: ResourceLanguage }>
 ) {
-  const install = sharedRequests(async (language: L) => {
+  const install = createLanguageLoader(async (language: L) => {
     const bundle = await load(language)
 
     if (!engine.hasResourceBundle(language, namespace)) {

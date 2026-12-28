@@ -14,6 +14,8 @@ function project(file) {
 
 test('the application and Worker share bundler and JSON resolution without sharing ambient types', () => {
   const base = project('tsconfig.base.json').compilerOptions
+  assert.equal(base.isolatedModules, true)
+  assert.equal(project('tsconfig.tooling.json').compilerOptions.isolatedModules, true)
   assert.equal(base.module, 'ESNext')
   assert.equal(base.resolveJsonModule, true)
   assert.equal(base.moduleResolution, 'bundler')

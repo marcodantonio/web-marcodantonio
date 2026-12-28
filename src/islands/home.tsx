@@ -1,5 +1,5 @@
 import SiteContent from '@/components/site-content'
-import SiteShell from '@/components/site-shell'
+import SiteShell from '@/layouts/site-shell'
 import { PortfolioImages, type PortfolioProps } from '@/contexts/portfolio-images'
 import { homePath } from '@/lib/locale'
 

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { requestSignal, requestWithTimeout, requireOk } from '../src/lib/http-client'
+import { compactError, envelopeError, flatError } from '../worker/lib/http-adapters'
+import { decodeHttpError, readHttpError, requestSignal, requestWithTimeout, requireOk } from '../src/lib/http-client'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -99,4 +100,43 @@ it('leaves successful responses untouched and reads error details only on failur
   expect(failed.bodyUsed).toBe(false)
   await expect(requireOk(failed, message)).rejects.toThrow('unavailable')
   expect(message).toHaveBeenCalledTimes(1)
+})
+
+it('decodes the three Worker error bodies without exposing transport metadata', () => {
+  const compact = compactError(403, 'no_consent')
+  const flat = flatError(429, 'limit', 'Wait', 'r1', { internal: true })
+  const envelope = envelopeError(400, 'invalid', 'Invalid', null)
+
+  expect(decodeHttpError(compact.body)).toStrictEqual({ code: 'no_consent', message: 'Forbidden.' })
+  expect(decodeHttpError({ error: 'no_consent' })).toStrictEqual({ code: 'no_consent', compact: true })
+  expect(decodeHttpError(flat.body)).toStrictEqual({ code: 'limit', message: 'Wait' })
+  expect(decodeHttpError(envelope.body)).toStrictEqual({ code: 'invalid', message: 'Invalid' })
+})
+
+it('preserves partial diagnostics and rejects malformed envelopes and unrelated values', () => {
+  expect(decodeHttpError({ error: 'only text' })).toStrictEqual({ message: 'only text' })
+  expect(decodeHttpError({ error: '', code: ' limit ' })).toStrictEqual({ code: 'limit', message: '' })
+  expect(decodeHttpError({ error: false, code: 'limit' })).toStrictEqual({ code: 'limit' })
+  expect(decodeHttpError({ error: { message: 'Invalid' } })).toStrictEqual({ message: 'Invalid' })
+
+  for (const body of [null, [], 'invalid', {}, { error: { code: 4, message: 'Invalid' } }, { error: [] }]) {
+    expect(decodeHttpError(body)).toBeNull()
+  }
+})
+
+it('reads a Fetch error once and lets consumers recover from unreadable bodies', async () => {
+  const response = Response.json(envelopeError(400, 'invalid', 'Invalid').body, { status: 400 })
+
+  await expect(readHttpError(response)).resolves.toStrictEqual({ code: 'invalid', message: 'Invalid' })
+  expect(response.bodyUsed).toBe(true)
+  await expect(readHttpError(response)).resolves.toBeNull()
+  await expect(readHttpError(new Response('offline', { status: 503 }))).resolves.toBeNull()
+})
+
+it('prefers the common wire fields over legacy aliases without requiring the aliases', () => {
+  const fields = { code: 'invalid', message: 'Invalid' }
+
+  expect(decodeHttpError(fields)).toStrictEqual(fields)
+  expect(decodeHttpError({ ...fields, error: 'old' })).toStrictEqual(fields)
+  expect(decodeHttpError({ ...fields, error: { code: 'old', message: 'Old' } })).toStrictEqual(fields)
 })
