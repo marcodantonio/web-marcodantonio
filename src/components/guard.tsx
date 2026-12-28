@@ -1,7 +1,7 @@
 /** Lazy Turnstile check for the chat and the contact form. */
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { useTheme } from '@/contexts/theme-context'
-import { createTurnstile } from '@/lib/turnstile'
+import { createTurnstile, type TurnstileAction } from '@/lib/turnstile'
 
 export type GuardHandle = {
   /** Loads the check early, for example when a form gets focus. */
@@ -11,11 +11,11 @@ export type GuardHandle = {
 }
 
 /** A change of theme replaces the widget and releases the previous one. */
-export default function Guard({ id, ref }: { id: string; ref: Ref<GuardHandle> }) {
+export default function Guard({ id, action, ref }: { id: string; action: TurnstileAction; ref: Ref<GuardHandle> }) {
   const { theme } = useTheme()
   const [mounted, setMounted] = useState(false)
   const container = useRef<HTMLDivElement>(null)
-  const widget = useMemo(() => createTurnstile(theme), [theme])
+  const widget = useMemo(() => createTurnstile(theme, action), [theme, action])
 
   useEffect(() => {
     if (!mounted || !container.current) {

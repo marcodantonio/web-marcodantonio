@@ -22,7 +22,7 @@
 | `path.tsx`       | Work and studies on one timeline. It shows everything that runs at the date of the gate, which the scroll or the pointer moves. |
 | `skills.tsx`     | Skills by category, linked both ways to the canvas.                                                                             |
 | `ask.tsx`        | The personAI chat announces each reply in a live log while the waiting dots fade out.                                           |
-| `contact.tsx`    | Email form and social links. Sonner shows the result in the current language and theme. An error keeps the draft.               |
+| `contact.tsx`    | Email form and social links. A native toast announces the result in the current language. Errors keep the draft.                |
 
 A chapter is a `section` with `data-chapter`. Its text sits in `data-part="sheet"`: one column on desktop, on the side that `data-side` names, and a sheet over the canvas below 900px. An element with `data-group={n}` lights part `n` of the shape when it is near the middle of the screen or hovered. `data-skill={n}` links a list entry to its part on the canvas. The engine adds `data-lit` when it is in focus.
 

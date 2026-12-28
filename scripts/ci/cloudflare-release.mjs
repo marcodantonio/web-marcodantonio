@@ -2,7 +2,7 @@
 /** @typedef {{production:()=>Database, staging?:()=>Database}} Targets */
 
 /** @param {Database} database */
-function checked(database) {
+export function checkedDatabase(database) {
   if (
     typeof database?.name !== 'string' ||
     !/^[A-Za-z0-9_-]{1,64}$/u.test(database.name) ||
@@ -20,16 +20,16 @@ function checked(database) {
  */
 export function preflight(targets, target) {
   if (target === 'production') {
-    return checked(targets.production())
+    return checkedDatabase(targets.production())
   }
 
   if (target !== 'staging' || !targets.staging) {
     throw new Error('Unsupported D1 target')
   }
 
-  const database = checked(targets.staging())
+  const database = checkedDatabase(targets.staging())
 
-  if (database.id.toLowerCase() === checked(targets.production()).id.toLowerCase()) {
+  if (database.id.toLowerCase() === checkedDatabase(targets.production()).id.toLowerCase()) {
     throw new Error('Staging and production must use distinct D1 databases')
   }
 

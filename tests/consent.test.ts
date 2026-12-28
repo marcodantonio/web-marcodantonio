@@ -1,6 +1,6 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import Consent from '../src/components/consent'
+import Consent, { ConsentPanel } from '../src/components/consent'
 import { dictionary } from '../src/i18n'
 import { forgetVisits, startTracking } from '../src/lib/track'
 
@@ -60,7 +60,7 @@ test.each([
   ['', 0],
 ] as const)('refusal before the delayed read revokes only an existing yes (%s)', (cookie, deletions) => {
   vi.stubGlobal('document', Object.assign(new EventTarget(), { cookie }))
-  const refuse = findAction(Consent(), dictionary.it.consent.no)
+  const refuse = findAction(ConsentPanel(Consent().props), dictionary.it.consent.no)
   expect(refuse).toBeDefined()
   vi.advanceTimersByTime(1199)
   refuse?.()
@@ -81,7 +81,7 @@ test('a refusal stays effective when the browser keeps the old cookie', () => {
       set: vi.fn(),
     })
   )
-  const refuse = findAction(Consent(), dictionary.it.consent.no)
+  const refuse = findAction(ConsentPanel(Consent().props), dictionary.it.consent.no)
   vi.advanceTimersByTime(1200)
   refuse?.()
   window.dispatchEvent(new Event('focus'))
@@ -96,7 +96,7 @@ test('a remote refusal releases the tracker and a new local yes starts it exactl
   const stop = vi.fn()
   vi.mocked(startTracking).mockReturnValue(stop)
   vi.stubGlobal('document', Object.assign(new EventTarget(), { cookie: 'consent=yes' }))
-  const accept = findAction(Consent(), dictionary.it.consent.yes)
+  const accept = findAction(ConsentPanel(Consent().props), dictionary.it.consent.yes)
   vi.advanceTimersByTime(1200)
   expect(startTracking).toHaveBeenCalledOnce()
   document.cookie = 'consent=no'

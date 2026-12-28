@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Camera, X } from 'lucide-react'
+import { Camera, X } from '@/components/ui/icons'
 import Modal from '@/features/explore/modal'
 import { useLanguage } from '@/contexts/language-context'
 

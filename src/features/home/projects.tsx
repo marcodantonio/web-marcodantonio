@@ -1,119 +1,111 @@
-import { useEffect, useRef, useState } from 'react'
-import TasteDemo from '@/features/home/taste-demo'
-import ElasticTitle from '@/features/stage/elastic-title'
+import { Fragment, useLayoutEffect, useRef } from 'react'
+import { preinit } from 'react-dom'
 import { useLanguage } from '@/contexts/language-context'
-import { projectTags } from '@/site'
-import { subscribeScroll } from '@/lib/scroll-signal'
-import { type Side, TEXT_SIDE } from '@/features/stage/lib/palette'
+import { usePortfolioImages } from '@/contexts/portfolio-images'
+import { bindTaste, type TasteSelection } from '@/features/home/taste-demo'
+import ElasticTitle from '@/features/stage/elastic-title'
+import { TEXT_SIDE } from '@/features/stage/lib/palette'
 import { stageSignal } from '@/features/stage/lib/signal'
+import { REDUCED_MOTION } from '@/lib/motion'
+import { subscribeScroll } from '@/lib/scroll-signal'
+import motionStyles from '@/styles/interface-motion.css?url&no-inline'
 
-/** The project whose world follows the taste of the visitor. */
-const TASTE = 3
+/** Pinned worlds take equal scroll distances. Listed worlds follow the closest text. */
+function currentProject(section: HTMLElement, items: HTMLElement[], pinned: boolean) {
+  if (pinned) {
+    const box = section.getBoundingClientRect()
+    const at = -box.top / Math.max(1, box.height - window.innerHeight)
 
-/** Each project puts its text on the other side. The engine turns the worlds in the same order. */
-const sideOf = (index: number): Side => (index % 2 ? 'left' : TEXT_SIDE.projects)
-
-/** One small world for each project. Scrolling or the list below changes the world. */
-export default function Projects() {
-  const { lang, t } = useLanguage()
-  const sectionRef = useRef<HTMLElement>(null)
-  const listRef = useRef<HTMLOListElement>(null)
-  const [active, setActive] = useState(0)
-  const count = t.projects.items.length
-
-  useEffect(
-    () =>
-      subscribeScroll(() => {
-        const section = sectionRef.current
-        const list = listRef.current
-
-        if (!section || !list) {
-          return
-        }
-
-        if (getComputedStyle(list.firstElementChild!).position === 'absolute') {
-          const box = section.getBoundingClientRect()
-          const at = -box.top / Math.max(1, box.height - window.innerHeight)
-
-          setActive(Math.min(count - 1, Math.max(0, Math.floor(at * count))))
-
-          return
-        }
-
-        // The world changes halfway between two texts, also when one text is much longer.
-        const middle = window.innerHeight / 2
-        const gaps = Array.from(list.children, (node) => {
-          const box = node.getBoundingClientRect()
-
-          return Math.max(box.top - middle, middle - box.bottom, 0)
-        })
-
-        setActive(gaps.indexOf(Math.min(...gaps)))
-      }),
-    [count]
-  )
-
-  useEffect(() => {
-    stageSignal.project = active
-  }, [active])
-
-  const visit = (index: number) => {
-    // The page moves at once, so only one world flies in.
-    const section = sectionRef.current!
-    const top = section.getBoundingClientRect().top + window.scrollY
-
-    window.scrollTo({
-      top: top + ((index + 0.5) / count) * (section.offsetHeight - window.innerHeight),
-      behavior: 'instant',
-    })
+    return Math.min(items.length - 1, Math.max(0, Math.floor(at * items.length)))
   }
+
+  const middle = window.innerHeight / 2
+  const gaps = items.map((item) => {
+    const box = item.getBoundingClientRect()
+
+    return Math.max(box.top - middle, middle - box.bottom, 0)
+  })
+
+  return gaps.indexOf(Math.min(...gaps))
+}
+
+/** Bind only the currently mounted translation, including after a return from Explore. */
+function bindProjects(section: HTMLElement, selection: TasteSelection) {
+  const pin = section.querySelector<HTMLElement>('[data-part="pin"]')!
+  const items = Array.from(pin.querySelectorAll<HTMLElement>('[data-part="project"]'))
+  const stops = pin.querySelectorAll<HTMLButtonElement>('[data-part="stops"] button')
+  const demo = pin.querySelector<HTMLElement>('[data-part="taste"]')!
+  const taste = bindTaste(demo, selection)
+  const events = new AbortController()
+  let active = -1
+
+  for (const [index, button] of stops.entries()) {
+    const visit = () => {
+      const top = section.getBoundingClientRect().top + window.scrollY
+
+      window.scrollTo({
+        top: top + ((index + 0.5) / items.length) * (section.offsetHeight - window.innerHeight),
+        behavior: 'instant',
+      })
+    }
+
+    button.addEventListener('click', visit, { signal: events.signal })
+  }
+
+  let wasPinned: boolean | undefined
+  function sync() {
+    const pinned = getComputedStyle(items[0]!).position === 'absolute'
+    const next = currentProject(section, items, pinned)
+
+    if (active === next && pinned === wasPinned) {
+      return
+    }
+
+    wasPinned = pinned
+    active = next
+    stageSignal.project = active
+    pin.dataset.side = items[active]!.dataset.side!
+
+    for (const [index, item] of items.entries()) {
+      item.dataset.state = index === active ? 'active' : index < active ? 'past' : 'next'
+      const button = stops[index]!
+
+      if (index === active) {
+        button.setAttribute('aria-current', 'step')
+      } else {
+        button.removeAttribute('aria-current')
+      }
+    }
+
+    taste.setLive(items[active]!.contains(demo), pinned)
+  }
+
+  window.matchMedia(REDUCED_MOTION).addEventListener('change', sync, { signal: events.signal })
+  const unsubscribe = subscribeScroll(sync)
+
+  return () => {
+    unsubscribe()
+    events.abort()
+    taste.dispose()
+  }
+}
+
+/** Keep the elastic heading in the shared scene and the project content in Astro. */
+export default function Projects() {
+  preinit(motionStyles, { as: 'style' })
+  const { lang, t } = useLanguage()
+  const { projectsIt, projectsEn } = usePortfolioImages()
+  const sectionRef = useRef<HTMLElement>(null)
+
+  // The translated slot remounts, but the visitor's selection belongs to the project.
+  const selection = useRef<TasteSelection>({ liked: [0], touched: false })
+  useLayoutEffect(() => bindProjects(sectionRef.current!, selection.current), [lang])
 
   return (
     <section ref={sectionRef} data-chapter="projects" id="projects" aria-labelledby="projects-title">
-      <div data-part="pin" data-side={sideOf(active)}>
+      <div data-part="pin" data-side={TEXT_SIDE.projects}>
         <ElasticTitle id="projects-title" text={t.projects.title} />
-        <ol ref={listRef} data-part="projects">
-          {t.projects.items.map((project, index) => {
-            const state = index === active ? 'active' : index < active ? 'past' : 'next'
-
-            return (
-              <li key={index} data-part="project" data-state={state} data-side={sideOf(index)}>
-                <h3>{project.title}</h3>
-                <div key={lang} data-part="copy">
-                  <p>{project.description}</p>
-                  {index === TASTE ? (
-                    <TasteDemo live={state === 'active'} />
-                  ) : (
-                    <dl>
-                      <dt>{t.projects.role}</dt>
-                      <dd>{project.role}</dd>
-                      <dt>{t.projects.output}</dt>
-                      <dd>{project.output}</dd>
-                    </dl>
-                  )}
-                </div>
-                <ul data-part="tags">
-                  {projectTags[index]?.map((tag) => (
-                    <li key={tag}>{tag}</li>
-                  ))}
-                </ul>
-              </li>
-            )
-          })}
-        </ol>
-        <nav data-part="stops" aria-label={t.projects.title}>
-          {t.projects.items.map(({ short }, index) => (
-            <button
-              key={index}
-              type="button"
-              aria-label={short}
-              aria-current={index === active ? 'step' : undefined}
-              onClick={() => visit(index)}
-            >
-              <span>{short}</span>
-            </button>
-          ))}
-        </nav>
+        <Fragment key={lang}>{lang === 'it' ? projectsIt : projectsEn}</Fragment>
       </div>
     </section>
   )

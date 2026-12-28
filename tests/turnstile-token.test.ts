@@ -1,5 +1,4 @@
-import { mock } from 'node:test'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { turnstileEvents } from '../src/lib/turnstile-script'
 import { normalizeTurnstileToken } from '../src/lib/turnstile-token'
 
@@ -13,8 +12,8 @@ it('Siteverify accepts only nonempty strings up to 2048 characters', () => {
 })
 
 it('explicit checks reject invalid answers and require manual retry', () => {
-  const publish = mock.fn((token: string) => token)
-  const fail = mock.fn()
+  const publish = vi.fn((token: string) => token)
+  const fail = vi.fn()
   const events = turnstileEvents(publish, fail)
   expect(events).toMatchObject({ retry: 'never', 'refresh-expired': 'never', 'refresh-timeout': 'never' })
   events.callback('  ')
@@ -22,8 +21,8 @@ it('explicit checks reject invalid answers and require manual retry', () => {
   events['error-callback']()
   events['expired-callback']()
   events['timeout-callback']()
-  expect(fail.mock.callCount()).toBe(5)
-  expect(publish.mock.callCount()).toBe(0)
+  expect(fail).toHaveBeenCalledTimes(5)
+  expect(publish).not.toHaveBeenCalled()
   events.callback(' proof ')
-  expect(publish.mock.calls.map(({ arguments: args }) => args)).toEqual([['proof']])
+  expect(publish).toHaveBeenCalledExactlyOnceWith('proof')
 })

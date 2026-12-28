@@ -1,8 +1,12 @@
 ---
-import AgentDocs from "@/islands/agent-docs";
-import Document from "@/layouts/document.astro";
-import { agentDiscoveryLinks } from "@/lib/agent-discovery";
-import { absoluteUrl } from "@/site";
+import AgentDocs from '@/features/agent-docs/agent-docs.astro'
+import StaticPage from '@/layouts/static-page.astro'
+import Document from '@/layouts/document.astro'
+import { agentDiscoveryLinks } from '@/lib/agent-discovery'
+import { absoluteUrl } from '@/site'
+
+/** Generate the page at build time, including on the Worker target. */
+export const prerender = true
 ---
 
 <Document
@@ -11,5 +15,7 @@ import { absoluteUrl } from "@/site";
   description="Addresses and browser tools that AI agents can use on the portfolio of Marco D'Antonio."
   canonical={absoluteUrl(agentDiscoveryLinks.serviceDoc)}
 >
-  <AgentDocs client:load />
+  <StaticPage lang="en">
+    <AgentDocs />
+  </StaticPage>
 </Document>

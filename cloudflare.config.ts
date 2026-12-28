@@ -1,7 +1,9 @@
-import { bindings, defineConfig, exports } from 'cf/config'
+import process from 'node:process'
+import { bindings, defineConfig, exports, triggers } from 'cf/config'
 import { hosts } from './worker/lib/hosts.ts'
 
 const NAME = 'web-portfolio'
+const contactSender = 'contact@marcodantonio.it'
 
 export default defineConfig({
   worker: {
@@ -10,6 +12,7 @@ export default defineConfig({
     compatibilityDate: '2026-12-01',
     compatibilityFlags: ['nodejs_compat', 'fetch_redirect_error'],
     domains: hosts,
+    triggers: [triggers.scheduled({ schedule: '17 3 * * *' })],
     workersDev: false,
     previewUrls: false,
     observability: { enabled: false },
@@ -20,6 +23,11 @@ export default defineConfig({
     },
     exports: { Crowd: exports.durableObject({ storage: 'sqlite' }) },
     env: {
+      ...(process.env.DEV_INBOX_LAUNCH === '1' && {
+        MAIL_INBOX_DEV: bindings.text('1'),
+        SMTP_RELAY_URL: bindings.text('http://127.0.0.1:8027/send-email'),
+        ...(process.env.RELAY_TOKEN && { SMTP_RELAY_TOKEN: bindings.text(process.env.RELAY_TOKEN) }),
+      }),
       ASSETS: bindings.assets(),
       // The chat.
       AI: bindings.ai(),
@@ -27,7 +35,13 @@ export default defineConfig({
       VISITS: bindings.d1({ name: 'db-prod-marcodantonio', id: '9b5be4e6-4646-4caf-9866-edd6d8c27365' }),
       // The visitors who are on the map now. It saves nothing.
       CROWD: bindings.durableObject({ worker: NAME, exportName: 'Crowd' }),
-      RESEND_API_KEY: bindings.secret(),
+      CONTACT_FROM_EMAIL: bindings.text(contactSender),
+      EMAIL: bindings.sendEmail({
+        allowedSenderAddresses: [contactSender],
+        destinationAddress: 'me@marcodantonio.it',
+      }),
+      PUBLIC_RATE_LIMIT: bindings.rateLimit({ namespace: '3101', simple: { limit: 120, period: 60 } }),
+      CONTACT_RATE_LIMIT: bindings.rateLimit({ namespace: '3102', simple: { limit: 3, period: 60 } }),
       TURNSTILE_SECRET_KEY: bindings.secret(),
     },
   },

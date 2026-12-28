@@ -55,6 +55,13 @@ test('checks the bindings used by the published Worker', () => {
   for (const change of [
     { ASSETS: undefined },
     { AI: undefined },
+    { EMAIL: undefined },
+    { EMAIL: { ...worker.env.EMAIL, allowedSenderAddresses: ['other@example.test'] } },
+    { EMAIL: { ...worker.env.EMAIL, destinationAddress: 'other@example.test' } },
+    { CONTACT_FROM_EMAIL: undefined },
+    { MAIL_INBOX_DEV: { type: 'text', value: '1' } },
+    { PUBLIC_RATE_LIMIT: undefined },
+    { CONTACT_RATE_LIMIT: undefined },
     { CROWD: { type: 'durable-object', exportName: 'Missing' } },
   ]) {
     const env = { ...worker.env, ...change }

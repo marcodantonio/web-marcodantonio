@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { X } from '@/components/ui/icons'
 import { useLanguage } from '@/contexts/language-context'
 
 type DrawerProps = { id: string; title: string; children: ReactNode }

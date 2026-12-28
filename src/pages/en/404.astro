@@ -2,6 +2,9 @@
 import Missing from '@/islands/missing'
 import Document from '@/layouts/document.astro'
 import { getMissingHead } from '@/lib/seo'
+
+/** Generate the page at build time, including on the Worker target. */
+export const prerender = true
 ---
 
 <Document lang="en" {...getMissingHead('en')}>

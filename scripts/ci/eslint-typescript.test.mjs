@@ -11,6 +11,9 @@ test('typed lint and import resolution use the same projects', async () => {
     'worker/index.ts',
     'src/index.ts',
     'playwright.config.ts',
+    'config/local-chrome.ts',
+    'config/browser-project.ts',
+    'tests/dom/toast-host.browser.test.ts',
     'tests/e2e/axe.ts',
     'tests/api.test.ts',
   ]) {
@@ -28,13 +31,7 @@ test('bundled projects inherit the same resolution and strict checks', () => {
   assert.equal(base.moduleResolution, 'bundler')
   assert.equal(base.forceConsistentCasingInFileNames, true)
 
-  for (const file of [
-    'tsconfig.json',
-    'tsconfig.cloudflare.json',
-    'tsconfig.node.json',
-    'tsconfig.app.json',
-    'tsconfig.worker.json',
-  ].filter(existsSync)) {
+  for (const file of ['tsconfig.json', 'tsconfig.node.json', 'tsconfig.worker.json'].filter(existsSync)) {
     const { options, errors } = ts.getParsedCommandLineOfConfigFile(
       file,
       {},

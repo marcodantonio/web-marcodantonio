@@ -27,17 +27,22 @@ for (const lang of ['it', 'en'] as const) {
     page.on('request', (request) => {
       const { pathname } = new URL(request.url())
 
-      if (pathname.includes('/anybody-') && pathname.endsWith('.woff2')) {
+      if (pathname.endsWith('.woff2')) {
         fonts.push(pathname)
       }
     })
     await open(page, homePath(lang))
     await expect(page.locator('html')).toHaveAttribute('data-stage', 'on')
-    expect(fonts).toEqual([expect.stringContaining('/anybody-latin-standard-normal.')])
-    const ready = await page.evaluate(
-      (word) => document.fonts.check('900 100px "Anybody Variable"', word),
-      dictionary[lang].stage.word
-    )
+    const preload = page.locator('link[rel="preload"][data-font="--site-display"]')
+    const source = await preload.evaluate((element: HTMLLinkElement) => new URL(element.href).pathname)
+    expect(fonts.filter((path) => path === source)).toHaveLength(1)
+    const ready = await page.evaluate(async (word) => {
+      const family = getComputedStyle(document.documentElement).getPropertyValue('--site-display').trim()
+      const font = '900 100px ' + family
+      const matches = await document.fonts.load(font, word)
+
+      return family.includes('Anybody') && matches.length === 1 && document.fonts.check(font, word)
+    }, dictionary[lang].stage.word)
 
     expect(ready).toBe(true)
   })

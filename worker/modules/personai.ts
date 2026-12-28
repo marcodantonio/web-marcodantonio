@@ -1,5 +1,6 @@
 import { logFailure } from '../lib/safe-log'
 import { failure, json } from '../lib/http-response'
+import { limitFailure } from '../lib/rate-limit'
 import { readJsonObject } from '../lib/bounded-input'
 import { dictionary, type ErrorCode, isLang, type Lang } from '@/i18n'
 import { projectTags, siteProfile, skillGroups, socialLinks } from '@/site'
@@ -186,7 +187,7 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
     })
 
     if (!allowed) {
-      return refuse('limit', 429, { 'Retry-After': String(retryAfterSeconds) })
+      return limitFailure(retryAfterSeconds)
     }
 
     const body = await readJsonObject(request, 32 * 1024)
@@ -197,7 +198,7 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
 
     const { question, lang, turnstileToken } = body
 
-    if (!(await verifyTurnstile(turnstileToken, env))) {
+    if (!(await verifyTurnstile(turnstileToken, env, request, 'personai'))) {
       return refuse('security', 403)
     }
 

@@ -1,64 +1,75 @@
+import { z } from 'astro/zod'
 import { contactMail } from './mail-templates'
+import { failure, json } from '../lib/http-response'
 import { logFailure } from '../lib/safe-log'
-import { submitMail } from './mail-contract'
+import { rateLimitKey } from '../lib/rate-limit-decision'
+import { bindingFailure, limitFailure } from '../lib/rate-limit'
+import { localInbox, mailDeliveryConfirmed, prepareMailDelivery, type InboxEnv } from './mail-contract'
 import type { ErrorCode } from '@/i18n'
 import { siteProfile } from '@/site'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
 import { verifyTurnstile } from '../lib/turnstile'
-import { validateString } from '../lib/validate'
+import { contactFingerprint, contactValue, validContactEmail, validContactMessage } from '@/lib/contact-form'
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const refuse = (error: ErrorCode, status: number) => Response.json({ error }, { status })
+const contactSchema = z.object({
+  submissionId: z.string().uuid(),
+  senderEmail: z.string().refine(validContactEmail),
+  message: z.string().refine(validContactMessage),
+})
+const refuse: (error: ErrorCode, status: number) => Response = failure
 
-async function sendViaResend(env: Env, senderEmail: string, message: string): Promise<boolean> {
-  const key = env.RESEND_API_KEY?.trim()
+async function deliverContact(env: Env & InboxEnv, url: URL, fields: z.infer<typeof contactSchema>) {
+  const { submissionId, senderEmail, message } = fields
+  const local = !import.meta.env.PROD && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
+  const inbox = localInbox(env, local)
+  const email = env.CONTACT_FROM_EMAIL?.trim()
 
-  if (!key) {
-    return false
+  if (!email || (!inbox && !env.EMAIL)) {
+    return 'failed' as const
   }
 
-  const letter = {
-    from: env.CONTACT_FROM_EMAIL ?? 'Portfolio Contact <onboarding@resend.dev>',
-    to: siteProfile.email,
-    reply_to: senderEmail,
-    ...contactMail(senderEmail, message),
+  const from = { name: 'Portfolio Contact', email }
+  const content = contactMail(senderEmail, message)
+  const deliver = prepareMailDelivery(
+    { from, to: siteProfile.email, replyTo: senderEmail, ...content },
+    { inbox, binding: env.EMAIL }
+  )
+  const db = env.VISITS
+  const fingerprint = await contactFingerprint(senderEmail, message, submissionId)
+  const claim = await db
+    .prepare('INSERT INTO contact_delivery (submission_id, fingerprint) VALUES (?, ?) ON CONFLICT DO NOTHING')
+    .bind(submissionId, fingerprint)
+    .run()
+
+  if (claim.meta.changes !== 1) {
+    const prior = await db
+      .prepare('SELECT fingerprint, accepted FROM contact_delivery WHERE submission_id = ?')
+      .bind(submissionId)
+      .first<{ fingerprint: string; accepted: number }>()
+
+    if (prior && prior.fingerprint !== fingerprint) {
+      return 'invalid' as const
+    }
+
+    return prior?.accepted === 1 ? undefined : ('uncertain' as const)
   }
 
-  const result = await submitMail(letter, {
-    mode: 'resend',
-    send: async (payload) => {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        redirect: 'manual',
-        signal: AbortSignal.timeout(10_000),
-        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
+  // A crash or missing receipt leaves the claim closed to any further send.
+  const result = await deliver()
 
-      if (!response.ok || !response.body) {
-        await response.body?.cancel()
+  if (result.status === 'rejected') {
+    await db.prepare('DELETE FROM contact_delivery WHERE submission_id = ?').bind(submissionId).run()
 
-        return null
-      }
+    return 'failed' as const
+  }
 
-      // Resend acknowledges a send with a small JSON object. Bound even chunked responses.
-      const bytes = new Uint8Array(16 * 1024)
-      let size = 0
+  if (!mailDeliveryConfirmed(result, inbox)) {
+    return 'uncertain' as const
+  }
 
-      for await (const chunk of response.body) {
-        if (size + chunk.byteLength > bytes.length) {
-          return null
-        }
+  await db.prepare('UPDATE contact_delivery SET accepted = 1 WHERE submission_id = ?').bind(submissionId).run()
 
-        bytes.set(chunk, size)
-        size += chunk.byteLength
-      }
-
-      return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size))) as unknown
-    },
-  })
-
-  return result.status === 'accepted'
+  return undefined
 }
 
 /** Sends the contact form. A refusal carries an error code, and the page shows the text in its language. */
@@ -69,30 +80,46 @@ export async function sendContact(request: Request, env: Env): Promise<Response>
     return refuse('security', 403)
   }
 
-  if (!consumeRateLimit(`contact:${getClientFingerprint(headers)}`, { limit: 3, windowMs: 15 * 60 * 1000 }).allowed) {
-    return refuse('limit', 429)
+  const key = rateLimitKey(getClientFingerprint(headers), 'contact')
+  const limited = await bindingFailure(env.CONTACT_RATE_LIMIT, key)
+
+  if (limited) {
+    return limited
+  }
+
+  const { allowed, retryAfterSeconds } = consumeRateLimit(key, { limit: 3, windowMs: 15 * 60 * 1000 })
+
+  if (!allowed) {
+    return limitFailure(retryAfterSeconds)
   }
 
   const form = await request.formData().catch(() => new FormData())
 
-  if (!(await verifyTurnstile(form.get('cf-turnstile-response'), env))) {
+  if (!(await verifyTurnstile(contactValue(form, 'cf-turnstile-response'), env, request, 'contact'))) {
     return refuse('security', 403)
   }
 
-  const senderEmail = form.get('senderEmail')
-  const message = form.get('message')
+  const fields = contactSchema.safeParse({
+    submissionId: contactValue(form, 'submissionId'),
+    senderEmail: contactValue(form, 'senderEmail'),
+    message: contactValue(form, 'message'),
+  })
 
-  if (!validateString(senderEmail, 500) || !EMAIL_RE.test(senderEmail) || !validateString(message, 5000)) {
+  if (!fields.success) {
     return refuse('invalid', 400)
   }
 
-  const accepted = await sendViaResend(env, senderEmail, message).catch(() => false)
+  const error = await deliverContact(env, new URL(request.url), fields.data).catch(() => 'uncertain' as const)
 
-  if (!accepted) {
-    logFailure('contact: delivery failed')
-
-    return refuse('failed', 502)
+  if (error === 'invalid') {
+    return refuse(error, 400)
   }
 
-  return Response.json({})
+  if (error) {
+    logFailure('contact: delivery failed')
+
+    return refuse(error, 502)
+  }
+
+  return json({})
 }

@@ -94,17 +94,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await audit(page)
       })
 
-      test(`${lang} contact shows a Sonner alert and keeps the draft on timeout`, async ({ page }) => {
+      test(`${lang} contact shows a localized alert and keeps the draft on timeout`, async ({ page }) => {
         await page.clock.install()
         const { email, message, send } = await fillContact(page, lang)
-        const feedback = page.getByRole('region', { name: t.nav.contact })
-        await expect(feedback).toHaveAttribute('aria-live', 'polite')
         await send.click()
         await expect(page.getByRole('button', { name: t.contact.sending, exact: true })).toBeDisabled()
         // Pass the guard's 15-second load limit without ever obtaining a token.
         await page.clock.fastForward(16_000)
-        const toast = feedback.locator('[data-sonner-toast][data-type="error"]')
-        await expect(feedback.getByRole('list')).toHaveAttribute('data-sonner-theme', colorScheme)
+        const feedback = page.locator('[data-part="toast-host"]')
+        const toast = feedback.getByRole('alert')
+        await expect(feedback).toHaveAccessibleName(lang === 'it' ? 'Notifiche' : 'Notifications')
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
         await expect(toast).toBeVisible()
         await expect(toast).toHaveText(t.errors.security)
         await expect(toast).toBeInViewport()

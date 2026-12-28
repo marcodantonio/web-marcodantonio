@@ -1,0 +1,23 @@
+---
+interface Props {
+  items: readonly { name: string; href?: string | undefined; text: string }[]
+}
+const { items } = Astro.props
+---
+
+<dl>
+  {items.map(({ name, href, text }) => (
+    <div data-part="fact">
+      <dt>
+        {href ? (
+          <a href={href}>
+            <code>{name}</code>
+          </a>
+        ) : (
+          <code>{name}</code>
+        )}
+      </dt>
+      <dd>{text}</dd>
+    </div>
+  ))}
+</dl>

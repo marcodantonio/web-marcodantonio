@@ -1,5 +1,5 @@
 import ts from 'typescript'
-import { literal, optionsOf, syntax } from './outbound-fetch-ast.mjs'
+import { importedFrom, literal, optionsOf, syntax } from './outbound-fetch-ast.mjs'
 
 /** @typedef {import('./outbound-fetch-ast.mjs').Resolve} Resolve */
 
@@ -90,22 +90,6 @@ export function approvedSiteverifyBuilder(tree) {
     syntax(value.whenFalse) ===
       '{ secret, response, remoteip: format.remoteip, idempotency_key: format.idempotency_key }' &&
     approvedReturn(json, false)
-  )
-}
-
-/** @param {ts.Node} node @param {Resolve} resolve @param {string} name @param {string} module */
-export function importedFrom(node, resolve, name, module) {
-  const binding = resolve(node)
-
-  return (
-    ts.isIdentifier(node) &&
-    node.text === name &&
-    !!binding &&
-    ts.isImportSpecifier(binding) &&
-    !binding.propertyName &&
-    !binding.isTypeOnly &&
-    !binding.parent.parent.isTypeOnly &&
-    literal(binding.parent.parent.parent.moduleSpecifier) === module
   )
 }
 

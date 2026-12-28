@@ -12,3 +12,14 @@ test('checks declared and streamed sizes independently, accepting exactly the by
     expect(limit.accept(new Uint8Array(1))).toBe(false)
   }
 })
+
+test('counts only the bytes in each view and keeps a rejected stream over budget', () => {
+  const bytes = new TextEncoder().encode('a€b')
+  const limit = inputLimit(3, 3)
+
+  expect(limit.oversized).toBe(false)
+  expect(limit.accept(bytes.subarray(1, 4))).toBe(true)
+  expect(limit.accept(bytes.subarray(4))).toBe(false)
+  expect(limit.accept(bytes.subarray(0, 0))).toBe(false)
+  expect(inputLimit(3, 4).oversized).toBe(true)
+})

@@ -1,26 +1,26 @@
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { toast, Toaster } from 'sonner'
-import { afterEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { showToast } from '../src/components/ui/toast-host'
 import { notify } from '../src/lib/toast-feedback'
 
-afterEach(() => {
-  toast.dismiss()
+vi.mock('../src/components/ui/toast-host', () => ({ showToast: vi.fn() }))
+
+beforeEach(() => {
+  vi.clearAllMocks()
 })
 
-test('Sonner provides a single live region for announcements', () => {
-  const markup = renderToStaticMarkup(createElement(Toaster))
-  expect(markup.match(/aria-live="polite"/g)).toHaveLength(1)
-})
-
-test.each(['success', 'info', 'error'] as const)('delivers one localized %s notification', (kind) => {
-  const message = '\u00c8 pronto <a> & \u5b8c\u4e86'
-  notify(kind, message)
-  expect(toast.getToasts()).toMatchObject([{ type: kind, title: message }])
+test.each([
+  ['success', 'status'],
+  ['info', 'status'],
+  ['error', 'alert'],
+] as const)('delivers one localized %s notification', (kind, role) => {
+  const message = '  È pronto <a> & 完了  '
+  const result = notify(kind, message)
+  expect(result).toEqual({ kind, message, role })
+  expect(showToast).toHaveBeenCalledExactlyOnceWith(result)
 })
 
 test('blank updates never create empty notifications', () => {
   notify('info', '')
   notify('error', '  ')
-  expect(toast.getToasts()).toHaveLength(0)
+  expect(showToast).not.toHaveBeenCalled()
 })

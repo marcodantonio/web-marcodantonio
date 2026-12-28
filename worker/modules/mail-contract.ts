@@ -1,6 +1,8 @@
+import { inboxUrl } from '../lib/inbox-site.ts'
+
 type MailTransport<Message> =
   | { mode: 'local'; capture: (message: Message) => unknown }
-  | { mode: 'cloudflare' | 'resend'; send: (message: Message) => Promise<unknown> }
+  | { mode: 'cloudflare'; send: (message: Message) => Promise<unknown> }
 
 /** Only a provider receipt proves acceptance. Keep transport errors available to the caller's retry policy. */
 export async function submitMail<Message extends { subject: string }>(
@@ -13,15 +15,75 @@ export async function submitMail<Message extends { subject: string }>(
     return { status: 'simulated' } as const
   }
 
+  if (transport.mode !== 'cloudflare') {
+    throw new Error('Unsupported mail transport')
+  }
+
   const response = await transport.send(message)
-  const field = transport.mode === 'cloudflare' ? 'messageId' : 'id'
-  const messageId: unknown = response && typeof response === 'object' ? Reflect.get(response, field) : undefined
+  const messageId = response && typeof response === 'object' && 'messageId' in response ? response.messageId : undefined
 
   if (typeof messageId !== 'string' || !messageId.trim()) {
     return { status: 'uncertain' } as const
   }
 
   return { status: 'accepted', messageId } as const
+}
+
+/** Only a definite rejection can release an existing intent for another attempt. */
+export type MailOutcome =
+  | { status: 'accepted'; messageId: string }
+  | { status: 'simulated' }
+  | { status: 'rejected'; code: string }
+  | { status: 'uncertain'; code: 'MAIL_PROVIDER_RESPONSE_INVALID' | 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }
+
+const rejections = new Set([
+  'E_VALIDATION_ERROR',
+  'E_FIELD_MISSING',
+  'E_TOO_MANY_RECIPIENTS',
+  'E_TOO_MANY_ATTACHMENTS',
+  'E_SENDER_NOT_VERIFIED',
+  'E_RECIPIENT_NOT_ALLOWED',
+  'E_RECIPIENT_SUPPRESSED',
+  'E_ACCOUNT_SUSPENDED',
+  'E_SENDER_DOMAIN_NOT_AVAILABLE',
+  'E_CONTENT_TOO_LARGE',
+  'E_RATE_LIMIT_EXCEEDED',
+  'E_DAILY_LIMIT_EXCEEDED',
+  'E_HEADER_NOT_ALLOWED',
+  'E_HEADER_USE_API_FIELD',
+  'E_HEADER_VALUE_INVALID',
+  'E_HEADER_VALUE_TOO_LONG',
+  'E_HEADER_NAME_INVALID',
+  'E_HEADERS_TOO_LARGE',
+  'E_HEADERS_TOO_MANY',
+])
+
+function providerRejectionCode(error: unknown) {
+  // Some binding errors carry only an exact code as the message. Never match fragments or override an unknown code.
+  const candidate =
+    error && typeof error === 'object' && 'code' in error
+      ? error.code
+      : error instanceof Error && error.name === 'Error'
+        ? error.message
+        : undefined
+
+  return typeof candidate === 'string' && rejections.has(candidate) ? candidate : null
+}
+
+/** One transport call. The caller owns any durable claim, reconciliation and retry, never the transport. */
+export async function deliverMailOnce<Message extends { subject: string }>(
+  message: Message,
+  transport: MailTransport<Message>
+): Promise<MailOutcome> {
+  try {
+    const result = await submitMail(message, transport)
+
+    return result.status === 'uncertain' ? { status: 'uncertain', code: 'MAIL_PROVIDER_RESPONSE_INVALID' } : result
+  } catch (error) {
+    const code = transport.mode === 'cloudflare' ? providerRejectionCode(error) : null
+
+    return code ? { status: 'rejected', code } : { status: 'uncertain', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }
+  }
 }
 
 /** One mailbox per local preview or test. Never retain recipient data in a global store. */
@@ -35,4 +97,157 @@ export function createLocalMailbox<Message extends { subject: string }>() {
       messages.push(structuredClone(message))
     },
   }
+}
+
+/** Use the binding's native envelope, including named addresses and custom headers. */
+export function submitCloudflareMail<Message extends { subject: string }>(
+  message: Message,
+  binding: { send(letter: NoInfer<Message>): Promise<unknown> }
+) {
+  return deliverMailOnce(message, { mode: 'cloudflare', send: (letter) => binding.send(letter) })
+}
+
+type InboxAddress = { email: string; name?: string | undefined }
+type InboxLetter = {
+  from: InboxAddress
+  to: InboxAddress[]
+  subject: string
+  text: string
+  html?: string
+  replyTo?: InboxAddress
+  tags?: string[]
+  idempotencyKey?: string
+}
+
+export type InboxEnv = {
+  MAIL_INBOX_DEV?: string | undefined
+  SMTP_RELAY_URL?: string | undefined
+  SMTP_RELAY_TOKEN?: string | undefined
+}
+
+/** The flag opts in locally. Reject conflicting overrides and always use the fixed inbox address. */
+export function localInbox(env: InboxEnv, development: boolean, token = env.SMTP_RELAY_TOKEN) {
+  if (env.MAIL_INBOX_DEV === undefined && env.SMTP_RELAY_URL === undefined) {
+    return null
+  }
+
+  const conflictingRelay = env.SMTP_RELAY_URL !== undefined && env.SMTP_RELAY_URL !== inboxUrl
+
+  if (!development || env.MAIL_INBOX_DEV !== '1' || conflictingRelay) {
+    throw new Error('Invalid development mail inbox configuration')
+  }
+
+  return {
+    mode: 'local' as const,
+    async capture(letter: InboxLetter) {
+      const response = await fetch(inboxUrl, {
+        method: 'POST',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          'content-type': 'application/json',
+          ...(token ? { 'x-relay-token': token } : {}),
+        },
+        body: JSON.stringify(letter),
+      })
+      await requireSimulatedReceipt(response)
+    },
+  }
+}
+
+/** Local capture must acknowledge simulation explicitly, even on a successful HTTP response. */
+export async function requireSimulatedReceipt(response: Response) {
+  const receipt = await readMailReceipt(response)
+
+  if (!receipt || typeof receipt !== 'object' || !('status' in receipt) || receipt.status !== 'simulated') {
+    throw new Error('Local mail capture failed')
+  }
+}
+
+/** Bound the receipt even for chunked responses. */
+export async function readMailReceipt(response: Response): Promise<unknown> {
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+
+    return null
+  }
+
+  const bytes = new Uint8Array(16 * 1024)
+  let size = 0
+
+  for await (const chunk of response.body) {
+    if (size + chunk.byteLength > bytes.length) {
+      return null
+    }
+
+    bytes.set(chunk, size)
+    size += chunk.byteLength
+  }
+
+  const receipt: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)))
+
+  return receipt
+}
+
+type DeliveryLetter = Omit<InboxLetter, 'from' | 'to' | 'replyTo'> & {
+  from: string | InboxAddress
+  to: string | InboxAddress[]
+  replyTo?: string | InboxAddress
+}
+
+type DeliveryOptions = {
+  inbox: ReturnType<typeof localInbox>
+  binding: { send(letter: EmailMessageBuilder): Promise<unknown> } | undefined
+  headers?: Record<string, string> | undefined
+}
+
+/** A simulated acknowledgment is valid only for the selected development inbox. */
+export function mailDeliveryConfirmed(outcome: MailOutcome, inbox: DeliveryOptions['inbox']) {
+  return outcome.status === (inbox ? 'simulated' : 'accepted')
+}
+
+function inboxAddress(address: string | InboxAddress) {
+  return typeof address === 'string' ? { email: address } : address
+}
+
+function cloudAddress(address: string | InboxAddress) {
+  if (typeof address === 'string') {
+    return address
+  }
+
+  return address.name ? { email: address.email, name: address.name } : address.email
+}
+
+/** Select one transport before a durable claim. Only the returned function may submit the message. */
+export function prepareMailDelivery(
+  { from, to, replyTo, ...content }: DeliveryLetter,
+  { inbox, binding, headers }: DeliveryOptions
+): () => Promise<MailOutcome> {
+  if (inbox) {
+    const letter = {
+      ...content,
+      from: inboxAddress(from),
+      to: typeof to === 'string' ? [{ email: to }] : to,
+      ...(replyTo ? { replyTo: inboxAddress(replyTo) } : {}),
+    }
+
+    return () => deliverMailOnce(letter, inbox)
+  }
+
+  if (typeof binding?.send !== 'function') {
+    throw new Error('Cloudflare Email Service binding missing')
+  }
+
+  // Local tags and intent keys may contain private data. Only explicitly prepared headers can leave the site.
+  const letter = {
+    from: cloudAddress(from),
+    to: typeof to === 'string' ? to : to.map(cloudAddress),
+    subject: content.subject,
+    text: content.text,
+    ...(content.html ? { html: content.html } : {}),
+    ...(replyTo ? { replyTo: cloudAddress(replyTo) } : {}),
+    ...(headers ? { headers } : {}),
+  }
+
+  return () => submitCloudflareMail(letter, binding)
 }

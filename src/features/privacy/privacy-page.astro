@@ -1,0 +1,19 @@
+---
+import type { Lang } from '@/i18n'
+import StaticPage from '@/layouts/static-page.astro'
+import Document from '@/layouts/document.astro'
+import { getPrivacyHead } from '@/lib/seo'
+import Privacy from './privacy.astro'
+
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
+---
+
+<Document {lang} {...getPrivacyHead(lang)}>
+  <StaticPage {lang} translated>
+    <Privacy {lang} />
+  </StaticPage>
+</Document>

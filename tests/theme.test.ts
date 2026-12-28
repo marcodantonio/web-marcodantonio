@@ -25,3 +25,15 @@ test('first paint falls back to light without storage or a media query', () => {
   runInNewContext(THEME_SCRIPT, { document: { documentElement: { dataset } } })
   expect(dataset).toEqual({ theme: 'light' })
 })
+
+test.each(['auto', 'system', 'invalid'])('resolves %s just like the live preference without rewriting it', (value) => {
+  const dataset = { theme: 'dark' }
+  const meta = { dataset: { light: '#fff', dark: '#000' }, content: '#000' }
+  runInNewContext(THEME_SCRIPT, {
+    document: { documentElement: { dataset }, head: { querySelector: () => meta } },
+    localStorage: { getItem: () => value },
+    matchMedia: () => ({ matches: false }),
+  })
+  expect(dataset.theme).toBe('light')
+  expect(meta.content).toBe('#fff')
+})

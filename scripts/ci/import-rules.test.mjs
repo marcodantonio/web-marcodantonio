@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { ESLint } from 'eslint'
 
 test('lint rejects missing CSS, unknown virtual modules and self-imports in TypeScript', async () => {
   const eslint = new ESLint()
-  const filePath = existsSync('astro.config.ts') ? 'astro.config.ts' : 'vite.app.config.ts'
+  const filePath = 'astro.config.ts'
   const config = await eslint.calculateConfigForFile(filePath)
 
   for (const rule of [
@@ -24,8 +23,7 @@ test('lint rejects missing CSS, unknown virtual modules and self-imports in Type
 
   const source = [
     "import './missing-styles.css?url'",
-    "import 'cloudflare:missing'",
-    "import 'astro:missing'",
+    ...['cloudflare:missing', 'astro:missing'].map((specifier) => `import ${JSON.stringify(specifier)}`),
     "import './" + filePath + "'",
   ]
   const [result] = await eslint.lintText(source.join('\n'), { filePath })

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type Ref, useEffect, useMemo, useRef, useState } from 'react'
+import type { Copy, Lang } from '@/i18n'
 import { useLanguage } from '@/contexts/language-context'
 import { type Choice, CONSENT_DELAY_MS, watchVisitConsent } from '@/lib/consent-state'
 import { privacyPath } from '@/lib/locale'
@@ -19,16 +20,9 @@ export default function Consent() {
   const visits = useMemo(() => watchVisitConsent(startTracking, forgetVisits, setChoice), [])
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!visits.refresh()) {
-        panelRef.current?.showPopover()
-      }
-    }, CONSENT_DELAY_MS)
+    visits.ask(() => panelRef.current?.showPopover(), CONSENT_DELAY_MS)
 
-    return () => {
-      clearTimeout(timer)
-      visits.dispose()
-    }
+    return visits.dispose
   }, [visits])
 
   const choose = (next: Choice) => {
@@ -37,6 +31,20 @@ export default function Consent() {
     panelRef.current?.hidePopover()
   }
 
+  return <ConsentPanel lang={lang} t={t} panelRef={panelRef} choice={choice} choose={choose} />
+}
+
+type PanelProps = {
+  lang: Lang
+  t: Copy
+  panelRef?: Ref<HTMLElement>
+  choice?: Choice | undefined
+  choose?: (next: Choice) => void
+  prefetch?: 'tap' | undefined
+}
+
+/** Astro renders the same panel at build time and binds its buttons without hydration. */
+export function ConsentPanel({ lang, t, panelRef, choice, choose, prefetch }: PanelProps) {
   return (
     <aside ref={panelRef} id={CONSENT_PANEL} popover="manual" data-part="consent" aria-labelledby="consent-title">
       <span aria-hidden="true">cookie 0.98</span>
@@ -63,16 +71,22 @@ export default function Consent() {
         <h2 id="consent-title">{t.consent.title}</h2>
       </div>
       <p>
-        {t.consent.text} {choice && t.consent.now[choice]} <a href={privacyPath(lang)}>{t.privacy.title}</a>
+        {t.consent.text}{' '}
+        <span data-choice-status data-yes={t.consent.now.yes} data-no={t.consent.now.no}>
+          {choice && t.consent.now[choice]}
+        </span>{' '}
+        <a data-astro-prefetch={prefetch} href={privacyPath(lang)}>
+          {t.privacy.title}
+        </a>
       </p>
       <menu>
         <li>
-          <button type="button" data-part="action" onClick={() => choose('no')}>
+          <button type="button" data-part="action" value="no" onClick={() => choose?.('no')}>
             {t.consent.no}
           </button>
         </li>
         <li>
-          <button type="button" data-part="action" onClick={() => choose('yes')}>
+          <button type="button" data-part="action" value="yes" onClick={() => choose?.('yes')}>
             {t.consent.yes}
           </button>
         </li>

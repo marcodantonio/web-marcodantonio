@@ -541,7 +541,8 @@ test('a lost request does not retry and the next batch respects both event limit
   }
 
   await vi.advanceTimersByTimeAsync(15_000)
-  expect(request.callCount()).toBe(2)
+  expect(request.callCount()).toBe(3)
+  expect(batch(2).events).toEqual([{ kind: 'view', name: 'home', seconds: 15 }])
   expect(batch(1).events).toStrictEqual(Array(50).fill({ kind: 'click', name: 'a'.repeat(200), place: 'home' }))
   stop()
 })

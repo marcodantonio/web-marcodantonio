@@ -1,0 +1,14 @@
+---
+import { getTranslations, type Lang } from '@/i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { about } = getTranslations(Astro.props.lang)
+---
+
+{/* The local dictionaries include emphasis in the first paragraph. */}
+{about.bio.map((line) => (
+  <p set:html={line} />
+))}

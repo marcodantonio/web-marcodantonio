@@ -1,0 +1,21 @@
+---
+import { TRACKS } from '@/features/stage/lib/timeline'
+import { getTranslations, type Lang } from '@/i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { items } = getTranslations(Astro.props.lang).path
+---
+
+<ol data-part="moments">
+  {TRACKS.map(({ id, slot, tone }, index) => (
+    <li data-part="moment" data-slot={slot} data-tone={tone} data-state={index < 2 ? 'active' : 'next'}>
+      <p data-part="when">{items[id].when}</p>
+      <h3>{items[id].title}</h3>
+      <p data-part="where">{items[id].where}</p>
+      <p data-part="detail">{items[id].text}</p>
+    </li>
+  ))}
+</ol>

@@ -45,7 +45,7 @@ export const agentCatalog = {
     {
       rel: 'api-catalog',
       href: absoluteUrl(agentDiscoveryLinks.apiCatalog),
-      type: 'application/json',
+      type: 'application/linkset+json',
     },
     {
       rel: 'service-doc',

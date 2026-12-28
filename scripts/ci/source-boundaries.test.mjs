@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { inspectSource } from './source-boundaries.mjs'
+
+test('UI primitives are independent of pages, screens and product features', () => {
+  const ui = 'src/components/ui/menu.tsx'
+
+  for (const code of [
+    "export { Nav } from '../../features/nav'",
+    "import '@/screens/billing'",
+    "const late = import('@/pages/cart')",
+    "import { env } from 'cloudflare:workers'",
+  ]) {
+    assert.ok(inspectSource(ui, code, 'ui').length, code)
+  }
+
+  assert.deepEqual(inspectSource(ui, "import { feedback } from '@/lib/feedback'", 'ui'), [])
+  assert.deepEqual(inspectSource('src/pages/menu.astro', "---\nimport Menu from '@/features/nav'\n---", 'ui'), [])
+})
+
+test('frontend code cannot issue database queries or read Worker secrets', () => {
+  const page = 'src/pages/account.astro'
+
+  for (const code of [
+    "env.DB.prepare('SELECT 1')",
+    'await database.batch(statements)',
+    'const result = env.VISITS.exec(sql)',
+    "import { env } from 'cloudflare:workers'",
+    "import server from '../../worker/index'",
+    "import { getUser } from '@/lib/user.server'",
+    "export { token } from '@/features/email.server.ts'",
+    "import { type Settings, load } from '../../worker/lib/database'",
+    "const late = import('../../worker/modules/auth/secret.service')",
+  ]) {
+    assert.ok(inspectSource(page, '<script>' + code + '</script>', 'server').length, code)
+  }
+
+  assert.deepEqual(inspectSource(page, '---\nimport { env } from "cloudflare:workers"\n---', 'server'), [])
+  assert.deepEqual(inspectSource('src/auth.ts', "import type { Env } from '../worker/index'", 'server'), [])
+  assert.deepEqual(inspectSource('src/ui.ts', "import { type Worker } from '../worker/index'", 'server'), [])
+  assert.deepEqual(inspectSource('src/ui.ts', "export { type Config } from './page.server'", 'server'), [])
+  assert.deepEqual(
+    inspectSource('src/auth.route.tsx', "export { handler as action } from './auth.server'", 'server'),
+    []
+  )
+  const metadata = '<script type="application/ld+json" set:html={graph} />'
+  const script = '<script>import "@/lib/secrets.server"</script>'
+  assert.deepEqual(inspectSource(page, metadata + '<div>db.prepare(sql)</div>' + script, 'server'), [
+    'client code imports src/lib/secrets.server',
+  ])
+  assert.deepEqual(inspectSource('src/input.ts', 'guard.current?.prepare()', 'server'), [])
+  assert.deepEqual(inspectSource('src/a.ts', "const example = 'database.prepare(query)'", 'server'), [])
+})

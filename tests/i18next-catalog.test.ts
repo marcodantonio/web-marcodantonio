@@ -1,7 +1,37 @@
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { createCatalog, createCatalogLoader, serverCatalog } from '../src/i18n/catalog'
+import { createInstance } from 'i18next'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import {
+  createCatalog,
+  createCatalogInstaller,
+  createCatalogLoader,
+  createDeferredCatalog,
+  initializeCatalog,
+  serverCatalog,
+} from '../src/i18n/catalog'
 
 describe('i18next catalogs', () => {
+  it('shares selected imports and exposes only ready, fixed-language copy to synchronous readers', async () => {
+    const italian = vi.fn(async () => ({ title: 'Ciao {name}' }))
+    const english = vi.fn(async () => ({ title: 'Hello {name}' }))
+    english.mockRejectedValueOnce(new Error('offline'))
+    const page = createDeferredCatalog({ it: italian, en: english }, { name: 'A & B' })
+    expect(() => page.read('it')).toThrow()
+    expect(italian).not.toHaveBeenCalled()
+    const first = page.load('it')
+    expect(page.load('it')).toBe(first)
+    expect(await first).toEqual({ title: 'Ciao A & B' })
+    expect(english).not.toHaveBeenCalled()
+    await expect(page.load('en')).rejects.toThrow('offline')
+    expect(() => page.read('en')).toThrow()
+    expect(await page.load('en')).toEqual({ title: 'Hello A & B' })
+    expect(page.read('it')).toBe(await first)
+    expect(await page.load('it')).toBe(page.read('it'))
+    expect(italian).toHaveBeenCalledOnce()
+    expect(english).toHaveBeenCalledTimes(2)
+    const unknown = createDeferredCatalog<string, { title: string }>({ it: italian })
+    await expect(unknown.load('constructor')).rejects.toThrow(RangeError)
+  })
+
   it('requires nested text resources for synchronous and lazy catalogs', () => {
     type Invalid = { it: { title: number } }
     expectTypeOf<Invalid>().not.toMatchTypeOf<Parameters<typeof createCatalog>[0]>()
@@ -100,4 +130,198 @@ describe('i18next catalogs', () => {
     await expect(load('en')).resolves.toEqual({ translation: { title: 'Page' } })
     expect(calls).toEqual(['en'])
   })
+})
+
+it('rejects empty catalogs and keeps language-specific resources between lookups', () => {
+  expect(() => createCatalog({})).toThrow('A translation catalog needs at least one language')
+  const read = serverCatalog({ en: { title: 'Page' }, it: { title: 'Pagina' } })
+  expect(read('it')('title')).toBe('Pagina')
+  expect(read('en')('title')).toBe('Page')
+  expect(read('it')('title')).toBe('Pagina')
+})
+
+it('creates an isolated synchronous engine and caches the fixed translator, never the active language', () => {
+  const instance = createInstance()
+  const engine = initializeCatalog('en', ['en', 'it'], { instance, fallback: 'it' })
+  expect(engine).toBe(instance)
+  expect(engine.isInitialized).toBe(true)
+  expect(engine.language).toBe('en')
+  expect(engine.hasResourceBundle('it', 'translation')).toBe(false)
+  engine.addResourceBundle('it', 'translation', { fallback: 'Pagina' })
+  expect(engine.t('fallback')).toBe('Pagina')
+  expect(engine.language).toBe('en')
+  const readIt = vi.fn(() => ({ title: 'Pagina' }))
+  const readEn = vi.fn(() => ({ title: 'Page' }))
+  const read = serverCatalog({
+    get it() {
+      return readIt()
+    },
+    get en() {
+      return readEn()
+    },
+  })
+  const english = read('en')
+  expect(readIt).not.toHaveBeenCalled()
+  expect(read('it')('title')).toBe('Pagina')
+  expect(read('en')).toBe(english)
+  expect(english('title')).toBe('Page')
+  expect(readIt).toHaveBeenCalledOnce()
+  expect(readEn).toHaveBeenCalledOnce()
+})
+
+it('shares completed imports and retries after a synchronous loader error without discarding other languages', async () => {
+  const it = vi.fn(async () => ({ title: 'Pagina' }))
+  const en = vi
+    .fn<() => Promise<{ title: string }>>()
+    .mockImplementationOnce(() => {
+      throw new Error('unavailable')
+    })
+    .mockResolvedValue({ title: 'Page' })
+  const load = createCatalogLoader({ it, en })
+  const first = load('it')
+  const failed = load('en')
+  expect(load('it')).toBe(first)
+  expect(load('en')).toBe(failed)
+  await expect(failed).rejects.toThrow('unavailable')
+  const saved = await first
+  expect(await load('it')).toBe(saved)
+  const retried = await load('en')
+  expect(retried.translation.title).toBe('Page')
+  expect(await load('en')).toBe(retried)
+  expect(it).toHaveBeenCalledOnce()
+  expect(en).toHaveBeenCalledTimes(2)
+})
+
+it('deduplicates installation, reuses the loaded source after eviction and never switches during preload', async () => {
+  const engine = initializeCatalog('it', ['it', 'en'])
+  const it = vi.fn(async () => ({ title: 'Pagina' }))
+  const en = vi.fn(async () => ({ title: 'Page' }))
+  const load = createCatalogLoader({ it, en })
+  const ensure = createCatalogInstaller(engine, load)
+  const added = vi.fn()
+  engine.store.on('added', added)
+  const first = ensure('en')
+  expect(ensure('en')).toBe(first)
+  await first
+  await ensure('en')
+  expect(added).toHaveBeenCalledOnce()
+  expect(engine.getFixedT('en')('title')).toBe('Page')
+  expect(engine.language).toBe('it')
+  expect(it).not.toHaveBeenCalled()
+  engine.removeResourceBundle('en', 'translation')
+  await ensure('en')
+  expect(added).toHaveBeenCalledTimes(2)
+  expect(en).toHaveBeenCalledOnce()
+  const other = initializeCatalog('it', ['it', 'en'])
+  await createCatalogInstaller(other, load)('en')
+  expect(other.getFixedT('en')('title')).toBe('Page')
+  expect(en).toHaveBeenCalledOnce()
+})
+
+it('releases a failed installation and respects a bundle supplied while an import was pending', async () => {
+  const engine = initializeCatalog('it', ['it', 'en'])
+  const en = vi
+    .fn<() => Promise<{ title: string }>>()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({ title: 'Imported' })
+  const ensure = createCatalogInstaller(engine, createCatalogLoader({ en }))
+  await expect(ensure('en')).rejects.toThrow('offline')
+  expect(engine.hasResourceBundle('en', 'translation')).toBe(false)
+  const retry = ensure('en')
+  engine.addResourceBundle('en', 'translation', { title: 'Already supplied' })
+  await retry
+  expect(en).toHaveBeenCalledTimes(2)
+  expect(engine.getFixedT('en')('title')).toBe('Already supplied')
+})
+
+it('retries a failed synchronous catalog lookup and leaves the source untouched', () => {
+  const source = { heading: 'Page', list: ['First'] }
+  let attempts = 0
+  const get = createCatalog({
+    get en() {
+      if (++attempts === 1) {
+        throw new Error('not ready')
+      }
+
+      return source
+    },
+  })
+  expect(() => get('en')).toThrow('not ready')
+  const result = get('en')
+  expect(result).toEqual(source)
+  expect(result.list).not.toBe(source.list)
+  expect(get('en')).toBe(result)
+  expect(attempts).toBe(2)
+})
+
+it('constructs the static registry on first use and retries setup without resolving the other language', () => {
+  const italian = vi.fn(() => ({ title: 'Pagina' }))
+  const registry = vi.fn(() => ({
+    get it() {
+      return italian()
+    },
+    en: { title: 'Page' },
+  }))
+  registry.mockImplementationOnce(() => {
+    throw new Error('not ready')
+  })
+  const read = createCatalog<'it' | 'en', { title: string }>(registry)
+  expect(registry).not.toHaveBeenCalled()
+  expect(() => read('en')).toThrow('not ready')
+  const page = read('en')
+  expect(page.title).toBe('Page')
+  expect(italian).not.toHaveBeenCalled()
+  expect(read('it').title).toBe('Pagina')
+  expect(read('en')).toBe(page)
+  expect(registry).toHaveBeenCalledTimes(2)
+  expect(italian).toHaveBeenCalledOnce()
+})
+
+it('reuses the Astro single-language translator across fresh wrappers only for the same source and language', () => {
+  const it = { title: 'Pagina' }
+  const first = serverCatalog({ it })('it')
+  const other = serverCatalog({ it: { title: 'Altro' } })('it')
+  expect(other).not.toBe(first)
+  expect(other('title')).toBe('Altro')
+  expect(serverCatalog({ en: it })('en')).not.toBe(first)
+  expect(serverCatalog({ it })('it')).toBe(first)
+  expect(first('title')).toBe('Pagina')
+  const mixed = serverCatalog({ it, en: { title: 'Page' } })
+  expect(mixed('it')).not.toBe(first)
+  expect(mixed('en')('title')).toBe('Page')
+})
+
+it('keeps literal dotted keys distinct from nested copy in static and deferred dictionaries', async () => {
+  const source = { 'menu.close': 'Literal', menu: { close: 'Nested' } }
+  const read = createCatalog({ en: source })
+  const page = createDeferredCatalog({ en: async () => source })
+
+  for (const copy of [read('en'), await page.load('en')]) {
+    expect(copy).toEqual(source)
+    expect(copy.menu).not.toBe(source.menu)
+  }
+
+  expect(page.read('en')).not.toBe(read('en'))
+})
+
+it('interpolates literal and nested keys independently across language loads', async () => {
+  const en = { 'menu.close': 'Close {name}', menu: { close: 'Hide {name}' } }
+  const it = { 'menu.close': 'Chiudi {name}', menu: { close: 'Nascondi {name}' } }
+  const defaults = { name: 'A & B' }
+  const read = createCatalog({ en, it }, defaults)
+  const page = createDeferredCatalog({ en: async () => en, it: async () => it }, defaults)
+  await Promise.all([page.load('en'), page.load('it')])
+
+  for (const lookup of [read, page.read]) {
+    expect(lookup('en')).toEqual({ 'menu.close': 'Close A & B', menu: { close: 'Hide A & B' } })
+    expect(lookup('it')).toEqual({ 'menu.close': 'Chiudi A & B', menu: { close: 'Nascondi A & B' } })
+  }
+})
+
+it('records missing translations and preserves the supplied fallback', () => {
+  const onMissing = vi.fn()
+  const engine = initializeCatalog('it', ['it'], { onMissing })
+  expect(engine.t('missing.key')).toBe('missing.key')
+  expect(engine.t('another.key', { defaultValue: 'Pagina' })).toBe('Pagina')
+  expect(onMissing).toHaveBeenCalledTimes(2)
 })

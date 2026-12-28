@@ -1,3 +1,4 @@
+import { checkPlan } from './web-checks.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -134,10 +135,12 @@ test('the package runs the documentation audit alongside its existing gates', ()
   const { name, scripts } = JSON.parse(readFileSync(manifest, 'utf8'))
   /** @type {string[]} */
   const steps = scripts['verify:docs'].split(/\s*&&\s*/u)
-  const required = ['node scripts/ci/check-docs.mjs', 'git diff --check', 'git diff --cached --check']
+  const required = ['node scripts/ci/web-checks.mjs docs', 'git diff --check', 'git diff --cached --check']
+  const jobs = checkPlan(name, 'docs')
+  assert.deepEqual(jobs[0], ['scripts/ci/check-docs.mjs'])
 
   if (['aircheck-saas', 'ameliepetrillo'].includes(name)) {
-    required.push('npm run ai:check')
+    assert.deepEqual(jobs[1], ['npm', 'ai:check'])
   }
 
   for (const step of required) {

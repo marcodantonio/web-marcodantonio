@@ -1,8 +1,9 @@
-import { Check } from 'lucide-react'
+import { Check } from '@/components/ui/icons'
 import Drawer from '@/features/explore/drawer'
 import { useLanguage } from '@/contexts/language-context'
 import { type MissionId, MISSIONS } from '@/features/explore/lib/missions'
 
+/** Popover ID shared by the mission drawer and its controls. */
 export const MISSION_LIST = 'explore-missions'
 
 type MissionsProps = { now: MissionId | null; done: MissionId[]; onPick: (id: MissionId | null) => void }

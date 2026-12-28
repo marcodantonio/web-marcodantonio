@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.worker.json",
-  "compilerOptions": { "lib": ["ESNext", "DOM", "DOM.Iterable"], "types": ["node"] },
-  "include": ["tests/e2e", "playwright.config.ts"]
+  "compilerOptions": { "lib": ["ESNext", "DOM", "DOM.Iterable"], "types": ["node", "vite/client"] },
+  "include": ["tests/e2e", "tests/dom", "playwright.config.ts"]
 }

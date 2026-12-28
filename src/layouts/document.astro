@@ -1,10 +1,7 @@
 ---
-import '@fontsource-variable/anybody/standard.css'
-import '@fontsource-variable/instrument-sans/index.css'
+import SiteFonts from '../components/site-fonts.astro'
 import '@/styles/reset.css'
 import '@/styles/site.css'
-import displayFont from '@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2?url'
-import textFont from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url'
 import type { Lang } from '@/i18n'
 import { type PageHead, socialTags, themeColors } from '@/lib/seo'
 import { THEME_SCRIPT } from '@/lib/theme'
@@ -19,10 +16,14 @@ const { lang, title, description, canonical, languages = {}, indexed = true, fac
 <html lang={lang} data-theme="dark">
   <head>
     <meta charset="utf-8" />
+    <SiteFonts />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {themeColors.map(({ media, color }) => (
-      <meta name="theme-color" {media} content={color} />
-    ))}
+    <meta
+      name="theme-color"
+      content={themeColors[1]?.color}
+      data-light={themeColors[0]?.color}
+      data-dark={themeColors[1]?.color}
+    />
     <script is:inline set:html={THEME_SCRIPT} />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
@@ -32,6 +33,7 @@ const { lang, title, description, canonical, languages = {}, indexed = true, fac
     <meta name="creator" content={siteProfile.name} />
     <meta name="robots" content={indexed ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex'} />
     {canonical && <link rel="canonical" href={canonical} />}
+    {canonical && <link rel="sitemap" href="/sitemap.xml" />}
     {Object.entries(languages).map(([code, href]) => (
       <link rel="alternate" hreflang={code} {href} />
     ))}
@@ -42,10 +44,6 @@ const { lang, title, description, canonical, languages = {}, indexed = true, fac
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-icon.png" sizes="180x180" />
-    {/* The two fonts of the first screen. The browser asks for them before it has read the styles. */}
-    {[displayFont, textFont].map((font) => (
-      <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
-    ))}
     {facts && (
       <script is:inline type="application/ld+json" set:html={JSON.stringify(facts).replaceAll('<', '\\u003c')} />
     )}

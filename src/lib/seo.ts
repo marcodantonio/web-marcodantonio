@@ -27,8 +27,18 @@ const LOCALES: Record<Lang, { locale: string; image: string }> = {
   en: { locale: 'en_US', image: '/share-en.jpg' },
 }
 
-/** The same page in each language. The first address also serves everybody else. */
-export const alternates = { it: absoluteUrl('/'), en: absoluteUrl('/en'), 'x-default': absoluteUrl('/') }
+function alternatesOf(pathOf: (lang: Lang) => string) {
+  const it = absoluteUrl(pathOf('it'))
+
+  return { it, en: absoluteUrl(pathOf('en')), 'x-default': it }
+}
+
+/** The page head and sitemap share the same localized routes and Italian default. */
+export const alternates = alternatesOf(homePath)
+/** Localized addresses of the privacy notice. */
+export const privacyAlternates = alternatesOf(privacyPath)
+/** Localized addresses of the interactive map. */
+export const exploreAlternates = alternatesOf(explorePath)
 
 /** The browser colors its bars like the page. The stage changes this color with each chapter. */
 export const themeColors = [
@@ -67,17 +77,6 @@ export const getMissingHead = (lang: Lang): PageHead => ({
   title: titled(dictionary[lang].missing.title),
   indexed: false,
 })
-
-const alternatesOf = (pathOf: (lang: Lang) => string) => ({
-  it: absoluteUrl(pathOf('it')),
-  en: absoluteUrl(pathOf('en')),
-  'x-default': absoluteUrl(pathOf('it')),
-})
-
-/** Language links for the privacy notice and sitemap. */
-export const privacyAlternates = alternatesOf(privacyPath)
-/** Language links for the map and sitemap. */
-export const exploreAlternates = alternatesOf(explorePath)
 
 /** Use the privacy notice heading and introduction in search results. */
 export function getPrivacyHead(lang: Lang): PageHead {

@@ -1,0 +1,13 @@
+---
+import { siteProfile } from '@/site'
+
+const lines = siteProfile.name.replace("'", '\u2019').split(' ')
+---
+
+{lines.map((line) => (
+  <span data-part="line" aria-hidden="true">
+    {Array.from(line, (glyph) => (
+      <span data-part="glyph">{glyph}</span>
+    ))}
+  </span>
+))}

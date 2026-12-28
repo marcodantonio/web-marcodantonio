@@ -172,45 +172,31 @@ test('only accepts the shared JSON request with the fixed Turnstile transport', 
   }
 })
 
-test('rejects direct Resend calls outside the mail contract', () => {
-  const file = 'worker/modules/contact.ts'
-  const source = [
-    'async function sendViaResend() {',
-    "  return fetch('https://api.resend.com/emails', {method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000)})",
-    '}',
-  ].join('\n')
-  assert.equal(checkOutboundFetch(file, source).length, 1)
-})
-
-test('confines the Resend callback to the imported mail contract', () => {
+test('contact cannot use an HTTP email provider, even through the former callback', () => {
   const file = 'worker/modules/contact.ts'
   const source = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
   assert.deepEqual(checkOutboundFetch(file, source), [])
 
-  assert.deepEqual(checkOutboundFetch(file, source.replace('10_000', '10000')), [])
+  const legacy = `
+    import { submitResendMail } from './mail-contract'
+    async function sendViaResend() {
+      return submitResendMail(letter, key, async (init) => {
+        return fetch('https://api.resend.com/emails', {
+          method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000),
+          headers: init.headers, body: init.body,
+        })
+      })
+    }
 
-  for (const [before, after] of [
-    ['./mail-contract', './other'],
-    ['submitMail(letter,', 'other(letter,'],
-    ["mode: 'resend'", "mode: 'resend', ...extra"],
-    ['/emails', '/domains'],
-    ["redirect: 'manual'", "redirect: 'error'"],
-    ["redirect: 'manual',", ''],
-    ['signal: AbortSignal.timeout(10_000)', 'signal: input'],
-    ['JSON.stringify(payload)', 'JSON.stringify(other)'],
-    ['sendViaResend(', 'other('],
-    ["mode: 'resend'", "mode: 'other'"],
-    ['send: async', 'other: async'],
-    ['api.resend.com', 'remote.test'],
-    ["method: 'POST'", "method: 'GET'"],
-    ["redirect: 'manual'", "redirect: 'follow'"],
-    ['10_000', '60_000'],
-    ['JSON.stringify(payload)', 'other'],
-  ]) {
-    const changed = source.replace(before, after)
-    assert.notEqual(changed, source, before)
-    assert.ok(checkOutboundFetch(file, changed).length > 0, after)
-  }
+  `
+  const direct = `
+    function deliverContact() {
+      return fetch('https://remote.test')
+    }
+
+  `
+  assert.equal(checkOutboundFetch(file, legacy).length, 1)
+  assert.equal(checkOutboundFetch(file, direct).length, 1)
 })
 
 test('pins both Siteverify encodings and rejects request overrides', () => {

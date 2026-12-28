@@ -1,34 +1,37 @@
-import { fileURLToPath } from 'node:url'
 import { cloudflareTest } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
-import { vitestBase } from './config/vitest-base.ts'
-
-const resolve = { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } }
+import { browserProject } from './config/browser-project.ts'
+import { projectFiles, vitestBase } from './config/vitest-base.ts'
+import { site, workerOptions } from './config/vitest-site.ts'
 
 export default defineConfig({
   ...vitestBase,
+  ...site.vite,
   test: {
     ...vitestBase.test,
+    ...site.test,
     projects: [
       {
-        resolve,
         extends: true,
+        ...site.node,
+        test: { ...site.node?.test, name: 'node', ...projectFiles('node') },
+      },
+      {
+        extends: true,
+        ...site.worker,
         plugins: [
-          cloudflareTest({
-            main: './worker/api.ts',
+          cloudflareTest(async () => ({
+            ...(await workerOptions()),
             config: true,
             remoteBindings: false,
-            miniflare: {
-              bindings: {
-                RESEND_API_KEY: crypto.randomUUID(),
-                TURNSTILE_SECRET_KEY: crypto.randomUUID(),
-              },
-            },
-          }),
+          })),
         ],
-        test: { name: 'worker', include: ['tests/api.test.ts'] },
+        test: { ...site.worker?.test, name: 'worker', ...projectFiles('worker') },
       },
-      { extends: true, resolve, test: { name: 'site', include: ['tests/*.test.ts'], exclude: ['tests/api.test.ts'] } },
+      {
+        ...browserProject(site.browser?.commands, site.browser?.setupFiles),
+        ...site.browser?.vite,
+      },
     ],
   },
 })

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { Buffer } from 'node:buffer'
 import {
   existsSync,
   mkdtempDisposableSync,
@@ -30,9 +31,9 @@ const schema = readdirSync(migrations)
 const dump = `PRAGMA defer_foreign_keys=TRUE;
 BEGIN;
 ${schema}
-CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY, parent REFERENCES d1_migrations(id), name TEXT);
-INSERT INTO d1_migrations VALUES(2, 1, 'synthetic-only ATTACH; VACUUM INTO; load_extension');
-INSERT INTO d1_migrations VALUES(1, NULL, 'parent');
+CREATE TABLE _cf_metadata(id INTEGER PRIMARY KEY, parent REFERENCES _cf_metadata(id), name TEXT);
+INSERT INTO _cf_metadata VALUES(2, 1, 'synthetic-only ATTACH; VACUUM INTO; load_extension');
+INSERT INTO _cf_metadata VALUES(1, NULL, 'parent');
 COMMIT;`
 
 /** @param {string[]} args @param {string[]} [options] */
@@ -77,7 +78,7 @@ test('accepts a line break before a column separator as produced by SQLite ALTER
 })
 
 test('validates existing rows when adding a column with a check constraint', () => {
-  const alter = 'ALTER TABLE d1_migrations ADD COLUMN revision INTEGER DEFAULT 1 CHECK (revision > 0);'
+  const alter = 'ALTER TABLE _cf_metadata ADD COLUMN revision INTEGER DEFAULT 1 CHECK (revision > 0);'
   writeFileSync(file, dump + alter)
   assert.equal(run(['--file', file]).status, 0)
   reject(dump + alter.replace('DEFAULT 1', 'DEFAULT 0'), /SQL/u)
@@ -111,7 +112,7 @@ test('rejects empty, malformed and truncated exports without printing SQL or pat
 })
 
 test('checks definitions as well as missing and unexpected objects', () => {
-  reject('CREATE TABLE d1_migrations(id);', /schema/u)
+  reject('CREATE TABLE _cf_metadata(id);', /schema/u)
   reject(dump.replace(/^CREATE (?:UNIQUE )?INDEX .*?;/mu, ''), /schema/u)
   const table = /^CREATE TABLE (?:IF NOT EXISTS )?(\S+) \(/mu.exec(schema)?.[1]
   assert.ok(table)
@@ -120,7 +121,7 @@ test('checks definitions as well as missing and unexpected objects', () => {
 })
 
 test('checks foreign keys after all inserts, even when enforcement was off', () => {
-  reject(dump + 'PRAGMA foreign_keys=OFF; DELETE FROM d1_migrations WHERE id=1;', /foreign key/u)
+  reject(dump + 'PRAGMA foreign_keys=OFF; DELETE FROM _cf_metadata WHERE id=1;', /foreign key/u)
   reject(dump + 'CREATE TABLE _cf_KV(id REFERENCES missing(id));', /foreign key/u)
 })
 
@@ -154,8 +155,45 @@ test('SQLite blocks file operations even without Node permission flags', () => {
 test('allows SQLite internal catalog access during table renames without allowing temporary tables', () => {
   writeFileSync(
     file,
-    dump + 'ALTER TABLE d1_migrations RENAME TO history_copy; ALTER TABLE history_copy RENAME TO d1_migrations;'
+    dump + 'ALTER TABLE _cf_metadata RENAME TO history_copy; ALTER TABLE history_copy RENAME TO _cf_metadata;'
   )
   assert.equal(run(['--file', file]).status, 0)
   reject(dump + 'CREATE TEMP TABLE hidden(id);', /SQL/u)
+})
+
+test('checks the complete ordered migration history when the export includes a ledger', () => {
+  const names = readdirSync(migrations)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+  const ledger = 'CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY, name TEXT);'
+  const rows = names.map((name) => `INSERT INTO d1_migrations(name) VALUES('${name}');`)
+  const valid = schema + ledger + rows.join('\n')
+  writeFileSync(file, valid)
+  assert.equal(run(['--file', file]).status, 0)
+  reject(schema + ledger, /migration history/u)
+  reject(valid + rows[0], /migration history/u)
+  reject(valid + "UPDATE d1_migrations SET name = 'synthetic-only' WHERE id = 1;", /migration history/u)
+
+  if (rows.length > 1) {
+    reject(schema + ledger + rows.toReversed().join('\n'), /migration history/u)
+  }
+})
+
+test('reads each application table, keeps counts private and accepts an export without a ledger', async () => {
+  const { inspectRestore } = await import('./d1-restore.mjs')
+  writeFileSync(file, dump)
+  const { applicationTableCount, canary } = inspectRestore(file)
+  assert.ok(applicationTableCount > 0)
+  assert.equal(Object.keys(canary).length, applicationTableCount)
+  assert.ok(Object.values(canary).every((count) => Number.isSafeInteger(count) && count >= 0))
+  assert.ok(!Object.hasOwn(canary, '_cf_metadata'))
+  const result = run(['--file', file])
+  assert.equal(result.stdout.trim(), 'D1 restore passed in memory.')
+})
+
+test('rejects invalid UTF-8 even in trailing SQL comments', () => {
+  writeFileSync(file, Buffer.concat([Buffer.from(schema + '\n-- '), Buffer.from([0xff])]))
+  const result = run(['--file', file])
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /SQL/u)
 })

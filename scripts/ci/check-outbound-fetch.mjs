@@ -2,12 +2,10 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { scanRuntimeFile } from './astro-fetch.mjs'
 import { createAudit, initializer, literal, optionsOf, runAudit, syntax } from './outbound-fetch-ast.mjs'
-import { approvedSiteverifyBuilder, approvedSiteverifyRequest, importedFrom } from './outbound-fetch-turnstile.mjs'
+import { approvedSiteverifyBuilder, approvedSiteverifyRequest } from './outbound-fetch-turnstile.mjs'
 
 /** @typedef {import('./outbound-fetch-ast.mjs').Resolve} Resolve */
 /** @typedef {(request: NonNullable<ReturnType<typeof requestOf>>) => boolean} Transport */
-
-const resend = route('POST', 'https://api.resend.com/emails')
 
 /** @type {Map<string, Transport>} */
 const transports = new Map([
@@ -37,7 +35,6 @@ const transports = new Map([
       )
     },
   ],
-  ['worker/modules/contact.ts:send', approvedResend],
   [
     'worker/modules/cv.ts:sendCv',
     ({ target, method, resolve }) => {
@@ -57,50 +54,6 @@ const transports = new Map([
   ],
 ])
 
-/** @type {Transport} */
-function approvedResend(request) {
-  const { owner, resolve, options } = request
-
-  if (
-    !ts.isArrowFunction(owner) ||
-    !ts.isPropertyAssignment(owner.parent) ||
-    !ts.isObjectLiteralExpression(owner.parent.parent) ||
-    !resend(request)
-  ) {
-    return false
-  }
-
-  const transport = owner.parent.parent
-  const contract = optionsOf(transport)
-  const call = transport.parent
-  const outer = ts.findAncestor(transport, ts.isFunctionLike)
-  const headers = optionsOf(options?.get('headers'))
-
-  return (
-    ts.isCallExpression(call) &&
-    !call.questionDotToken &&
-    importedFrom(call.expression, resolve, 'submitMail', './mail-contract') &&
-    call.arguments.length === 2 &&
-    call.arguments[1] === transport &&
-    syntax(call.arguments[0]) === 'letter' &&
-    !!outer &&
-    ts.isFunctionDeclaration(outer) &&
-    outer.name?.text === 'sendViaResend' &&
-    contract?.size === 2 &&
-    literal(contract.get('mode')) === 'resend' &&
-    contract.get('send') === owner &&
-    owner.parameters.length === 1 &&
-    syntax(owner.parameters[0]) === 'payload' &&
-    options?.size === 5 &&
-    literal(options.get('redirect')) === 'manual' &&
-    syntax(options.get('signal')) === 'AbortSignal.timeout(10000)' &&
-    headers?.size === 2 &&
-    literal(headers.get('content-type')) === 'application/json' &&
-    syntax(headers.get('authorization')) === '`Bearer ${key}`' &&
-    syntax(options.get('body')) === 'JSON.stringify(payload)'
-  )
-}
-
 const forwards = new Set([
   'worker/index.ts:fetch:astro.fetch(request, env, context)',
   'worker/api.ts:fetch:env.ASSETS.fetch(request)',
@@ -117,8 +70,8 @@ function route(verb, url) {
   return ({ target, method, resolve }) => method === verb && constant(target, resolve) === url
 }
 
-/** @param {ts.CallExpression} call @param {ts.SignatureDeclaration} owner @param {Resolve} resolve */
-function requestOf(call, owner, resolve) {
+/** @param {ts.CallExpression} call @param {Resolve} resolve */
+function requestOf(call, resolve) {
   const [target, init] = call.arguments
 
   if (!target || call.arguments.length > 2 || (init && !ts.isObjectLiteralExpression(init))) {
@@ -128,16 +81,16 @@ function requestOf(call, owner, resolve) {
   const options = init ? optionsOf(init) : new Map()
   const method = options && (options.has('method') ? literal(options.get('method')) : 'GET')
 
-  return { target, init, owner, resolve, options, method }
+  return { target, init, resolve, method }
 }
 
 /** @param {import('./outbound-fetch-ast.mjs').FetchCall} request */
-function approved({ key, call, owner, resolve }) {
+function approved({ key, call, resolve }) {
   if (ts.isPropertyAccessExpression(call.expression)) {
     return forwards.has(key + ':' + syntax(call))
   }
 
-  const request = ts.isIdentifier(call.expression) && requestOf(call, owner, resolve)
+  const request = ts.isIdentifier(call.expression) && requestOf(call, resolve)
 
   return !!request && !!transports.get(key)?.(request)
 }
@@ -148,7 +101,7 @@ function approved({ key, call, owner, resolve }) {
  * @param {string} source
  */
 export function checkOutboundFetch(file, source) {
-  const audit = createAudit(file, source, approved, 'use the approved transport for this route')
+  const audit = createAudit(file, source, approved, 'use the approved transport for this route', 8027)
 
   if (file === 'worker/lib/turnstile-request.ts') {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)

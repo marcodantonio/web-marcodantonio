@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { resolveTheme, THEME_KEY, type Theme, type ThemePreference } from '@/lib/theme'
+import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import type { Theme, ThemePreference } from '@/lib/theme'
 import {
-  explicitTheme,
-  preferenceStorage,
+  applyDocumentTheme,
+  createThemePreference,
+  resolveTheme,
   systemDark,
-  watchStoredTheme,
   watchSystemTheme,
 } from '@/lib/theme-preference'
 
@@ -19,45 +19,31 @@ type ThemeContextType = {
 }
 
 const ThemeContext = createContext<ThemeContextType | null>(null)
-const CHANGE = 'theme:change'
+const store = createThemePreference('auto')
 
-let temporary: ThemePreference | undefined
-
-function readPreference(): ThemePreference {
-  return temporary ?? explicitTheme(preferenceStorage.get(THEME_KEY)) ?? 'auto'
-}
-
-function subscribe(onChange: () => void) {
-  const detach = watchStoredTheme(() => {
-    temporary = undefined
-    onChange()
-  })
-  window.addEventListener(CHANGE, onChange)
-
-  return () => {
-    detach()
-    window.removeEventListener(CHANGE, onChange)
-  }
-}
-
-function setPreference(next: ThemePreference) {
-  temporary = preferenceStorage.set(THEME_KEY, next) ? undefined : next
-  window.dispatchEvent(new Event(CHANGE))
-}
-
+/** Combine the saved preference with the page and system palettes. */
 export default function ThemeContextProvider({ children }: { children: ReactNode }) {
-  const preference = useSyncExternalStore(subscribe, readPreference, () => 'auto' as const)
-  const dark = useSyncExternalStore(watchSystemTheme, systemDark, () => true)
+  const preference = useSyncExternalStore(store.subscribe, store.getSnapshot, () => 'auto' as const)
+  const dark = useSyncExternalStore<boolean | null>(watchSystemTheme, systemDark, () => null)
+  const hydrating = dark === null
   const [lent, lend] = useState<Theme | null>(null)
-  const theme = (preference === 'auto' && lent) || resolveTheme(preference, dark)
+  const theme = (preference === 'auto' && lent) || resolveTheme(preference, dark ?? true)
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-  }, [theme])
+  useLayoutEffect(() => {
+    // During hydration the pre-paint script already knows the browser's theme.
+    if (!hydrating) {
+      applyDocumentTheme(theme)
+    }
+  }, [hydrating, theme])
 
-  return <ThemeContext.Provider value={{ theme, preference, setPreference, lend }}>{children}</ThemeContext.Provider>
+  return (
+    <ThemeContext.Provider value={{ theme, preference, setPreference: store.set, lend }}>
+      {children}
+    </ThemeContext.Provider>
+  )
 }
 
+/** Access the current page palette and the saved preference. */
 export function useTheme() {
   const context = useContext(ThemeContext)
 

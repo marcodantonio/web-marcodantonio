@@ -56,6 +56,8 @@ export async function createStage({ canvas, front, webgl, theme, word, skills, s
     }
   }
 
+  const podium = 3
+  let displayedTaste: readonly number[] | undefined
   const worlds = Array.from({ length: WORLDS }, (_, i) => createWorld(i))
 
   // A world is already busy when the visitor meets it.
@@ -145,6 +147,12 @@ export async function createStage({ canvas, front, webgl, theme, word, skills, s
     uSkill.value = stageSignal.skill
     uSkillLift.value = Number(stageSignal.skill >= 0)
     uWorld.value.setScalar(stageSignal.project)
+
+    if (displayedTaste !== stageSignal.taste) {
+      displayedTaste = stageSignal.taste
+      worlds[podium]!.update(0, displayedTaste, true)
+    }
+
     turns.settle(1)
     moveTime(1)
   }

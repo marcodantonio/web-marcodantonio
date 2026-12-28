@@ -1,0 +1,25 @@
+---
+import { getTranslations, type Lang } from '@/i18n'
+import { skillGroups } from '@/site'
+
+interface Props {
+  lang: Lang
+}
+
+const { categories } = getTranslations(Astro.props.lang).skills
+// The canvas addresses chips by their position across all groups.
+let nextSkill = 0
+---
+
+<ul data-part="skills">
+  {skillGroups.map(({ category, skills }, index) => (
+    <li data-group={index}>
+      <h3 data-category={category}>{categories[category] ?? category}</h3>
+      <ul data-part="skill-list">
+        {skills.map((skill) => (
+          <li data-skill={nextSkill++}>{skill}</li>
+        ))}
+      </ul>
+    </li>
+  ))}
+</ul>

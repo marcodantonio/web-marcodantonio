@@ -1,9 +1,12 @@
 ---
-import Explore from '@/islands/explore'
+import Portfolio from '@/components/portfolio.astro'
 import Document from '@/layouts/document.astro'
 import { getExploreHead } from '@/lib/seo'
+
+/** Generate the page at build time, including on the Worker target. */
+export const prerender = true
 ---
 
 <Document lang="en" {...getExploreHead('en')}>
-  <Explore client:load lang="en" />
+  <Portfolio page="explore" lang="en" />
 </Document>

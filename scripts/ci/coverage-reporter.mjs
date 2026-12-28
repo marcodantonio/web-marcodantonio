@@ -1,6 +1,7 @@
 import { globSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, matchesGlob, relative, sep } from 'node:path'
+import { sharedModules } from '../../config/shared-coverage.ts'
 
 /**
  * @type {{
@@ -11,11 +12,36 @@ import { join, matchesGlob, relative, sep } from 'node:path'
  */
 export const policy = createRequire(import.meta.url)('./coverage-policy.json')
 
+/**
+ * A threshold alone cannot prove that the provider included a file in this run.
+ * Require actual executable lines and statements, but allow a module without branches.
+ * @param {string} root
+ * @param {Record<string, Record<string, { total: number, covered: number }>>} summary
+ */
+export function requireSharedCoverage(root, summary) {
+  for (const file of sharedModules) {
+    const entry = summary[join(root, file)]
+
+    if (!entry) {
+      throw new Error('Missing shared coverage for ' + file)
+    }
+
+    for (const metric of ['statements', 'branches', 'functions', 'lines']) {
+      const counts = entry[metric]
+      const minimum = metric === 'lines' || metric === 'statements' ? 1 : 0
+
+      if (!Number.isSafeInteger(counts?.total) || counts.total < minimum || counts.covered !== counts.total) {
+        throw new Error('Incomplete ' + metric + ' coverage for ' + file)
+      }
+    }
+  }
+}
+
 /** @import { Reporter, TestRunEndReason } from 'vitest/node' */
 /**
  * @typedef {{
  *   moduleId: string,
- *   project: { name: string, config: { pool: string } },
+ *   project: { name: string, config: { pool: string, browser?: { enabled: boolean, name?: string } } },
  *   state(): string,
  *   children: {
  *     allTests(): Iterable<{ result(): { state: string } }>,
@@ -56,8 +82,10 @@ export default class CoverageReporter {
       return
     }
 
-    // A subset such as Ops also contributes to its parent project's total.
-    const counts = new Map(policy.suites.toReversed().map(({ label }) => [label, 0]))
+    // Keep project totals before named scopes (Ops, API) regardless of matching priority.
+    const projects = policy.suites.filter(({ label, project }) => label === project)
+    const scopes = policy.suites.filter(({ label, project }) => label !== project)
+    const counts = new Map([...projects.reverse(), ...scopes.reverse()].map(({ label }) => [label, 0]))
 
     for (const file of modules) {
       const name = relative(this.#root, file.moduleId).replaceAll(sep, '/')
@@ -68,12 +96,14 @@ export default class CoverageReporter {
 
       const suite = policy.suites.find(({ pattern }) => matchesGlob(name, pattern))
       const { project } = file
-      const pool = project.config.pool
+      const { pool, browser } = project.config
+      const correctBrowser =
+        suite?.project === 'chrome' ? browser?.enabled === true && browser.name === 'chromium' : !browser?.enabled
       const correctPool = suite?.worker
         ? pool === 'cloudflare-pool'
         : ['forks', 'threads', 'vmForks', 'vmThreads'].includes(pool)
 
-      if (!suite || project.name !== suite.project || !correctPool) {
+      if (!suite || project.name !== suite.project || !correctPool || !correctBrowser) {
         throw new Error(`Wrong Vitest project or pool for ${name}`)
       }
 

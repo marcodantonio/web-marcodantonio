@@ -40,6 +40,20 @@ test('rejects ranges, stale manifests and mismatched lockfile versions and alias
   assert.throws(() => checkStacks([app]), /compiler/u)
 })
 
+test('the local contract needs offline OpenAPI tooling', () => {
+  for (const [section, key] of [
+    ['devDependencies', '@apidevtools/swagger-parser'],
+    ['scripts', 'openapi:check'],
+  ]) {
+    const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+    delete manifest[section][key]
+    assert.throws(
+      () => checkWebBaseline({ name: 'site', manifest, has }),
+      (error) => error.message.includes(key)
+    )
+  }
+})
+
 test('reports different pinned Node versions', () => {
   const other = { ...project('other', {}), node: '24.0.0' }
   assert.throws(() => checkStacks([project('base', {}), other]), /Node/u)
@@ -51,7 +65,7 @@ test('the real local gate rejects missing tools, late checks and omitted browser
   checkWebBaseline(project)
   const { scripts, devDependencies } = manifest
 
-  for (const tool of ['eslint-plugin-import-x', 'eslint-import-resolver-typescript']) {
+  for (const tool of ['@vitest/browser-playwright', 'eslint-plugin-import-x', 'eslint-import-resolver-typescript']) {
     const current = devDependencies[tool]
     delete devDependencies[tool]
     assert.throws(
@@ -93,6 +107,14 @@ test('rejects partial test suites, empty bundle checks, no coverage and repeated
   const { scripts } = manifest
 
   for (const [step, invalid] of [
+    ['stats', 'node wrong.mjs'],
+    ['verify:wiring', 'node --version'],
+    ['verify:project', 'node --version'],
+    ['prepare', 'node unrelated.mjs'],
+    ['deploy', 'node unsafe.mjs'],
+    ['cloudflare:config:check', 'node --version'],
+    ['db:migrate:local', 'node wrong.mjs'],
+    ['build', 'vite build'],
     ['stack:check', 'node --version'],
     ['typecheck:tooling', 'node --version'],
     ['typecheck:code', 'tsc --noEmit'],
@@ -101,6 +123,12 @@ test('rejects partial test suites, empty bundle checks, no coverage and repeated
     ['bundle:check', 'node --version'],
     ['verify:test', 'npm test'],
     ['test:coverage', 'vitest run'],
+    ['test:api', 'vitest run'],
+    ['test:node', 'vitest run'],
+    ['test:dom', 'vitest run'],
+    ['api:contracts:check', 'node --version'],
+    ['design-system:check', 'node --version'],
+    ['audit:server-boundary:check', 'node --version'],
     ['lint:code', 'eslint .'],
     ['audit:dependencies', 'npm config list'],
     ['secrets:tracked:check', 'git status'],
@@ -139,6 +167,9 @@ test('compares the shared local checks only when peers are supplied, without exp
 
 test('checks the import rules on all sites and the shared modules on sites that use them', () => {
   const shared = [
+    'src/lib/phone-prefixes.ts',
+    'worker/lib/cache-storage.ts',
+    'worker/lib/cache-public.ts',
     'scripts/ai-workflow.mjs',
     'scripts/ci/d1-schema-sql.mjs',
     'src/lib/webauthn-support.ts',
@@ -146,6 +177,10 @@ test('checks the import rules on all sites and the shared modules on sites that 
     'src/i18n/catalog.ts',
     'tests/i18next-catalog.test.ts',
     'tests/login-action.test.ts',
+    'src/lib/login-response.ts',
+    'tests/login-response.test.ts',
+    'src/components/theme-icon.tsx',
+    'src/components/theme-icon.astro',
   ]
   const first = { name: 'first', read: (path) => path, has: (file) => shared.includes(file) }
   const other = { ...first, name: 'other', has: () => false }
@@ -177,8 +212,8 @@ test('checks optional shared files only between sites using the corresponding to
     ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/generate-openapi.mjs'],
     ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/validate-openapi.mjs'],
     ['dependencies', 'astro', 'scripts/ci/astro-fetch.mjs'],
-    ['dependencies', 'radix-ui', 'src/components/ui/label.tsx'],
-    ['dependencies', 'radix-ui', 'src/components/ui/badge-parts.ts'],
+    ['dependencies', 'astro', 'scripts/dev.mjs'],
+    ['dependencies', 'astro', 'scripts/dev-worker-inbox.mjs'],
   ]) {
     const manifest = { ...local.manifest, [section]: { [tool]: '1.0.0' } }
     const first = { ...local, name: 'first', manifest }
@@ -195,22 +230,71 @@ test('checks optional shared files only between sites using the corresponding to
   }
 })
 
-test('projects importing clsx declare it directly alongside Radix', () => {
+test('the native control kit needs no CSS generator, class merger or headless widget library', () => {
   const local = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+  const packages = { ...local.devDependencies, ...local.dependencies }
 
-  if (local.dependencies?.['radix-ui']) {
-    assert.ok(local.dependencies.clsx)
-    assert.equal(local.dependencies['class-variance-authority'], undefined)
+  assert.ok(Object.keys(packages).every((name) => !name.startsWith('@fontsource-variable/')))
+
+  for (const name of [
+    'husky',
+    'lucide-react',
+    'zod',
+    'tailwindcss',
+    '@tailwindcss/vite',
+    'tailwind-merge',
+    'radix-ui',
+    'clsx',
+    'class-variance-authority',
+  ]) {
+    assert.equal(packages[name], undefined, name)
+  }
+
+  for (const name of Object.keys(packages)) {
+    assert.equal(name.startsWith('@radix-ui/'), false, name)
   }
 })
 
 test('checks common tooling and release scripts for drift', () => {
   for (const changed of [
+    'static-dom.ts',
+    'toast-host.ts',
+    'toast-feedback.css',
     'outbound-fetch-ast.mjs',
     'outbound-fetch-ast.test.mjs',
     'cloudflare-release.mjs',
     'd1-preflight.mjs',
     'eslint-typescript.test.mjs',
+    'check-test-typecheck-coverage.mjs',
+    'browser-project.ts',
+    'toast-host.browser.test.ts',
+    'consent.browser.test.ts',
+    'visit-tracking.browser.test.ts',
+    'config/shared-coverage.ts',
+    'src/lib/adopted-styles.ts',
+    'tests/dom/adopted-styles.browser.test.ts',
+    'tests/dom/toast-styles.browser.test.ts',
+    'tests/dom/visit-queue.browser.test.ts',
+    'tests/visit-data.test.ts',
+    'tests/sitemap-xml.test.ts',
+    'tests/turnstile-proof.test.ts',
+    'scripts/ci/generate-api-catalog.mjs',
+    'scripts/ci/generate-api-catalog.test.mjs',
+    'turnstile.browser.test.ts',
+    'theme-preference.browser.test.ts',
+    'turnstile-verification.ts',
+    'src/lib/input-validation.ts',
+    'worker/lib/input-validation.ts',
+    'route-path.ts',
+    'route-path.test.ts',
+    'theme-icon.ts',
+    'theme-icon.test.ts',
+    'browser-navigation.ts',
+    'browser-navigation.browser.test.ts',
+    'api-catalog-coverage.test.mjs',
+    'input-validation.test.ts',
+    'release-steps.mjs',
+    'cloudflare-config.mjs',
   ]) {
     const one = { name: 'one', read: (path) => path }
     const two = { name: 'two', read: (path) => path + (path.endsWith(changed) ? 'edited' : '') }
@@ -251,17 +335,61 @@ test('compares Turnstile, the menu and the statistics implementation only where 
   const enabled = {
     ...absent,
     name: 'enabled',
-    manifest: { dependencies: { 'radix-ui': '1.10.0' }, scripts: { stats: 'node report.mjs' } },
-    has: (file) => ['src/lib/turnstile-script.ts', 'src/lib/model-context.ts', 'scripts/publish.mjs'].includes(file),
+    manifest: { scripts: { stats: 'node report.mjs' } },
+    has: (file) =>
+      [
+        'src/lib/turnstile-script.ts',
+        'src/styles/native-controls.css',
+        'src/lib/model-context.ts',
+        'scripts/cf.mjs',
+        'scripts/ci/generate-api-linkset.mjs',
+        'scripts/ci/generate-api-linkset.test.mjs',
+      ].includes(file),
   }
 
   for (const file of [
     'src/lib/turnstile-script.ts',
     'src/components/ui/button.tsx',
     'src/components/ui/dropdown-menu.tsx',
+    'src/components/ui/slot.tsx',
+    'src/components/ui/label.tsx',
+    'src/components/ui/badge-parts.ts',
+    'src/components/ui/button.css',
+    'src/components/ui/dialog.css',
+    'src/components/ui/sheet.css',
+    'tests/dom/native-button-sheet.browser.test.ts',
+    'src/styles/native-controls.css',
+    'src/components/ui/select.css',
+    'src/components/ui/card.css',
+    'src/components/ui/badge.css',
+    'src/components/ui/input.css',
+    'src/components/ui/textarea.css',
+    'src/components/ui/checkbox.css',
+    'tests/dom/native-card-badge.browser.test.ts',
+    'tests/dom/native-fields.browser.test.ts',
+    'tests/dom/native-checkbox.browser.test.ts',
+    'scripts/ci/generate-api-linkset.mjs',
+    'scripts/ci/generate-api-linkset.test.mjs',
     'src/components/ui/dropdown-menu-shortcut.css',
-    'scripts/dev.mjs',
+    'src/components/ui/select-keyboard.ts',
+    'src/components/ui/select-popup.tsx',
+    'src/components/ui/select-position.ts',
+    'src/components/ui/select-options.tsx',
+    'src/components/ui/dropdown-menu-items.tsx',
+    'src/components/ui/dropdown-menu-position.ts',
+    'src/components/ui/dropdown-menu-state.ts',
+    'src/components/ui/dropdown-menu-keyboard.ts',
+    'src/components/ui/dropdown-menu-layer.ts',
+    'src/components/ui/modal-focus.ts',
+    'src/components/ui/modal-content.tsx',
+    'src/components/ui/use-sheet-dismissal.tsx',
+    'src/components/ui/modal.tsx',
+    'src/styles/foundation.css',
+    'tests/dom/native-dialog.browser.test.ts',
+    'tests/dom/native-select.browser.test.tsx',
     'scripts/cf.mjs',
+    'worker/lib/native-router.ts',
+    'tests/native-router.test.ts',
     'scripts/ci/database.test.mjs',
     'scripts/ci/check-public.mjs',
     'scripts/ci/preview.mjs',
@@ -272,6 +400,9 @@ test('compares Turnstile, the menu and the statistics implementation only where 
     'src/lib/consent-policy.ts',
     'src/lib/model-context.ts',
     'src/lib/visit-tracking.ts',
+    'src/lib/visit-data.ts',
+    'scripts/visits-report-core.mjs',
+    'scripts/ci/visit-core.test.mjs',
     'worker/modules/visit-source.ts',
   ]) {
     const changed = { ...enabled, name: 'changed', read: (path) => path + (path === file ? 'drift' : '') }
@@ -314,7 +445,7 @@ test('requires i18next for web translations and consistent policies for credenti
   manifest.dependencies.i18next = '27.0.0'
   manifest.dependencies['@simplewebauthn/browser'] = '14.0.0'
 
-  for (const required of ['src/lib/webauthn-support.ts', 'src/lib/password-policy.ts']) {
+  for (const required of ['src/lib/webauthn-support.ts', 'src/lib/password-policy.ts', 'src/lib/login-response.ts']) {
     assert.throws(
       () =>
         checkWebBaseline({

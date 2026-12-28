@@ -1,17 +1,10 @@
+import { z } from 'astro/zod'
+import { discardBody } from './http-adapters'
 import { inputLimit } from './input-limit'
-import { decodeJson } from './json-input'
+import { isInputObject } from './input-validation'
+import { parseJsonInput } from './json-input'
 
-const jsonObjectSchema = {
-  parse(bytes: Uint8Array): Record<string, unknown> | undefined {
-    const value = decodeJson(bytes)
-
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-      return
-    }
-
-    return value as Record<string, unknown>
-  },
-}
+const jsonObjectSchema = z.custom<Record<string, unknown>>(isInputObject)
 
 /** Stop reading at the byte ceiling even when Content-Length is missing or inaccurate. */
 export async function readJsonObject(request: Request, maxBytes: number): Promise<Record<string, unknown> | undefined> {
@@ -34,7 +27,7 @@ export async function readJsonObject(request: Request, maxBytes: number): Promis
       }
 
       if (!limit.accept(chunk.value)) {
-        await reader.cancel()
+        discardBody(reader)
 
         return
       }
@@ -43,7 +36,7 @@ export async function readJsonObject(request: Request, maxBytes: number): Promis
       size += chunk.value.byteLength
     }
 
-    return jsonObjectSchema.parse(bytes.subarray(0, size))
+    return parseJsonInput(bytes.subarray(0, size), jsonObjectSchema)
   } catch {
     return
   } finally {

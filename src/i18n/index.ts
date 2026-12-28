@@ -4,16 +4,13 @@ import type { Action } from '../features/explore/lib/engine.ts'
 import type { MissionId } from '../features/explore/lib/missions.ts'
 import type { Game } from '../features/explore/lib/scores.ts'
 import type { PlaceId } from '../features/explore/lib/world.ts'
-import { createCatalog } from './catalog.ts'
-import { en, homeSeo as enSeo } from './en.ts'
-import { it, homeSeo as itSeo } from './it.ts'
-import { createLocale } from './locale.ts'
+import { createCatalog, createDeferredCatalog } from './catalog.ts'
+import { locale, type Lang } from './locales.ts'
 
-/** Site language preferences and Intl formatters. */
-export const locale = createLocale(['it', 'en'], 'it')
-export type Lang = (typeof locale.languages)[number]
+export { isLang, locale, type Lang } from './locales.ts'
+
 /** What can go wrong. The server sends the code, and the page shows the text of its language. */
-export type ErrorCode = 'security' | 'limit' | 'invalid' | 'failed' | 'offline'
+export type ErrorCode = 'security' | 'limit' | 'invalid' | 'failed' | 'offline' | 'uncertain'
 
 export type Copy = {
   nav: { about: string; skills: string; projects: string; experience: string; ask: string; contact: string }
@@ -122,23 +119,51 @@ export type Copy = {
   privacy: { title: string; sub: string; link: string; parts: Array<{ title: string; lines: string[] }> }
 }
 
-const catalog = createCatalog({
-  it: { copy: it, seo: itSeo },
-  en: { copy: en, seo: enSeo },
-})
+type PageCatalog = { copy: Copy; seo: typeof import('./it.ts').homeSeo }
 
-/** Resolve only the requested language. The animation and visit labels use just the page copy. */
+const loaders = {
+  async it() {
+    const { it, homeSeo } = await import('./it.ts')
+
+    return { copy: it, seo: homeSeo }
+  },
+  async en() {
+    const { en, homeSeo } = await import('./en.ts')
+
+    return { copy: en, seo: homeSeo }
+  },
+}
+
+// Workers and standalone callers can read either language. Copy only the dictionary they use.
+async function standaloneCatalog() {
+  const [it, en] = await Promise.all([loaders.it(), loaders.en()])
+  const read = createCatalog<Lang, PageCatalog>({ it, en })
+
+  return { read, load: async (lang: Lang) => read(lang) }
+}
+
+const island = typeof document !== 'undefined' && document.querySelector('astro-island') !== null
+const catalog = island ? createDeferredCatalog<Lang, PageCatalog>(loaders) : await standaloneCatalog()
+
+if (island) {
+  await catalog.load(locale.resolve(document.documentElement.lang))
+}
+
+/** Prepare the next language before changing copy or head metadata. */
+export const loadLanguage = catalog.load
+
+/** Bind the page copy to the language of this render. */
+export const getTranslations = (lang: Lang): Copy => catalog.read(lang).copy
+
+/** Keep the synchronous API for callers that index the prepared dictionary. */
 export const dictionary: Record<Lang, Copy> = {
   get it() {
-    return catalog('it').copy
+    return getTranslations('it')
   },
   get en() {
-    return catalog('en').copy
+    return getTranslations('en')
   },
 }
 
 /** Text for the home page head, social preview and structured data. */
-export const getHomeSeo = (lang: Lang) => catalog(lang).seo
-
-/** Validate a language from a cookie or request before looking up its copy. */
-export const isLang = locale.isLocale
+export const getHomeSeo = (lang: Lang) => catalog.read(lang).seo

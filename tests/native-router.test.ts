@@ -1,0 +1,130 @@
+import { expect, test, vi } from 'vitest'
+import { createRouter, type Handler } from '../worker/lib/native-router.ts'
+
+const bindings = { site: 'one' }
+type TestHandler = Handler<typeof bindings>
+const request = (path: string, method = 'GET') => new Request('https://example.test' + path, { method })
+const strict = { head: 'explicit', methodMismatch: 'not-found' } as const
+const implicit = { head: 'implicit', methodMismatch: 'method-not-allowed' } as const
+
+test('dispatches the original Fetch request once with its bindings, query and unread body', async () => {
+  const input = new Request('https://example.test/item?q=%2F&q=a+b', { method: 'POST', body: 'payload' })
+  const output = new Response('created', { status: 201 })
+  const post = vi.fn<TestHandler>(async (incoming, env, url) => {
+    expect(incoming).toBe(input)
+    expect(incoming.bodyUsed).toBe(false)
+    expect(env).toBe(bindings)
+    expect(url.searchParams.getAll('q')).toEqual(['/', 'a b'])
+    expect(await incoming.text()).toBe('payload')
+
+    return output
+  })
+  const dispatch = createRouter<typeof bindings>({ '/item': { POST: post } }, strict)
+  expect(await dispatch(input, bindings)).toBe(output)
+  expect(post).toHaveBeenCalledOnce()
+})
+
+test('matches own paths and methods only, with no decoding or slash folding', async () => {
+  const handler = vi.fn(() => new Response(null, { status: 202 }))
+  const inherited = vi.fn(() => new Response(null, { status: 403 }))
+  const routes = { '/api/data': { GET: handler, POST: handler } }
+  Object.setPrototypeOf(routes, { '/hidden': { GET: handler } })
+  Object.setPrototypeOf(routes['/api/data'], { ALL: inherited, HEAD: inherited })
+  const dispatch = createRouter<typeof bindings>(routes, implicit)
+
+  for (const path of ['/hidden', '/api//data', '/api/data/', '/%61pi/data', '/api%2Fdata', '/api/Data']) {
+    expect(await dispatch(request(path), bindings)).toBeNull()
+  }
+
+  for (const method of ['PATCH', 'OPTIONS', 'constructor', 'toString', '__proto__']) {
+    const response = await dispatch(request('/api/data', method), bindings)
+    expect(response?.status).toBe(405)
+    expect(response?.body).toBeNull()
+    expect(response?.headers.get('Allow')).toBe('GET, POST')
+  }
+
+  expect(handler).not.toHaveBeenCalled()
+  expect((await dispatch(request('/api/data', 'HEAD'), bindings))?.status).toBe(202)
+  expect(inherited).not.toHaveBeenCalled()
+})
+
+test('delegating a page to the site skips dispatch, even if a route exists', async () => {
+  const handler = vi.fn(() => new Response('unexpected'))
+  const dispatch = createRouter<typeof bindings>({ '/': { GET: handler } }, { ...strict, beforeMatch: () => null })
+  expect(await dispatch(request('/'), bindings)).toBeNull()
+  expect(handler).not.toHaveBeenCalled()
+})
+
+test('prefers explicit methods, then the selected HEAD policy, then an own ALL fallback', async () => {
+  const selected = (value: string) => new Response(null, { headers: { 'X-Handler': value } })
+  const get = () => selected('get')
+  const routes = {
+    '/plain': { GET: get },
+    '/both': { GET: get, HEAD: () => selected('head') },
+    '/mixed': { GET: get, ALL: (incoming: Request) => selected(incoming.method) },
+  }
+
+  const exact = createRouter<typeof bindings>(routes, strict)
+  const fallback = createRouter<typeof bindings>(routes, implicit)
+  expect(await exact(request('/plain', 'HEAD'), bindings)).toBeNull()
+  expect(await exact(request('/plain', 'POST'), bindings)).toBeNull()
+  expect((await exact(request('/mixed', 'HEAD'), bindings))?.headers.get('X-Handler')).toBe('HEAD')
+  expect((await fallback(request('/mixed', 'HEAD'), bindings))?.headers.get('X-Handler')).toBe('get')
+
+  for (const dispatch of [exact, fallback]) {
+    expect((await dispatch(request('/both', 'HEAD'), bindings))?.headers.get('X-Handler')).toBe('head')
+    expect((await dispatch(request('/mixed'), bindings))?.headers.get('X-Handler')).toBe('get')
+    expect((await dispatch(request('/mixed', 'DELETE'), bindings))?.headers.get('X-Handler')).toBe('DELETE')
+  }
+})
+
+test('keeps pre-match and matched quotas separate and passes the effective method without mutating HEAD', async () => {
+  const handler = vi.fn(() => new Response('ok'))
+  const beforeMatch = vi.fn((input: Request) =>
+    input.headers.has('block') ? new Response(null, { status: 429 }) : undefined
+  )
+  const beforeHandler = vi.fn((input: Request, _env: typeof bindings, url: URL, method: string) => {
+    expect(input.method).toBe('HEAD')
+    expect(url.pathname).toBe('/page')
+    expect(method).toBe('GET')
+
+    return new Response(null, { status: 503 })
+  })
+  const dispatch = createRouter<typeof bindings>(
+    { '/page': { GET: handler } },
+    { ...implicit, beforeMatch, beforeHandler }
+  )
+  const blocked = new Request('https://example.test/missing', { headers: { block: 'yes' } })
+  expect((await dispatch(blocked, bindings))?.status).toBe(429)
+  expect((await dispatch(request('/page', 'POST'), bindings))?.status).toBe(405)
+  expect((await dispatch(request('/page', 'HEAD'), bindings))?.status).toBe(503)
+  expect(beforeMatch).toHaveBeenCalledTimes(3)
+  expect(beforeHandler).toHaveBeenCalledOnce()
+  expect(handler).not.toHaveBeenCalled()
+})
+
+test('only handler faults reach the local error policy', async () => {
+  const fault = new Error('handler failure')
+  const routes = {
+    '/item': {
+      GET: async () => {
+        throw fault
+      },
+    },
+  }
+
+  const dispatch = createRouter<typeof bindings>(routes, strict)
+  await expect(dispatch(request('/item'), bindings)).rejects.toBe(fault)
+  const onHandlerError = vi.fn(() => new Response(null, { status: 503 }))
+  const recover = createRouter<typeof bindings>(routes, { ...strict, onHandlerError })
+  expect((await recover(request('/item'), bindings))?.status).toBe(503)
+  const guarded = createRouter<typeof bindings>(routes, {
+    ...strict,
+    beforeHandler: () => {
+      throw new Error('guard failure')
+    },
+    onHandlerError,
+  })
+  await expect(guarded(request('/item'), bindings)).rejects.toThrow('guard failure')
+  expect(onHandlerError).toHaveBeenCalledOnce()
+})

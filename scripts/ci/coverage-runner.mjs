@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
 import { spawnSync } from 'node:child_process'
-import { accessSync, constants, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { accessSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { executionReport, policy } from './coverage-reporter.mjs'
+import { executionReport, policy, requireSharedCoverage } from './coverage-reporter.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const vitest = path.join(root, 'node_modules/vitest/vitest.mjs')
@@ -37,19 +37,25 @@ function run(command, argumentsList) {
   return result.status ?? 1
 }
 
-/** Retain user-facing formats only. Gates always read the private report. @param {string} reportDirectory */
-function keepReports(reportDirectory) {
-  const cache = path.join(root, 'node_modules', '.cache', 'coverage')
+const cache = path.join(root, 'node_modules', '.cache', 'coverage')
+const publicReports = ['coverage-summary.json', 'lcov.info', 'cobertura-coverage.xml', 'lcov-report']
+
+/**
+ * A failed run may produce only part of the public reports. Gates always use the private report.
+ * @param {string} reportDirectory
+ * @param {boolean} required
+ */
+function keepReports(reportDirectory, required) {
+  const reports = publicReports.filter((name) => required || existsSync(path.join(reportDirectory, name)))
+
+  if (!reports.length) {
+    return
+  }
+
   mkdirSync(cache, { recursive: true })
 
-  for (const name of ['coverage-summary.json', 'lcov.info', 'cobertura-coverage.xml', 'lcov-report']) {
-    const target = path.join(cache, name)
-
-    if (name === 'lcov-report') {
-      rmSync(target, { recursive: true, force: true })
-    }
-
-    cpSync(path.join(reportDirectory, name), target, { recursive: true })
+  for (const name of reports) {
+    cpSync(path.join(reportDirectory, name), path.join(cache, name), { recursive: true })
   }
 
   process.stdout.write(`Coverage reports saved in ${cache}\n`)
@@ -60,6 +66,11 @@ function main() {
   const reportPath = path.join(reportDirectory, 'coverage-final.json')
 
   try {
+    // An early exit must not leave the previous run's reports on display.
+    for (const name of publicReports) {
+      rmSync(path.join(cache, name), { recursive: true, force: true })
+    }
+
     const vitestExitCode = run(process.execPath, [
       vitest,
       'run',
@@ -69,6 +80,8 @@ function main() {
     ])
 
     if (vitestExitCode !== 0) {
+      keepReports(reportDirectory, false)
+
       return vitestExitCode
     }
 
@@ -85,7 +98,14 @@ function main() {
       process.stdout.write(summary)
     }
 
-    keepReports(reportDirectory)
+    keepReports(reportDirectory, true)
+
+    // A missing file has no percentage for Istanbul to compare. Require evidence
+    // on the default full run as well as the gate, using this same invocation.
+    if (!vitestArguments.length) {
+      const coverage = JSON.parse(readFileSync(path.join(reportDirectory, 'coverage-summary.json'), 'utf8'))
+      requireSharedCoverage(root, coverage)
+    }
 
     if (!runGate) {
       return 0

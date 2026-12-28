@@ -1,3 +1,4 @@
+import { enLabels as labels } from './control-labels.ts'
 import type { Copy } from './index.ts'
 
 /** English description and alternative text for the home page preview. */
@@ -9,14 +10,7 @@ export const homeSeo = {
 
 /** English page copy and source for the assistant's project descriptions. */
 export const en: Copy = {
-  nav: {
-    about: 'About',
-    skills: 'Skills',
-    projects: 'Projects',
-    experience: 'Timeline',
-    ask: 'Ask',
-    contact: 'Contact',
-  },
+  nav: labels.nav,
   hero: {
     roles: ['Software Developer', 'AI and computer vision', 'infrastructure', 'product prototyping'],
     ctaWork: "Let's work together",
@@ -41,13 +35,13 @@ export const en: Copy = {
     },
   },
   projects: {
-    title: 'Projects',
+    title: labels.nav.projects,
     role: 'Role',
     output: 'Outcome',
     items: [
       {
         title: 'Personal AI assistant',
-        short: 'AI agents',
+        short: labels.projects[0],
         description:
           'Python extensions for Hermes: specialist agents, memory and automatic tasks. It also answers the phone.',
         role: 'Agents, MCP connectors, real-time voice and SIP telephony.',
@@ -55,21 +49,21 @@ export const en: Copy = {
       },
       {
         title: 'Computer vision for Aptar',
-        short: 'Vision',
+        short: labels.projects[1],
         description: 'A proof of concept for marketing that recognizes products, online and offline.',
         role: 'Synthetic datasets with Python and Blender, YOLO training, web, mobile and Apple Vision Pro apps.',
         output: 'One demo on three platforms.',
       },
       {
         title: 'Self-hosted infrastructure',
-        short: 'Infrastructure',
+        short: labels.projects[2],
         description: 'My home network runs real services: virtual machines, containers, storage and home automation.',
         role: 'Proxmox, ZFS, VLAN networks, access through Traefik and Pocket ID.',
         output: 'Private services with one login and Home Assistant automations.',
       },
       {
         title: 'Recommendations and neural network',
-        short: 'Recommendations',
+        short: labels.projects[3],
         description:
           'A Python system that combines fixed and current preferences, plus a small neural network written from scratch.',
         role: 'Ranking model, preferences and neural network.',
@@ -77,7 +71,7 @@ export const en: Copy = {
       },
       {
         title: 'University rooms platform',
-        short: 'Rooms',
+        short: labels.projects[4],
         description: 'Booking for rooms and recurring events for the university, with documented APIs.',
         role: 'REST backend in Java, MySQL database and OpenAPI specification.',
         output: 'Rooms, events and bookings in one place.',
@@ -85,7 +79,7 @@ export const en: Copy = {
     ],
   },
   path: {
-    title: 'Timeline',
+    title: labels.nav.experience,
     items: {
       bsc: {
         when: 'Until March 2025',
@@ -120,15 +114,7 @@ export const en: Copy = {
     },
   },
   stage: { word: 'HELLO', thanks: 'THANKS' },
-  controls: {
-    skip: 'Skip to content',
-    sections: 'Sections',
-    menu: 'Open the menu',
-    close: 'Close the menu',
-    language: 'Language',
-    theme: 'Theme',
-    themes: { auto: 'Auto', light: 'Light', dark: 'Dark' },
-  },
+  controls: labels.controls,
   detector: {
     link: 'link',
     button: 'button',
@@ -143,17 +129,16 @@ export const en: Copy = {
     parrot: 'parrot',
   },
   ask: {
-    title: 'Ask',
+    title: labels.nav.ask,
     sub: 'Marco.AI answers questions about experience, skills, projects and availability.',
     placeholder: 'Ask a question...',
-    chips: ['Tell me about Marco', 'What are his skills?', 'Recent projects?', 'Is he available?'],
-    send: 'Send the question',
+    ...labels.ask,
   },
   coins: { goal: '5 coins turn everything to gold', done: 'Everything is gold!' },
   taste: {
     title: 'What do you like?',
     note: 'Illustrative example: the weights are made up, the reordering is real.',
-    tags: ['Music', 'Travel', 'Food', 'Sport'],
+    tags: labels.tags,
     items: ['Open-air concert', 'Weekend in Lisbon', 'Fresh pasta class', 'Hiking in Abruzzo', 'Street food festival'],
   },
   contact: {
@@ -162,14 +147,14 @@ export const en: Copy = {
     sub: "I'm open to collaborations on software, AI and infrastructure. If you have an idea, let's talk.",
     email: 'Email',
     message: 'Message',
-    send: 'Send message',
-    sending: 'Sending...',
+    ...labels.contact,
     sent: 'Message sent ✓',
   },
   errors: {
     security: 'Security check failed. Please try again.',
     limit: 'Too many requests. Please wait a few minutes and try again.',
     invalid: 'Please check what you entered and try again.',
+    uncertain: 'Delivery unconfirmed. Your message may already have arrived. Please do not send it again.',
     failed: 'Something went wrong. Please try again.',
     offline: 'Connection error. Please try again.',
   },
@@ -183,15 +168,15 @@ export const en: Copy = {
     off: 'Your browser does not show 3D. Choose a place and read.',
     picture: 'The map: islands of blocks in the sea, joined by bridges, with a volcano in the middle.',
     list: 'Places',
-    map: 'Map',
-    enlarge: 'Open the map',
+    map: labels.map,
+    enlarge: labels.enlarge,
     read: 'Read',
     here: 'You are here',
     more: 'Read more',
-    close: 'Close',
+    close: labels.close,
     coins: 'Golden blocks',
     help: {
-      title: 'Help',
+      title: labels.help,
       keys: [
         ['WASD', 'walk or drive'],
         ['Shift', 'run'],
@@ -208,14 +193,7 @@ export const en: Copy = {
         'By touch: use the stick to move, push it to the edge to run. Drag to turn the camera, pinch to zoom, tap a point to go there.',
       goals: 'Find the 50 golden blocks: with all of them, you turn to gold too.',
     },
-    actions: {
-      boat: 'Get in the boat',
-      car: 'Get in the Tesla',
-      dock: 'Go ashore',
-      leave: 'Get out',
-      fire: 'Climb in the cannon',
-      dance: 'Start to dance',
-    },
+    actions: labels.actions,
     hints: {
       keys: 'WASD to move, Shift to run, arrows for the camera',
       touch: 'Use the stick to move, or tap a point',
@@ -232,9 +210,9 @@ export const en: Copy = {
       tints: { pink: 'pink', yellow: 'yellow', blue: 'blue', white: 'white' },
     },
     missions: {
-      title: 'Missions',
+      title: labels.missions.title,
       intro: 'Five small missions, one for each project. Follow the yellow light.',
-      stop: 'Leave the mission',
+      stop: labels.missions.stop,
       again: 'Play again',
       done: 'Done',
       end: 'Mission complete!',
@@ -283,17 +261,17 @@ export const en: Copy = {
       },
     },
     photo: {
-      title: 'Photo',
+      title: labels.photo.title,
       hint: 'Drag to turn, wheel or two fingers to zoom',
-      take: 'Take it',
-      leave: 'Leave',
+      take: labels.photo.take,
+      leave: labels.photo.leave,
       ready: 'Your photo',
       save: 'Download',
-      share: 'Share',
-      again: 'One more',
+      share: labels.photo.share,
+      again: labels.photo.again,
       picture: 'The photo of the map that you just took',
     },
-    sound: 'Sounds',
+    sound: labels.sound,
     crowd: 'On the map',
     scores: {
       race: 'Best races',
@@ -302,56 +280,60 @@ export const en: Copy = {
       empty: 'Nobody yet. First place is free.',
       off: 'The list does not answer. Try again later.',
       name: 'Your three letters',
-      save: 'Save',
+      save: labels.scoreSave,
       saved: 'Saved in the list.',
       refused: 'Not saved. Try other letters, or try later.',
-      again: 'Try again',
+      again: labels.retry,
     },
     places: {
       welcome: {
-        name: 'Harbor',
+        name: labels.places.welcome,
         spot: 'The arrival harbor',
         text: 'Welcome. The bridges start here, and a boat waits at the pier: you can drive it.',
       },
       about: {
-        name: 'About',
+        name: labels.nav.about,
         spot: 'The home studio',
         text: "I'm Marco, a Software Developer with experience in web systems, artificial intelligence and infrastructure.",
       },
       projects: {
-        name: 'Projects',
+        name: labels.nav.projects,
         spot: 'The flying island',
         text: 'Five lights in front of the workshop, one for each project. On foot, only the cannon takes you here.',
       },
-      path: { name: 'Experience', spot: 'The hill of steps', text: 'Each step is a stage of my work.' },
-      education: { name: 'Education', spot: 'The observatory', text: 'Books, a telescope and studies that go on.' },
-      skills: { name: 'Skills', spot: 'The laboratory', text: 'The tools that I use, by area.' },
+      path: { name: labels.places.path, spot: 'The hill of steps', text: 'Each step is a stage of my work.' },
+      education: {
+        name: labels.places.education,
+        spot: 'The observatory',
+        text: 'Books, a telescope and studies that go on.',
+      },
+      skills: { name: labels.nav.skills, spot: 'The laboratory', text: 'The tools that I use, by area.' },
       tesla: {
-        name: 'Tesla',
+        name: labels.places.tesla,
         spot: 'The race track and garage',
         text: 'Tesla, modding and customization: a personal passion. My car is a 2021 Model 3. Get in and race two laps against the clock.',
       },
       dance: {
-        name: 'Dance',
+        name: labels.places.dance,
         spot: 'The stage',
         text: 'Standard ballroom and competitive dance: I do both as an athlete and as a teacher. Step on the floor and stay on the right color.',
       },
       contact: {
-        name: 'Contact',
+        name: labels.nav.contact,
         spot: 'The lighthouse',
         text: "I'm open to collaborations on software, AI and infrastructure. If you have an idea, let's talk.",
       },
     },
   },
   missing: { title: 'Page not found', sub: 'This page does not exist or has moved.', home: 'Back to home' },
-  crash: { title: 'Something broke', sub: 'This page had a problem. Please try again.', retry: 'Try again' },
+  crash: { title: 'Something broke', sub: 'This page had a problem. Please try again.', retry: labels.retry },
   consent: {
     title: 'May I count the clicks?',
     text: 'If you agree, a cookie helps me see which sections you view and which buttons you use. No advertising.',
     yes: 'Accept',
     no: 'Decline',
     now: { yes: 'Statistics are on now.', no: 'Statistics are off now.' },
-    settings: 'Cookies',
+    settings: labels.cookies,
   },
   privacy: {
     title: 'Privacy and cookies',
@@ -386,7 +368,7 @@ export const en: Copy = {
       {
         title: 'Messages and chat',
         lines: [
-          'The message and the email of the form reach me through the service Resend. I use them only to answer you.',
+          'Cloudflare Email Service sends me your message and email address. I use them only to reply to you.',
           'An AI model on Cloudflare reads the questions of the chat and answers. The site does not save them.',
         ],
       },

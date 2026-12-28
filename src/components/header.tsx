@@ -1,23 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUp, Menu, Monitor, Moon, Sun, X } from 'lucide-react'
-import type { Lang } from '@/i18n'
+import { ArrowUp, Menu, X } from '@/components/ui/icons'
+import { ThemeIcon } from './theme-icon'
 import { useLanguage } from '@/contexts/language-context'
 import { useNavigation } from '@/contexts/navigation-context'
 import { useTheme } from '@/contexts/theme-context'
 import { flip, spring } from '@/lib/flip'
 import { homePath, isExplore } from '@/lib/locale'
-import type { ThemePreference } from '@/lib/theme'
-
-const SECTIONS = ['about', 'projects', 'experience', 'skills', 'ask', 'contact'] as const
-const LANGS: { id: Lang; name: string }[] = [
-  { id: 'it', name: 'Italiano' },
-  { id: 'en', name: 'English' },
-]
-const THEMES: { id: ThemePreference; Icon: typeof Sun }[] = [
-  { id: 'auto', Icon: Monitor },
-  { id: 'light', Icon: Sun },
-  { id: 'dark', Icon: Moon },
-]
+import { LANGS, SECTIONS, THEMES } from '@/lib/header-options'
 
 const MARKER = spring(460, 36, 500)
 
@@ -52,7 +41,7 @@ function useMarker() {
 }
 
 /** Shows the chapter links or the way back from the map, plus language and theme controls. */
-export default function Header({ translated }: { translated: boolean }) {
+export default function Header() {
   const { preference, setPreference } = useTheme()
   const { lang, setLang, t } = useLanguage()
   const [active, setActive] = useState<string | null>(null)
@@ -114,27 +103,25 @@ export default function Header({ translated }: { translated: boolean }) {
           ))}
         </nav>
       )}
-      {translated && (
-        <fieldset data-part="switch">
-          <legend>{t.controls.language}</legend>
-          {LANGS.map(({ id, name }) => (
-            <button
-              key={id}
-              type="button"
-              lang={id}
-              aria-label={`${id.toUpperCase()}, ${name}`}
-              aria-pressed={lang === id}
-              onClick={() => setLang(id)}
-            >
-              {lang === id && <i ref={languageMark} aria-hidden="true" />}
-              <span>{id.toUpperCase()}</span>
-            </button>
-          ))}
-        </fieldset>
-      )}
+      <fieldset data-part="switch">
+        <legend>{t.controls.language}</legend>
+        {LANGS.map(({ id, name }) => (
+          <button
+            key={id}
+            type="button"
+            lang={id}
+            aria-label={`${id.toUpperCase()}, ${name}`}
+            aria-pressed={lang === id}
+            onClick={() => setLang(id)}
+          >
+            {lang === id && <i ref={languageMark} aria-hidden="true" />}
+            <span>{id.toUpperCase()}</span>
+          </button>
+        ))}
+      </fieldset>
       <fieldset data-part="switch">
         <legend>{t.controls.theme}</legend>
-        {THEMES.map(({ id, Icon }) => (
+        {THEMES.map((id) => (
           <button
             key={id}
             type="button"
@@ -144,7 +131,7 @@ export default function Header({ translated }: { translated: boolean }) {
             onClick={() => setPreference(id)}
           >
             {preference === id && <i ref={themeMark} aria-hidden="true" />}
-            <Icon aria-hidden="true" />
+            <ThemeIcon theme={id} />
           </button>
         ))}
       </fieldset>

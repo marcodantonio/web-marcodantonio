@@ -1,7 +1,8 @@
 import { preflight } from './cloudflare-release.mjs'
+import { d1Failed } from './d1-result.mjs'
 import { spawnSync } from 'node:child_process'
 import { linkSync, lstatSync, mkdtempDisposableSync, realpathSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
@@ -37,12 +38,25 @@ async function poll(options, signal) {
     const payload = await response.json().catch(() => null)
     const state = payload?.result
 
-    if (!response.ok || payload?.success !== true || !state || state.status === 'error') {
+    if (
+      !response.ok ||
+      payload?.success !== true ||
+      d1Failed(payload) ||
+      d1Failed(state) ||
+      d1Failed(state?.result) ||
+      !['active', 'complete'].includes(state?.status)
+    ) {
       throw new ExportError(`D1 export failed with HTTP ${response.status}`)
     }
 
     if (state.status === 'complete') {
-      const url = new URL(state.result.signed_url)
+      const address = state.result?.signed_url
+
+      if (typeof address !== 'string' || !address.startsWith('https://') || /\s/u.test(address)) {
+        throw new ExportError('D1 export download failed')
+      }
+
+      const url = new URL(address)
 
       if (url.protocol !== 'https:' || url.username || url.password) {
         throw new ExportError('D1 export download failed')
@@ -52,17 +66,24 @@ async function poll(options, signal) {
         ? await options.fetchFile(url.href)
         : await fetch(url.href, { signal, redirect: 'error' })
 
-      if (!file.ok) {
+      if (!file.ok || file.status !== 200 || file.redirected || file.headers.has('content-range')) {
         throw new ExportError(`D1 export download failed with HTTP ${file.status}`)
       }
 
       const sql = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
 
-      if (!sql.trim()) {
+      if (!sql.trim() || sql.includes('\0')) {
         throw new ExportError('D1 export download failed')
       }
 
       return sql
+    }
+
+    if (
+      state.at_bookmark !== undefined &&
+      (typeof state.at_bookmark !== 'string' || !/^[!-~]+$/u.test(state.at_bookmark))
+    ) {
+      throw new ExportError('D1 export failed')
     }
 
     bookmark = state.at_bookmark
@@ -89,20 +110,8 @@ export async function downloadD1Export(options) {
   }
 }
 
-/** Require a private destination outside source repositories. @param {string} path */
-export function privateDirectory(path) {
-  const dir = resolve(path)
-  const info = lstatSync(dir)
-
-  if (
-    !info.isDirectory() ||
-    info.uid !== process.getuid?.() ||
-    (info.mode & 0o777) !== 0o700 ||
-    realpathSync(dir) !== dir
-  ) {
-    throw new Error('Invalid private directory')
-  }
-
+/** @param {string} dir */
+function assertOutsideRepository(dir) {
   for (let parent = dir; ; parent = dirname(parent)) {
     if (
       parent === resolve(import.meta.dirname, '../..') ||
@@ -114,6 +123,20 @@ export function privateDirectory(path) {
     if (parent === dirname(parent)) {
       break
     }
+  }
+}
+
+/** Pin the actual directory while the download and offline checks run. @param {string} dir */
+export function guardPrivateDirectory(dir) {
+  const info = lstatSync(dir)
+
+  if (
+    !info.isDirectory() ||
+    info.uid !== process.getuid?.() ||
+    (info.mode & 0o777) !== 0o700 ||
+    realpathSync(dir) !== dir
+  ) {
+    throw new Error('Invalid private directory')
   }
 
   // A second private directory at the same path is still a different destination.
@@ -131,7 +154,22 @@ export function privateDirectory(path) {
     }
   }
 
-  return { dir, assertUnchanged }
+  return assertUnchanged
+}
+
+/** Require a private destination outside source repositories. @param {string} path */
+export function privateDirectory(path) {
+  const dir = resolve(path)
+  const checkDirectory = guardPrivateDirectory(dir)
+  assertOutsideRepository(dir)
+
+  return {
+    dir,
+    assertUnchanged() {
+      checkDirectory()
+      assertOutsideRepository(dir)
+    },
+  }
 }
 
 /** @param {string} file */
@@ -155,6 +193,40 @@ function verify(file) {
   }
 }
 
+/** Validate and publish without overwriting an existing file.
+ * @param {string} destination @param {string} sql @param {() => void} assertUnchanged
+ */
+export function publishVerifiedExport(destination, sql, assertUnchanged) {
+  assertUnchanged()
+  const temporary = mkdtempDisposableSync(join(dirname(destination), '.d1-'))
+
+  try {
+    const file = join(temporary.path, 'export.sql')
+    writeFileSync(file, sql, { flag: 'wx', mode: 0o600 })
+    const before = lstatSync(file, { bigint: true })
+    verify(file)
+    assertUnchanged()
+    const after = lstatSync(file, { bigint: true })
+
+    if (
+      !after.isFile() ||
+      after.nlink !== 1n ||
+      (after.mode & 0o777n) !== 0o600n ||
+      before.dev !== after.dev ||
+      before.ino !== after.ino ||
+      before.ctimeNs !== after.ctimeNs ||
+      before.size !== after.size ||
+      realpathSync(file) !== file
+    ) {
+      throw new Error('D1 backup changed during verification')
+    }
+
+    linkSync(file, destination)
+  } finally {
+    temporary.remove()
+  }
+}
+
 /** @param {string[]} args */
 function parse(args) {
   const { values } = parseArgs({
@@ -168,6 +240,7 @@ function parse(args) {
     values.target?.length !== 1 ||
     values['out-dir']?.length !== 1 ||
     !path?.trim() ||
+    !isAbsolute(path) ||
     (target !== 'production' && target !== 'staging')
   ) {
     throw new Error('Invalid arguments')
@@ -196,18 +269,7 @@ export async function backup(targets, args, credentials = process.env) {
     }
 
     const sql = await downloadD1Export({ accountId, apiToken, databaseId: database.id })
-    assertUnchanged()
-    const temporary = mkdtempDisposableSync(join(dir, '.d1-'))
-
-    try {
-      const file = join(temporary.path, 'export.sql')
-      writeFileSync(file, sql, { flag: 'wx', mode: 0o600 })
-      verify(file)
-      assertUnchanged()
-      linkSync(file, destination)
-    } finally {
-      temporary.remove()
-    }
+    publishVerifiedExport(destination, sql, assertUnchanged)
 
     return destination
   } catch {

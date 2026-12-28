@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { preinit } from 'react-dom'
-import { ArrowUp } from 'lucide-react'
+import { ArrowUp } from '@/components/ui/icons'
 import Guard, { type GuardHandle } from '@/components/guard'
 import ElasticTitle from '@/features/stage/elastic-title'
 import type { ErrorCode } from '@/i18n'
@@ -154,7 +154,7 @@ export default function Ask() {
             <ArrowUp aria-hidden="true" />
           </button>
         </form>
-        <Guard id="ask-guard" ref={guardRef} />
+        <Guard id="ask-guard" action="personai" ref={guardRef} />
       </div>
     </section>
   )

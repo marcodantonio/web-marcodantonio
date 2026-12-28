@@ -7,6 +7,13 @@ type SecurityPolicy = {
 
 /** Set common response protections without replacing application-specific CSP or cookies. */
 export function applyHttpSecurity(headers: Headers, policy: SecurityPolicy) {
+  if (!headers.has('Content-Security-Policy')) {
+    headers.set(
+      'Content-Security-Policy',
+      "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    )
+  }
+
   headers.set('X-Content-Type-Options', 'nosniff')
   headers.set('X-Frame-Options', 'DENY')
   headers.set('Cross-Origin-Opener-Policy', 'same-origin')

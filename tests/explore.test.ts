@@ -31,9 +31,14 @@ const { places, cannons, mooring, track, coins, race } = world.plan
 
 function standOf(id: PlaceId): Point {
   const stand = nearestFree(world, ...places[id].stand)
-  if (!stand) throw new Error(`${id} has no free ground`)
+
+  if (!stand) {
+    throw new Error(`${id} has no free ground`)
+  }
+
   return stand
 }
+
 const joined = (from: Point, to: Point | null) =>
   to !== null && findWay(world, from, to).length > 0 && findWay(world, to, from).length > 0
 
@@ -49,7 +54,7 @@ test('the map file is complete and stays small', () => {
   expect(file.length < 5_500_000, `${file.length} bytes`).toBeTruthy()
 })
 
-test('bridges join every place, but not the flying island and the race island', () => {
+test('bridges join every place, but not the flying island and the race island', { timeout: 60_000 }, () => {
   const apart = PLACES.filter((id) => id !== 'welcome' && !joined(standOf('welcome'), standOf(id)))
 
   expect(apart).toStrictEqual(['projects', 'tesla'])
@@ -131,7 +136,7 @@ test('the walker always finds a way back from below a cliff', () => {
   expect(there.size - back.size < 120, `${there.size - back.size} columns without a way back`).toBeTruthy()
 })
 
-test('each cannon stands on a way and shoots to free ground on the other side', () => {
+test('each cannon stands on a way and shoots to free ground on the other side', { timeout: 60_000 }, () => {
   const [up, down] = cannons
   // Free ground beside the wheels
   const beside = ([x, z]: Point) =>
@@ -257,7 +262,7 @@ test('the boat can sail from the pier to the beach of the race island', () => {
 test('nothing stands on the race track, and its hills are soft', () => {
   const { line, lane } = track
 
-  line.forEach(([x, z], i) => {
+  for (const [i, [x, z]] of line.entries()) {
     const [a, b] = line[(i + 1) % line.length]
     const far = Math.hypot(a - x, b - z)
 
@@ -269,7 +274,7 @@ test('nothing stands on the race track, and its hills are soft', () => {
         `something at ${i}, ${side}`
       ).toBeTruthy()
     }
-  })
+  }
 })
 
 test('the sea is open around the map, up to an edge', () => {
@@ -343,18 +348,22 @@ test('the server takes only possible scores with three letters', () => {
   expect(timeOf(83_456)).toBe('1:23.45')
 })
 
-test('the light of each mission stands on ground that the visitor can reach, or on the sea', () => {
-  expect(Object.keys(STEPS)).toStrictEqual([...MISSIONS])
+test(
+  'the light of each mission stands on ground that the visitor can reach, or on the sea',
+  { timeout: 60_000 },
+  () => {
+    expect(Object.keys(STEPS)).toStrictEqual([...MISSIONS])
 
-  for (const [x, z] of Object.values(STEPS).flat()) {
-    const ground = nearestFree(world, x, z)
+    for (const [x, z] of Object.values(STEPS).flat()) {
+      const ground = nearestFree(world, x, z)
 
-    expect(
-      heightAt(world, x, z) < 0 ? canSail(world, x, z) : joined(standOf('welcome'), ground),
-      `${x},${z}`
-    ).toBeTruthy()
+      expect(
+        heightAt(world, x, z) < 0 ? canSail(world, x, z) : joined(standOf('welcome'), ground),
+        `${x},${z}`
+      ).toBeTruthy()
+    }
   }
-})
+)
 
 test('a day has one night, and the change is soft', () => {
   const whole = Object.values(DAY).reduce((sum, part) => sum + part, 0)

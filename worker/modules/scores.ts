@@ -1,5 +1,6 @@
 import { logFailure } from '../lib/safe-log'
 import { type Game, GAMES, isGame, KEPT, readScore, type Score, SHOWN } from '@/features/explore/lib/scores'
+import { emptyLimitFailure } from '../lib/rate-limit'
 import { consumeRateLimit, getClientFingerprint, isSameOrigin } from '../lib/security'
 
 const answer = (status: number) => new Response(null, { status })
@@ -40,8 +41,13 @@ export async function saveScore(request: Request, { VISITS }: Env) {
     return answer(403)
   }
 
-  if (!consumeRateLimit(`scores:${getClientFingerprint(headers)}`, { limit: 12, windowMs: 5 * 60 * 1000 }).allowed) {
-    return answer(429)
+  const { allowed, retryAfterSeconds } = consumeRateLimit(`scores:${getClientFingerprint(headers)}`, {
+    limit: 12,
+    windowMs: 5 * 60 * 1000,
+  })
+
+  if (!allowed) {
+    return emptyLimitFailure(retryAfterSeconds)
   }
 
   const score = readScore(await request.text())

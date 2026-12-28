@@ -1,8 +1,14 @@
 import { homePath, LANG_COOKIE, preferredLang } from '@/lib/locale'
 import { CROWD_PATH } from '@/features/explore/lib/steps'
 import { sendContact } from './modules/contact'
+import { varyByCredentials } from './lib/cache-public'
+import { cvCache, preventStorage } from './lib/cache-policy'
 import { healthCheck } from './lib/health'
-import { applyHttpSecurity } from './lib/http-security'
+import { failure, json, secureResponse } from './lib/http-response'
+import { createRouter, type Handler } from './lib/native-router'
+import { isApiPath } from './lib/route-path'
+import { logFailure } from './lib/safe-log'
+import { bindingFailure } from './lib/rate-limit'
 import { readCookie } from './lib/cookies'
 import { joinCrowd } from './modules/crowd'
 import { sendCv } from './modules/cv'
@@ -12,10 +18,8 @@ import { forgetVisitor, saveVisits } from './modules/visits'
 
 export { Crowd } from './modules/crowd'
 
-type Handler = (request: Request, env: Env) => Response | Promise<Response>
-
 const ROUTES: Record<string, Record<string, Handler>> = {
-  '/api/health': { GET: () => Response.json(healthCheck(), { headers: { 'Cache-Control': 'no-store' } }) },
+  '/api/health': { GET: () => json(healthCheck()) },
   '/api/contact': { POST: sendContact },
   '/api/personai': { POST: askPersonAI },
   '/api/scores': { GET: readScores, POST: saveScore },
@@ -26,52 +30,72 @@ const ROUTES: Record<string, Record<string, Handler>> = {
 }
 
 /** The first page is Italian. A visitor who prefers English goes to the English one. */
-function chooseHome({ url, headers }: Request): Response | null {
+function chooseHome(headers: Headers, search: string): Response | null {
   const lang = preferredLang(readCookie(headers, LANG_COOKIE), headers.get('accept-language'))
 
-  return lang === 'it'
-    ? null
-    : new Response(null, { status: 307, headers: { Location: homePath(lang) + new URL(url).search } })
+  return lang === 'it' ? null : new Response(null, { status: 307, headers: { Location: homePath(lang) + search } })
 }
 
+function createDispatch(cache?: ReturnType<typeof cvCache>) {
+  return createRouter(ROUTES, {
+    head: 'implicit',
+    methodMismatch: 'method-not-allowed',
+    beforeMatch: (request, _env, url) => (url.pathname === '/' ? chooseHome(request.headers, url.search) : undefined),
+    async beforeHandler(request, env, { pathname }, method) {
+      if (pathname === '/api/health') {
+        return undefined
+      }
+
+      // Only registered methods consume quota. Implicit HEAD shares the GET budget.
+      const address = request.headers.get('cf-connecting-ip')?.trim() || 'anonymous'
+      const key = `${method}:${pathname}:${address}`
+
+      return (await bindingFailure(env.PUBLIC_RATE_LIMIT, key)) ?? cache?.match()
+    },
+    onHandlerError(error, { pathname }) {
+      // Only the service-backed API routes share the compact availability error.
+      if (!isApiPath(pathname) || pathname === '/api/health') {
+        throw error
+      }
+
+      logFailure('API request', 'failed')
+
+      return failure('failed', 503)
+    },
+  })
+}
+
+const dispatch = createDispatch()
+
 /** Answers what changes with the request. Null leaves the address to the static pages. */
-export async function answer(request: Request, env: Env): Promise<Response | null> {
-  const response = await route(request, env)
+export async function answer(
+  request: Request,
+  env: Env,
+  context?: Pick<ExecutionContext, 'waitUntil'>
+): Promise<Response | null> {
+  const cache = cvCache(request, context)
+  const handle = cache ? createDispatch(cache) : dispatch
+  const response = await handle(request, env)
 
   if (!response || response.status === 101) {
     return response
   }
 
-  // Durable Object responses can have immutable headers.
-  const secured = new Response(response.body, response)
-  applyHttpSecurity(secured.headers, {
-    secure: request.url.startsWith('https://'),
+  const published = cache?.publish(response)
+  const secured = secureResponse(request, response, {
     permissions: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()',
   })
+
+  if (published) {
+    varyByCredentials(secured.headers)
+  } else {
+    preventStorage(secured.headers)
+  }
 
   return secured
 }
 
-async function route(request: Request, env: Env): Promise<Response | null> {
-  const { pathname } = new URL(request.url)
-
-  if (pathname === '/') {
-    return chooseHome(request)
-  }
-
-  const methods = ROUTES[pathname]
-
-  if (!methods) {
-    return null
-  }
-
-  const handler = methods[request.method === 'HEAD' ? 'GET' : request.method]
-
-  return handler
-    ? handler(request, env)
-    : new Response(null, { status: 405, headers: { Allow: Object.keys(methods).join(', ') } })
-}
-
 export default {
-  fetch: async (request, env) => (await answer(request, env)) ?? env.ASSETS.fetch(request),
+  fetch: async (request, env, context?: ExecutionContext) =>
+    (await answer(request, env, context)) ?? env.ASSETS.fetch(request),
 } satisfies ExportedHandler<Env>

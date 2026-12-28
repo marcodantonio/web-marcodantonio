@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Users } from 'lucide-react'
+import { Users } from '@/components/ui/icons'
 import Help from '@/features/explore/help'
 import Hud from '@/features/explore/hud'
 import MissionEnd from '@/features/explore/mission-end'
@@ -11,6 +11,7 @@ import Result from '@/features/explore/result'
 import Status from '@/features/explore/status'
 import Toolbar from '@/features/explore/toolbar'
 import { useLanguage } from '@/contexts/language-context'
+import { usePortfolioImages } from '@/contexts/portfolio-images'
 import { useTheme } from '@/contexts/theme-context'
 import { director } from '@/features/descent/lib/director'
 import type { Sky } from '@/features/explore/lib/atmosphere'
@@ -44,6 +45,7 @@ const TALL = '(max-width: 899px) and (orientation: portrait)'
 /** The map of blocks, with a small Marco who walks on it. Without 3D, a picture and the same texts stay. */
 export default function Explore() {
   const { t } = useLanguage()
+  const { map } = usePortfolioImages()
   const { theme, preference, lend } = useTheme()
   const motionSetting = useMotionSetting()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -241,7 +243,7 @@ export default function Explore() {
   return (
     <main id="content" data-part="explore" data-state={state} data-photo={photo || undefined} tabIndex={-1}>
       <canvas ref={canvasRef} aria-hidden="true" />
-      {state === 'off' && <img src="/explore/map.webp" alt={t.explore.picture} />}
+      {state === 'off' && <img {...map} alt={t.explore.picture} decoding="async" />}
       {/* The list of the places does the same, so these are for the pointer only. */}
       <ul ref={labelsRef} data-part="signs" data-large={overview || undefined} aria-hidden="true">
         {PLACES.map((id) => (

@@ -1,15 +1,41 @@
 # Codebase
 
+Run the development server and its mailbox with `npm run dev`. The development inbox listens on port 8027. The API catalog exposes a linkset with portfolio discovery metadata. Local development captures contact messages in memory.
+
+## Local checks
+
+Node loads `src/site.ts` through the Astro config before Vite provides
+`import.meta.env`. Keep that import usable in plain Node.
+The visit client orders requests. Its adapter in `src/lib/track.ts` fixes the
+destination and HTTP method for each operation so the outbound audit can check both.
+
+`scripts/ci/web-checks.mjs` dispatches the local checks. Full runs require
+100% statement, branch, function and line coverage overall, for the Worker
+and for each of the 38 modules listed in `config/shared-coverage.ts`. The [CV sync](PERSONAI.md#knowledge-sources)
+reads the English sources at the revision that published the PDF.
+
+The consent panel and theme storage run in the browser suite. The map preview
+uses `src/features/explore/lib/map-chart.ts` to draw palette entries onto a
+2D canvas. Transparent cells keep the sea visible.
+
+Vitest runs Node, Worker and Chrome suites separately with `npm run test:node`,
+`npm run test:api` and `npm run test:dom`. Playwright also runs the end-to-end
+suite against the built site. The API catalog check compares the public routes
+with the Worker. Shared UI components must stay independent of page code.
+The release scripts validate the production target before deployment.
+
 ## Stack
 
-- Astro 7 (static pages)
+- Astro 7 uses the shared Worker defaults in `config/astro-base.ts`. The portfolio prerenders every page in `astro.config.ts`.
 - React 19 (one island for each page)
-- i18next resolves the bundled Italian and English catalogs synchronously. Each request selects a fixed language.
+- Astro selects the initial language in HTML. The browser loads that i18next catalog first and prepares the other one when the user requests it.
 - Three.js draws one instanced body of blocks behind the page. `astro.config.ts` splits the Three.js core from the WebGL renderer.
 - GSAP 3 with ScrollTrigger (type driven by scroll)
 - Web Animations API and CSS transitions for interface changes.
 - Lenis runs on the GSAP ticker when reduced motion is off.
-- Anybody and Instrument Sans variable fonts from Fontsource
+- Astro Fonts uses local Anybody and Instrument Sans files with licenses in `src/assets/fonts`.
+- Local SVGs derive from Lucide 1.96.0. See the ISC and MIT notices in `public/lucide-LICENSE.txt`.
+- Git reads native hooks from `.githooks`. Run `npm run prepare` after installing with scripts disabled. Custom hook paths are preserved.
 - Plain CSS, no CSS framework
 - Cloudflare Workers (server), D1 (visits and scores), a Durable Object (live map), Workers AI (chat)
 - `cf`, with the settings in `cloudflare.config.ts`
@@ -52,26 +78,30 @@ Local development and tests:
 
 - `scripts/dev.mjs` validates the optional port before running local D1 migrations and starting the Worker. See [Main commands](../README.md#main-commands).
 - `config/vitest-base.ts` disables automatic environment file loading and focused tests. `config/playwright-base.ts` configures Chrome and a dedicated loopback preview. `tests/e2e/axe.ts` checks whole pages or selected regions.
-
+- `tests/e2e/browser-fixtures.ts` isolates static HTML in `staticPage` and mocks visit requests on demand with `visitMethods`.
 - `scripts/ci/coverage-runner.mjs` reads the Worker and site suites from `scripts/ci/coverage-policy.json`. See [Stack and D1 checks](../README.md#stack-and-d1-checks) for private backup retention.
 
 Server:
 
 - `worker/api.ts` uses `worker/lib/health.ts` and `worker/lib/http-security.ts` for health checks and response headers. Explore requests use `src/lib/http-client.ts` for timeouts.
 - `worker/index.ts` is the entry. `worker/api.ts` lists the addresses that the server answers. All other addresses are files.
-- `contact.ts` calls the Resend API with `fetch`. `mail-contract.ts` requires a nonblank Resend `id` after a successful HTTP response. Local capture returns a simulated result.
+- `contact.ts` sends through Cloudflare's `EMAIL` binding. `mail-contract.ts` requires a nonblank `messageId` for acceptance. The local inbox returns a simulated receipt.
 - `personai.ts` is the chat. `scores.ts` holds the lists of the games. `visits.ts` saves statistics after consent and deletes them. `cv.ts` gives the CV when GitHub does not. `crowd.ts` is the live connection of the map.
-- `security.ts` checks origins and counts attempts per isolate. `rate-limit-decision.ts` evaluates each attempt. Both forms use `worker/lib/turnstile.ts`, with the verification request built in `turnstile-request.ts`. Neither the Turnstile nor the Resend request follows redirects.
+- `worker/api.ts` checks `PUBLIC_RATE_LIMIT` by method, route and client, except for health checks. Contact also checks `CONTACT_RATE_LIMIT`. Exhausted quotas return 429 and binding failures return 503.
+- `security.ts` checks origins and counts attempts per isolate. `rate-limit-decision.ts` evaluates each attempt. Both forms use `worker/lib/turnstile.ts`. The request builder in `turnstile-request.ts` blocks redirects.
 
 Client helpers in `src/lib/`:
 
-- `feedback.ts` keeps the localized message and its severity together. `toast-feedback.ts` passes the contact result to Sonner, which announces it once.
+- `feedback.ts` pairs each localized message with its severity. `toast-feedback.ts` sends it to `src/components/ui/toast-host.ts`. The native live region announces the message once and keeps the dismiss button separate.
 - `gsap.ts`: the only place that imports GSAP. `scroll-signal.ts`: the shared scroll listener. `motion.ts` checks reduced motion. `flip.ts` animates changes in position.
 - `theme.ts`: the script that sets the theme before the first paint. `locale.ts`: the choice of the first language.
 - `seo.ts`: head, `hreflang` and structured data of each page.
 - The browser and Worker share `consent-policy.ts`. `consent-state.ts` watches the choice across tabs. `track.ts` names events and `visit-tracking.ts` batches them. Both sides use `visit-source.ts` and `visit-click.ts` in `worker/modules/` to filter events. See [Visit statistics](./STATISTICS.md).
 
 ## Page structure
+
+The Worker handles language selection at `/` before Astro runs. With manual
+i18n, `src/middleware.ts` passes the resulting path to Astro without a second redirect.
 
 `/` and `/en` show the same seven chapters: home, about, projects, path (`#experience`, work and studies), skills, ask, contact. `src/components/site-content.tsx` sets the order.
 

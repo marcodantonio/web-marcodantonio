@@ -1,9 +1,8 @@
 ---
-import Privacy from '@/islands/privacy'
-import Document from '@/layouts/document.astro'
-import { getPrivacyHead } from '@/lib/seo'
+import PrivacyPage from '@/features/privacy/privacy-page.astro'
+
+/** Generate the page at build time, including on the Worker target. */
+export const prerender = true
 ---
 
-<Document lang="en" {...getPrivacyHead('en')}>
-  <Privacy client:load lang="en" />
-</Document>
+<PrivacyPage lang="en" />

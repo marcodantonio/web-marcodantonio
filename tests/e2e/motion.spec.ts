@@ -67,6 +67,10 @@ test.describe('before hydration', () => {
 
   test('the language, theme and five initial scores need no script or inline styles', async ({ page }) => {
     await page.goto('/en')
+    const projects = page.locator('#projects astro-slot [data-part="project"]')
+    await expect(projects.locator('h3')).toHaveText(dictionary.en.projects.items.map(({ title }) => title))
+    await expect(projects.nth(3).locator('[data-part="taste"]')).toHaveAttribute('inert')
+    await expect(page.locator('#projects [aria-current="step"]')).toHaveText(dictionary.en.projects.items[0]!.short)
     await expect(page.locator('style').filter({ hasText: 'data-leaving' })).toHaveCount(0)
     await expect(page.locator('header [aria-pressed="true"] i')).toHaveCount(2)
     await expect(page.locator('header [lang="en"] i')).toBeVisible()
@@ -115,14 +119,19 @@ test('reduced motion keeps the language switch still from the first frame', asyn
   await open(page, baseURL)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const english = page.getByRole('banner').getByRole('button', { name: 'EN, English' })
-  // Inspect the same task as the click so even a one-frame color transition is visible.
+  // The catalog loads asynchronously. Observe the commit before the first paint.
   const state = await english.evaluate((button: HTMLButtonElement) => {
-    button.click()
+    const animations = () => button.getAnimations({ subtree: true }).length
 
-    return {
-      selected: button.ariaPressed,
-      animations: button.getAnimations({ subtree: true }).length,
-    }
+    return new Promise((resolve) => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect()
+        resolve({ selected: button.ariaPressed, animations: initial + animations() })
+      })
+      observer.observe(button, { attributeFilter: ['aria-pressed'] })
+      button.click()
+      const initial = animations()
+    })
   })
   expect(state).toEqual({ selected: 'true', animations: 0 })
 })
@@ -160,6 +169,8 @@ test('ranking animates from the old order and the latest scores survive rapid ch
   await page.locator('[data-part="stops"] button').nth(3).press('Enter')
   const taste = page.locator('[data-part="taste"]')
   await expect(taste).not.toHaveAttribute('inert')
+  await expect(page.locator('#projects [aria-current="step"]')).toHaveText(dictionary.it.projects.items[3]!.short)
+  await expect(page.locator('#projects [data-state="active"] h3')).toHaveText(dictionary.it.projects.items[3]!.title)
   const rows = taste.locator('ol li')
   const tags = taste.locator('button')
   const sport = tags.nth(3)
@@ -186,10 +197,13 @@ test('ranking animates from the old order and the latest scores survive rapid ch
   const items = dictionary.it.taste.items
   await expect(rows).toHaveText([items[0]!, items[3]!, items[4]!, items[1]!, items[2]!])
 
-  if (visible) {
-    expect(await scores(taste)).toEqual([50, 50, 30, 10, 0])
-  }
+  await expect(taste.locator('ol')).toBeVisible()
+  expect(await scores(taste)).toEqual([50, 50, 30, 10, 0])
 
+  await page.locator('header button[lang="en"]').first().press('Enter')
+  const translated = dictionary.en.taste.items
+  await expect(rows).toHaveText([translated[0]!, translated[3]!, translated[4]!, translated[1]!, translated[2]!])
+  await expect(sport).toHaveAttribute('aria-pressed', 'true')
   await expect(taste.locator('[style], [class]')).toHaveCount(0)
 })
 
@@ -273,4 +287,35 @@ test('a new question interrupts the exit without losing its own indicator', asyn
   } finally {
     release()
   }
+})
+
+test('interrupting the dive releases the page', async ({ page, baseURL }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await open(page, baseURL)
+  const overlay = page.locator('[data-part="descent"]')
+  await page.locator('[data-part="drop"]').press('Enter')
+  await expect(overlay).toHaveAttribute('data-act', 'down')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(overlay).toHaveAttribute('data-act', 'off')
+  await expect(page.locator('html')).not.toHaveAttribute('data-pull')
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--lift-page'))).toBe('')
+})
+
+test('Tab reaches the listed demo before its scene is selected', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, baseURL)
+  const taste = page.locator('[data-part="taste"]')
+  await expect(taste).not.toHaveAttribute('inert')
+  await expect(taste.locator('ol')).toBeVisible()
+
+  for (let step = 0; step < 100 && !(await taste.locator('button:focus').count()); step++) {
+    await page.keyboard.press('Tab')
+  }
+
+  await expect(taste.locator('button').first()).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(taste.locator('button').first()).toHaveAttribute('aria-pressed', 'false')
+  await expect(taste.locator('ol li')).toHaveText(dictionary.it.taste.items)
+  await expectAccessible(page, { include: ['[data-part="taste"]'] })
 })

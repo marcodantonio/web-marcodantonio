@@ -31,7 +31,7 @@ The header offers Auto, Light and Dark. Auto follows the system, also while the 
 
 - Display: Anybody Variable, with width 50-150 and weight 100-900.
 - Text: Instrument Sans Variable.
-- Both are self-hosted from Fontsource.
+- Astro Fonts serves both families from local WOFF2 files. Retain the Fontsource OFL licenses when replacing them.
 
 ## Layout
 

@@ -9,7 +9,9 @@ One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and c
 - One persistent WebGL stage with a shore ribbon, portrait, project worlds, timeline, tech machines, planet and word.
 - Auto, light and dark themes with colors for each chapter. The site supports reduced motion and browsers without WebGL.
 - A live chat about Marco's background at `/api/personai`.
-- A Cloudflare Worker published with the `cf` CLI.
+- Contact mail through Cloudflare's `EMAIL` binding and localized notifications through native live regions.
+- [Visit statistics](./docs/STATISTICS.md) in D1 after consent. Visitors can withdraw consent from the footer.
+- A Cloudflare Worker with separate rate limits for public requests and contact submissions.
 
 ## Folders
 
@@ -51,6 +53,11 @@ unstaged diffs for whitespace errors.
 `npm run test:coverage` and `npm run verify:test` use the same
 `scripts/ci/coverage-runner.mjs`. The runner reads suite definitions from
 `scripts/ci/coverage-policy.json` and isolates each run's Istanbul reports.
+The full suite enforces separate project and Worker floors for statements,
+branches, functions and lines. Raise them to the whole percentages sustained by
+complete runs. The local project check compares them with the published policy
+on `origin/main` when available. Each module in `config/shared-coverage.ts`
+still requires 100% on all four metrics.
 `verify:test` also runs the checks listed in the policy.
 
 `npm run check` validates the stack, scans tracked files for secrets and runs `npm run verify:docs`.
@@ -62,6 +69,8 @@ It limits each uncompressed client JS file to 500,000 bytes, checks coverage and
 ### Browser tests
 
 Playwright tests phone and desktop layouts. The axe checks cover light and dark themes in Italian and English, including the forms and map.
+The `staticPage` fixture reads HTML with scripts and network requests disabled.
+The `visitMethods` fixture records calls to `/api/visits` without writing to D1.
 
 `npm run verify:local` builds the site as part of `check`. When running Playwright separately, build first, even for one test file.
 
@@ -122,9 +131,9 @@ Create a branch from `main`, push it and open a pull request to `main`. A squash
 
 `npm run deploy:check` validates Cloudflare configuration only. For a manual production release, run `npm run deploy -- --target production`. Cloudflare Workers Builds runs `npm run deploy` with production as the default target. GitHub shows the commit check. The Worker's Builds tab in Cloudflare has the log.
 
-`scripts/publish.mjs` runs the following steps.
+`scripts/ci/deploy.mjs` runs the following steps.
 
-1. Refresh the chat's CV text from the public PDF.
+1. Refresh the chat's CV text from the English sources at the revision that published the PDF. See [PersonAI](docs/PERSONAI.md#knowledge-sources) for offline behavior.
 2. Apply pending D1 migrations to the online database.
 3. Build and publish the Worker.
 4. Check status and title for `/en` (200) and `/en/no-such-page` (404) on each host in `worker/lib/hosts.ts`.
@@ -136,7 +145,7 @@ For a local build only, `npm run deploy -- --dry-run` skips the CV sync, D1 migr
 Secrets:
 
 - GitHub has none. The build token `Cloudflare Worker for GitHub` is in Cloudflare. Besides its default rights it needs D1 Edit, Queues Edit and Zone Read.
-- The Worker secrets `RESEND_API_KEY` and `TURNSTILE_SECRET_KEY` are only on Cloudflare. A release keeps them. This command asks for the new value:
+- For Turnstile, replace `NAME` with `TURNSTILE_SECRET_KEY` and enter the value at the prompt.
 
   ```bash
   npx cf workers secrets update NAME --worker web-portfolio --type secret_text
@@ -184,3 +193,24 @@ A rollback does not undo migrations.
 - [docs/OPTIMIZATION.md](./docs/OPTIMIZATION.md) - Performance & bundle tips.
 - [docs/STATISTICS.md](./docs/STATISTICS.md) - Consent and local or remote visit reports.
 - [docs/WORKLOG.md](./docs/WORKLOG.md) - Recent work & changes.
+
+## Local email and D1 inspection
+
+The contact form uses `CONTACT_FROM_EMAIL` as the sender and the visitor's address for replies.
+A nonblank Cloudflare `messageId` indicates provider acceptance. Delivery is a separate step.
+
+`npm run dev` starts the [local mailbox](http://127.0.0.1:8027) and captures up to 50 messages in memory. A simulated receipt does not confirm delivery.
+
+The combined launcher creates its own temporary credential. To run the mailbox
+and Worker separately, give both processes the same temporary RELAY_TOKEN
+in their local environment before starting `npm run mail:inbox` and
+`npm run dev:worker:inbox`. Keep this value out of version control.
+
+`npm run d1:preflight -- --target production --env production` reads the remote database identity, schema, migration history and recovery bookmark. Run it explicitly and keep the output private. It does not apply migrations.
+
+## Local API contract
+
+Run `npm run openapi:check` in the web project to validate the Worker contract
+and generate `tmp/openapi/openapi.json`. Run `npm run api:contracts:check` to
+also check the public discovery links. Keep the complete contract local.
+The public linkset only advertises the intended public resources.

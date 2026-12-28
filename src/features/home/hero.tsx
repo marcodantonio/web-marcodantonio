@@ -1,12 +1,9 @@
-import { useEffect, useRef } from 'react'
-import { ArrowDownToLine, ArrowRight } from 'lucide-react'
+import { Fragment, useEffect, useRef } from 'react'
 import { useLanguage } from '@/contexts/language-context'
-import { getCvDownloadPath } from '@/lib/cv'
+import { usePortfolioImages } from '@/contexts/portfolio-images'
 import { gsap } from '@/lib/gsap'
 import { useMotionSetting } from '@/hooks/use-motion-setting'
 import { isFinePointer, prefersReducedMotion } from '@/lib/motion'
-
-const LINES = ['Marco', 'D’Antonio']
 
 /** Letters trade width with their neighbors, so each line keeps its length. */
 function useElasticName() {
@@ -36,12 +33,13 @@ function useElasticName() {
     // From here, transforms place the letters, so a changing width never shifts the layout.
     const homes = lines.map(({ glyphs }) => glyphs.map((glyph) => glyph.offsetLeft))
 
-    lines.forEach(({ line, glyphs }, row) => {
-      glyphs.forEach((glyph, i) => {
+    for (const [row, { line, glyphs }] of lines.entries()) {
+      for (const [i, glyph] of glyphs.entries()) {
         glyph.style.left = `${homes[row]![i]}px`
-      })
+      }
+
       line.dataset.live = 'true'
-    })
+    }
 
     const onMove = (event: PointerEvent) => {
       const box = name.getBoundingClientRect()
@@ -64,7 +62,7 @@ function useElasticName() {
       const opened = Math.min(1, time < 0 ? 0 : (time - started) / 1.8)
       const intro = 1 - (1 - opened) ** 4
 
-      lines.forEach(({ line, glyphs }, row) => {
+      for (const [row, { line, glyphs }] of lines.entries()) {
         const frame = line.getBoundingClientRect()
         const box = { left: frame.left, top: frame.top, height: frame.height, width: lengths[row] || 1 }
         const wave = ((time * 0.13 + row * 0.45) % 1.5) - 0.25
@@ -79,26 +77,27 @@ function useElasticName() {
         })
         const mean = bumps.reduce((sum, value) => sum + value, 0) / bumps.length
 
-        glyphs.forEach((glyph, i) => {
+        for (const [i, glyph] of glyphs.entries()) {
           const width = 50 + intro * (46 + (bumps[i]! - mean) * 78)
           const weight = 250 + intro * (470 + (bumps[i]! - mean) * 260)
 
           glyph.style.fontVariationSettings = `"wdth" ${Math.max(50, width).toFixed(1)}, "wght" ${Math.min(900, weight).toFixed(0)}`
-        })
-      })
+        }
+      }
 
       // Read all widths first, then move the letters: one layout pass for each frame.
       const widths = lines.map(({ glyphs }) => glyphs.map((glyph) => glyph.getBoundingClientRect().width))
 
-      lines.forEach(({ glyphs }, row) => {
+      for (const [row, { glyphs }] of lines.entries()) {
         let x = 0
 
-        glyphs.forEach((glyph, i) => {
+        for (const [i, glyph] of glyphs.entries()) {
           glyph.style.transform = `translateX(${(x - homes[row]![i]!).toFixed(2)}px)`
           x += widths[row]![i]!
-        })
+        }
+
         lengths[row] = x
-      })
+      }
     }
 
     const started = gsap.ticker.time
@@ -108,10 +107,15 @@ function useElasticName() {
 
     return () => {
       gsap.ticker.remove(tick)
-      lines.forEach(({ line, glyphs }) => {
+
+      for (const { line, glyphs } of lines) {
         delete line.dataset.live
-        glyphs.forEach((glyph) => glyph.removeAttribute('style'))
-      })
+
+        for (const glyph of glyphs) {
+          glyph.removeAttribute('style')
+        }
+      }
+
       observer.disconnect()
       window.removeEventListener('pointermove', onMove)
     }
@@ -120,38 +124,18 @@ function useElasticName() {
   return ref
 }
 
+/** Present the animated name, contact link and localized CV download. */
 export default function Hero() {
-  const { lang, t } = useLanguage()
+  const { lang } = useLanguage()
+  const { lettering, actionsIt, actionsEn } = usePortfolioImages()
   const nameRef = useElasticName()
 
   return (
     <section data-chapter="home" id="home">
-      <h1 ref={nameRef} aria-label="Marco D'Antonio">
-        {LINES.map((line) => (
-          <span key={line} data-part="line" aria-hidden="true">
-            {Array.from(line).map((glyph, i) => (
-              <span key={i} data-part="glyph">
-                {glyph}
-              </span>
-            ))}
-          </span>
-        ))}
+      <h1 ref={nameRef} data-part="name" aria-label="Marco D'Antonio">
+        {lettering}
       </h1>
-      <div data-part="hero-foot">
-        <p key={lang} data-part="copy">
-          {t.hero.roles.join(', ')}.
-        </p>
-        <nav aria-label={t.hero.ctaWork}>
-          <a data-part="action" href="#contact">
-            {t.hero.ctaWork}
-            <ArrowRight aria-hidden="true" />
-          </a>
-          <a data-part="action" data-tone="quiet" href={getCvDownloadPath(lang)} download>
-            {t.hero.ctaCV}
-            <ArrowDownToLine aria-hidden="true" />
-          </a>
-        </nav>
-      </div>
+      <Fragment key={lang}>{lang === 'it' ? actionsIt : actionsEn}</Fragment>
     </section>
   )
 }

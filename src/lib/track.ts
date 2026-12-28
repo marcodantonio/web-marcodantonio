@@ -1,10 +1,31 @@
-import { dictionary } from '@/i18n'
-import { revokeVisits, startVisitTracking } from '@/lib/visit-tracking'
+import { enLabels } from '@/i18n/control-labels'
+import { visitLocale } from '@/lib/visit-labels'
+import { createVisitClient } from '@/lib/visit-tracking'
 import { stableName } from '@/lib/visits'
 import { clickPlace, clickTarget, linkTarget, visitPage } from '../../worker/modules/visit-click.ts'
-import { visitSource } from '../../worker/modules/visit-source.ts'
 
-const ADDRESS = '/api/visits'
+const endpoint = '/api/visits'
+
+const transport = {
+  send(body: BodyInit) {
+    return fetch(endpoint, {
+      method: 'POST',
+      body,
+      keepalive: true,
+      referrerPolicy: 'origin',
+      headers: { 'Content-Type': 'application/json' },
+    })
+  },
+  forgetVisits() {
+    return fetch(endpoint, { method: 'DELETE', keepalive: true, referrerPolicy: 'origin' })
+  },
+}
+
+function request(_url: string, options: RequestInit) {
+  return options.method === 'DELETE' ? transport.forgetVisits() : transport.send(options.body!)
+}
+
+const visits = createVisitClient(request, visitLocale)
 
 /** The chapter in the middle of the window, with the project that it shows. */
 function placeNow(): string {
@@ -21,7 +42,7 @@ function placeNow(): string {
 
   const name = chapter.dataset.chapter!
 
-  return clickPlace(shown < 0 ? name : `${name}: ${dictionary.en.projects.items[shown]?.short ?? ''}`)
+  return clickPlace(shown < 0 ? name : `${name}: ${enLabels.projects[shown] ?? ''}`)
 }
 
 /** Capture a public destination, an English control label or the 3D scene. */
@@ -52,47 +73,17 @@ function nameOf(target: Element): string | null {
   return onScene ? '3D scene' : null
 }
 
-/** The site that sent the visitor, or the `utm_source` of the link. */
-function sourceNow(): string {
-  const tagged = new URLSearchParams(window.location.search).get('utm_source')
-
-  if (tagged) {
-    return visitSource(tagged)
-  }
-
-  const from = document.referrer ? new URL(document.referrer).hostname : ''
-
-  return from === window.location.hostname ? '' : visitSource(from)
-}
-
-/** Counts what the visitor sees and clicks. Call it only after a yes. It returns the function that stops it. */
+/** Start the portfolio clock only after consent. */
 export function startTracking(onConsentLost?: () => void): () => void {
-  return startVisitTracking({
+  return visits.start({
     onConsentLost,
-    sourceNow,
+    page: () => visitPage(window.location.pathname),
+    language: () => document.documentElement.lang,
+    theme: () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'),
     placeNow,
     nameOf,
-    send({ source, events, keepalive }) {
-      const root = document.documentElement
-      const body = JSON.stringify({
-        page: visitPage(window.location.pathname),
-        lang: root.lang,
-        theme: root.dataset.theme === 'dark' ? 'dark' : 'light',
-        source,
-        events: events.map((event) => (event.kind === 'open' ? { ...event, name: visitPage(event.name) } : event)),
-      })
-
-      return fetch(ADDRESS, {
-        method: 'POST',
-        body,
-        keepalive,
-        referrerPolicy: 'origin',
-        headers: { 'Content-Type': 'application/json' },
-      })
-    },
   })
 }
 
-/** Deletes everything that the server knows about this browser. */
-export const forgetVisits = () =>
-  revokeVisits(() => fetch(ADDRESS, { method: 'DELETE', keepalive: true, referrerPolicy: 'origin' }))
+/** Request removal after any in-flight sends have completed. */
+export const forgetVisits = visits.forget

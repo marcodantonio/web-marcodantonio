@@ -210,8 +210,9 @@ function fetchReference(node, resolve) {
  * @param {string} source
  * @param {(request: FetchCall) => boolean} approved
  * @param {string} advice
+ * @param {number} inboxPort
  */
-export function createAudit(file, source, approved, advice) {
+export function createAudit(file, source, approved, advice, inboxPort) {
   /** @type {string[]} */
   const issues = []
   const seen = new Set()
@@ -267,7 +268,9 @@ export function createAudit(file, source, approved, advice) {
           !call ||
           call.questionDotToken ||
           seen.has(id) ||
-          !approved({ file, key, call, owner, resolve, embedded: tree.fileName !== file })
+          !(key === 'worker/modules/mail-contract.ts:capture'
+            ? approvedLocalInbox(call, resolve, inboxPort)
+            : approved({ file, key, call, owner, resolve, embedded: tree.fileName !== file }))
         ) {
           report(offset + node.getStart())
         } else {
@@ -279,6 +282,10 @@ export function createAudit(file, source, approved, advice) {
     }
 
     ts.forEachChild(tree, (child) => visit(child))
+  }
+
+  if (file === inboxSite && !approvedInboxSite(source, inboxPort)) {
+    report(0, 'requires the fixed loopback inbox URL for this site')
   }
 
   return { scan, report, issues }
@@ -305,4 +312,74 @@ export function runAudit(root, check, success) {
   if (!process.exitCode) {
     console.log(success)
   }
+}
+
+/** @param {ts.Node} node @param {Resolve} resolve @param {string} name @param {string} module */
+export function importedFrom(node, resolve, name, module) {
+  const binding = resolve(node)
+
+  return (
+    ts.isIdentifier(node) &&
+    node.text === name &&
+    !!binding &&
+    ts.isImportSpecifier(binding) &&
+    !binding.propertyName &&
+    !binding.isTypeOnly &&
+    !binding.parent.parent.isTypeOnly &&
+    literal(binding.parent.parent.parent.moduleSpecifier) === module
+  )
+}
+
+const inboxSite = 'worker/lib/inbox-site.ts'
+
+/** @param {string} source @param {number} port */
+function approvedInboxSite(source, port) {
+  const tree = ts.createSourceFile(inboxSite, source, ts.ScriptTarget.Latest, true)
+  let found = false
+
+  for (const statement of tree.statements) {
+    if (!ts.isVariableStatement(statement)) {
+      return false
+    }
+
+    for (const item of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(item.name) || !item.initializer || !ts.isStringLiteral(item.initializer)) {
+        return false
+      }
+
+      if (item.name.text === 'inboxUrl') {
+        if (
+          found ||
+          !(statement.declarationList.flags & ts.NodeFlags.Const) ||
+          !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) ||
+          item.initializer.text !== `http://127.0.0.1:${port}/send-email`
+        ) {
+          return false
+        }
+
+        found = true
+      }
+    }
+  }
+
+  return found
+}
+
+/** @param {ts.CallExpression} call @param {Resolve} resolve @param {number} port */
+function approvedLocalInbox(call, resolve, port) {
+  const [target, init] = call.arguments
+  const options = optionsOf(init)
+
+  return (
+    ts.isIdentifier(call.expression) &&
+    call.arguments.length === 2 &&
+    importedFrom(target, resolve, 'inboxUrl', '../lib/inbox-site.ts') &&
+    options?.size === 5 &&
+    options.has('headers') &&
+    literal(options.get('method')) === 'POST' &&
+    literal(options.get('redirect')) === 'manual' &&
+    syntax(options.get('signal')) === 'AbortSignal.timeout(10000)' &&
+    syntax(options.get('body')) === 'JSON.stringify(letter)' &&
+    approvedInboxSite(readFileSync(join(import.meta.dirname, '../..', inboxSite), 'utf8'), port)
+  )
 }
