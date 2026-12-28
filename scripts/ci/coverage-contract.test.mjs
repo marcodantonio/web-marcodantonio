@@ -84,6 +84,21 @@ test('each shared file needs current coverage evidence, including all of its bra
   assert.throws(() => requireSharedCoverage(root, summary), /Incomplete lines/u)
 })
 
+test('full coverage preserves the achieved site minimums as the suite grows', () => {
+  const { name } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+  const floors = new Map([
+    ['ameliepetrillo', [68.5, 61.5, 68.5, 69]],
+    ['aircheck-saas', [99.25, 99, 99.25, 99.25]],
+    ['web', [89, 90, 89, 89]],
+    ['portfolio', [41, 45, 45, 40.25]],
+  ])
+  const { thresholds } = coverageForRun(['run', '--coverage'])
+
+  for (const [index, metric] of ['statements', 'branches', 'functions', 'lines'].entries()) {
+    assert.ok(thresholds[metric] >= floors.get(name)[index], metric)
+  }
+})
+
 test('only focused coverage drops thresholds and never changes the full policy', () => {
   const original = structuredClone(policy.coverage)
 

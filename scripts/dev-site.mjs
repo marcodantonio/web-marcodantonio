@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import process from 'node:process'
+import { developmentPort } from '../config/local-ports.ts'
 
 /** Serve only on the local interface expected by this site's authentication flow. */
 export const host = 'localhost'
 /** Keep the documented local origin when no explicit port is supplied. */
-export const defaultPort = 3000
+export const defaultPort = developmentPort
 /** Disposable databases use a separate mail environment. */
 export const isolated = false
 

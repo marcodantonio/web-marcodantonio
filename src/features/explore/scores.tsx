@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { exclusiveAction } from '@/lib/resources/exclusive-action'
 import { requestWithTimeout } from '@/lib/http-client'
 import { type SubmitEvent, useEffect, useState } from 'react'
 import { useLanguage } from '@/contexts/language-context'
@@ -11,6 +13,7 @@ export default function Scores({ game, value }: ScoresProps) {
   const { t } = useLanguage()
   const { scores: text } = t.explore
   const [list, setList] = useState<Score[] | 'loading' | 'off'>('loading')
+  const [runSubmission] = useState(exclusiveAction)
   const [sent, setSent] = useState<'no' | 'sending' | 'saved' | 'refused'>('no')
   const show = (result: number) => (game === 'race' ? timeOf(result) : `${result} ${text.rounds}`)
 
@@ -32,14 +35,16 @@ export default function Scores({ game, value }: ScoresProps) {
     event.preventDefault()
     const name = String(new FormData(event.currentTarget).get('name')).toUpperCase()
 
-    save('name', name)
-    setSent('sending')
-    const method = 'POST'
-    const answer = await requestWithTimeout({ method }, (signal) =>
-      fetch('/api/scores', { method: 'POST', body: JSON.stringify({ game, name, value }), signal })
-    ).catch(() => null)
+    await runSubmission(async () => {
+      save('name', name)
+      setSent('sending')
+      const method = 'POST'
+      const answer = await requestWithTimeout({ method }, (signal) =>
+        fetch('/api/scores', { method: 'POST', body: JSON.stringify({ game, name, value }), signal })
+      ).catch(() => null)
 
-    setSent(answer?.ok ? 'saved' : 'refused')
+      setSent(answer?.ok ? 'saved' : 'refused')
+    })
   }
 
   return (
@@ -59,9 +64,9 @@ export default function Scores({ game, value }: ScoresProps) {
             spellCheck={false}
             defaultValue={load('name', '')}
           />
-          <button type="submit" data-part="action" disabled={sent === 'sending'}>
+          <Button type="submit" loading={sent === 'sending'}>
             {text.save}
-          </button>
+          </Button>
         </form>
       )}
       <p role="status">{sent === 'saved' ? text.saved : sent === 'refused' ? text.refused : ''}</p>

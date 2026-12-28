@@ -1,5 +1,13 @@
 # Worklog
 
+## Common web behavior
+
+Error views are in `src/features/errors` and the page frame is in `src/layouts`. The Worker exposes common error fields and uses shared method selection. New local cases cover route handling and the consent journey. Execution is pending.
+
+## Local alignment
+
+The development and browser defaults are 3000 and 8793. The web tooling checks the local API contract and site-specific language and routing policies. Test execution is pending.
+
 ## Local web contracts and behavioral checks
 
 Move the visit client to `src/lib/visits.ts` and isolate payload parsing in

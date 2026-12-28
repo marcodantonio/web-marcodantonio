@@ -1,7 +1,9 @@
+import { browserPortNumber } from './local-ports.ts'
+
 /** Loopback only for both Vitest and Playwright. */
 export const browserHost = '127.0.0.1'
 /** A managed server and its browser share this port unless explicitly configured. */
-export const defaultBrowserPort = '8790'
+export const defaultBrowserPort = String(browserPortNumber)
 
 /** Require a canonical port so the fixture, preview and browser agree on the origin. */
 export function browserPort(raw: string | undefined) {

@@ -1,17 +1,29 @@
+import { sharedRead } from '@/lib/resources/shared-read'
 import { Color, SRGBColorSpace, Vector3 } from 'three'
 import { DEPTH, type Relief } from '@/features/stage/lib/shapes'
 
 export type Face = Relief & { colors: Float32Array }
 
-/**
- * Colors and heights of the portrait. The left half of the file is the photo,
- * the right half its relief. The photo has flat light, so the relief shades it.
- */
-export async function readPortrait(): Promise<Face> {
+const readImage = sharedRead(async (source: string, signal) => {
   const image = new Image()
+  const stop = () => image.removeAttribute('src')
+  signal.addEventListener('abort', stop, { once: true })
 
-  image.src = '/portrait-relief.png'
-  await image.decode()
+  try {
+    image.src = source
+    await image.decode()
+
+    return image
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+})
+
+/** Share the decoded image only. Each stage owns its mutable relief and color buffers. */
+export async function readPortrait(signal?: AbortSignal): Promise<Face> {
+  const image = await readImage('/portrait-relief.png', signal)
+  signal?.throwIfAborted()
+  // The left half holds the flat photo and the right half holds its relief.
   const side = image.naturalHeight
   const canvas = document.createElement('canvas')
 

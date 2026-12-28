@@ -1,4 +1,5 @@
 import { inboxUrl } from '../lib/inbox-site.ts'
+import type { MailContent } from './mail-templates.ts'
 
 type MailTransport<Message> =
   | { mode: 'local'; capture: (message: Message) => unknown }
@@ -66,14 +67,19 @@ const rejections = new Set([
 
 function providerRejectionCode(error: unknown) {
   // Some binding errors carry only an exact code as the message. Never match fragments or override an unknown code.
-  const candidate =
-    error && typeof error === 'object' && 'code' in error
-      ? error.code
-      : error instanceof Error && error.name === 'Error'
-        ? error.message
-        : undefined
+  try {
+    const candidate =
+      error && typeof error === 'object' && 'code' in error
+        ? error.code
+        : error instanceof Error && error.name === 'Error'
+          ? error.message
+          : undefined
 
-  return typeof candidate === 'string' && rejections.has(candidate) ? candidate : null
+    return typeof candidate === 'string' && rejections.has(candidate) ? candidate : null
+  } catch {
+    // An unreadable provider error cannot prove that the message was refused.
+    return null
+  }
 }
 
 /** One transport call. The caller owns any durable claim, reconciliation and retry, never the transport. */
@@ -114,12 +120,9 @@ export function submitCloudflareMail<Message extends { subject: string }>(
 }
 
 type InboxAddress = { email: string; name?: string | undefined }
-type InboxLetter = {
+type InboxLetter = MailContent & {
   from: InboxAddress
   to: InboxAddress[]
-  subject: string
-  text: string
-  html?: string
   replyTo?: InboxAddress
   tags?: string[]
   idempotencyKey?: string
@@ -207,11 +210,6 @@ type DeliveryOptions = {
   headers?: Record<string, string> | undefined
 }
 
-/** A simulated acknowledgment is valid only for the selected development inbox. */
-export function mailDeliveryConfirmed(outcome: MailOutcome, inbox: DeliveryOptions['inbox']) {
-  return decideMailDelivery(outcome, inbox).action === 'complete'
-}
-
 /** Retry means a fresh attempt is safe after the caller rechecks its own claim and credentials. */
 export function decideMailDelivery(outcome: MailOutcome, inbox: DeliveryOptions['inbox']) {
   if (inbox && outcome.status === 'simulated') {
@@ -243,31 +241,37 @@ function cloudAddress(address: string | InboxAddress) {
   return address.name ? { email: address.email, name: address.name } : address.email
 }
 
-/** Cache the in-flight attempt before transport code runs, including reentrant calls and failures. */
-function singleAttempt(submit: () => Promise<MailOutcome>) {
-  let attempt: Promise<MailOutcome> | undefined
+type DeliveryDecision = ReturnType<typeof decideMailDelivery>
+
+/** Bind the receipt to its original transport and share one immutable decision per attempt. */
+function singleAttempt(submit: () => Promise<MailOutcome>, inbox: DeliveryOptions['inbox']) {
+  let attempt: Promise<DeliveryDecision> | undefined
 
   return () => {
-    attempt ??= Promise.resolve().then(submit)
+    // Assign the promise before invoking provider code, even when it calls back synchronously.
+    attempt ??= Promise.resolve()
+      .then(submit)
+      .then((outcome) => Object.freeze(decideMailDelivery(outcome, inbox)))
 
     return attempt
   }
 }
 
-/** Prepare one attempt per claim. A new attempt requires a new preparation. */
+/** Preparation never sends. Only the owner may start a fresh attempt after a definite rejection. */
 export function prepareMailDelivery(
   { from, to, replyTo, ...content }: DeliveryLetter,
   { inbox, binding, headers }: DeliveryOptions
-): () => Promise<MailOutcome> {
+): () => Promise<DeliveryDecision> {
   if (inbox) {
-    const letter = {
+    // A durable claim may be acquired after preparation. Freeze the envelope at that boundary.
+    const letter = structuredClone({
       ...content,
       from: inboxAddress(from),
       to: typeof to === 'string' ? [{ email: to }] : to,
       ...(replyTo ? { replyTo: inboxAddress(replyTo) } : {}),
-    }
+    })
 
-    return singleAttempt(() => deliverMailOnce(letter, inbox))
+    return singleAttempt(() => deliverMailOnce(letter, inbox), inbox)
   }
 
   if (typeof binding?.send !== 'function') {
@@ -282,8 +286,8 @@ export function prepareMailDelivery(
     text: content.text,
     ...(content.html ? { html: content.html } : {}),
     ...(replyTo ? { replyTo: cloudAddress(replyTo) } : {}),
-    ...(headers ? { headers } : {}),
+    ...(headers ? { headers: { ...headers } } : {}),
   }
 
-  return singleAttempt(() => submitCloudflareMail(letter, binding))
+  return singleAttempt(() => submitCloudflareMail(letter, binding), null)
 }

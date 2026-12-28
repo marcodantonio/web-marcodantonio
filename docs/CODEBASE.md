@@ -71,7 +71,7 @@ tests/               # Vitest for the site and Worker, Playwright in e2e/
 Pages:
 
 - Each file of `src/pages/` gives its head to `src/layouts/document.astro` and shows one island. The island has the whole page, so the 3D body, the language and the theme stay alive when the address changes.
-- `src/contexts/navigation-context.tsx` changes the page without a load. `src/components/site-shell.tsx` is the frame around every page.
+- `src/contexts/navigation-context.tsx` changes the page without a load. `src/layouts/site-shell.tsx` is the frame around every page.
 - `404.astro` is the page that is not there, one for each language.
 
 Local development and tests:

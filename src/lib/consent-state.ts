@@ -54,7 +54,7 @@ export function watchVisitConsent(
   let listeners: AbortController | undefined
   let current: Choice | undefined
   let stop: (() => void) | undefined
-  let refused = false
+  let refusal: 'local' | 'revoked' | undefined
   let recovering = false
   let promptTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -84,8 +84,11 @@ export function watchVisitConsent(
 
     const saved = readChoice(visitCookies())
     // An ignored cookie write must not restart visits after an explicit refusal.
-    refused = refused && saved !== 'no'
-    const choice = refused && saved === 'yes' ? 'no' : saved
+    if (saved === 'no') {
+      refusal = undefined
+    }
+
+    const choice = refusal && saved === 'yes' ? 'no' : saved
 
     if (current !== choice) {
       current = choice
@@ -132,16 +135,21 @@ export function watchVisitConsent(
     choose(next: Choice) {
       cancelPrompt()
       const { cookie, revoke } = changeChoice(visitCookies(), current, next)
-      refused = next === 'no'
+
+      // A blocked cookie write can expose the same yes across repeated refusals.
+      if (next === 'yes') {
+        refusal = undefined
+      } else if (revoke) {
+        explicitRemoval = refusal !== 'revoked'
+        refusal = 'revoked'
+      } else {
+        refusal ??= 'local'
+      }
 
       try {
         document.cookie = cookie
       } catch {
         // The local refusal and deletion still apply if the browser blocks storage.
-      }
-
-      if (revoke) {
-        explicitRemoval = true
       }
 
       refresh()

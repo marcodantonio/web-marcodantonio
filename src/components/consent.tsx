@@ -17,7 +17,10 @@ export default function Consent() {
   const { lang, t } = useLanguage()
   const panelRef = useRef<HTMLElement>(null)
   const [choice, setChoice] = useState<Choice>()
-  const visits = useMemo(() => watchVisitConsent(startVisits, forgetVisits, setChoice), [])
+  const visits = useMemo(
+    () => watchVisitConsent((onConsentLost) => startVisits({ onConsentLost }), forgetVisits, setChoice),
+    []
+  )
 
   useEffect(() => {
     visits.ask(() => panelRef.current?.showPopover(), CONSENT_DELAY_MS)

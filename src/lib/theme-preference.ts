@@ -136,9 +136,31 @@ export function createThemePreference<Mode extends 'auto' | 'system'>(mode: Mode
     for (const listener of listeners) listener()
   }
 
+  function reconcile() {
+    if (temporary) {
+      return
+    }
+
+    // A missed storage event can leave a background tab on the previous palette.
+    let stored: string | null
+
+    try {
+      stored = localStorage.getItem(THEME_KEY)
+    } catch {
+      // An inaccessible preference is not a request to return to system mode.
+      return
+    }
+
+    const next = themeWithDefault(stored, mode)
+
+    if (next !== current) {
+      publish(next)
+    }
+  }
+
   function restore(event: PageTransitionEvent) {
-    if (event.persisted && !temporary) {
-      publish(read())
+    if (event.persisted) {
+      reconcile()
     }
   }
 
@@ -149,6 +171,7 @@ export function createThemePreference<Mode extends 'auto' | 'system'>(mode: Mode
         publish(next ?? mode)
       })
       window.addEventListener('pageshow', restore)
+      window.addEventListener('focus', reconcile)
 
       if (!temporary) {
         current = read()
@@ -161,6 +184,7 @@ export function createThemePreference<Mode extends 'auto' | 'system'>(mode: Mode
       if (listeners.delete(listener) && listeners.size === 0) {
         stopStorage()
         window.removeEventListener('pageshow', restore)
+        window.removeEventListener('focus', reconcile)
 
         if (!temporary) {
           current = undefined

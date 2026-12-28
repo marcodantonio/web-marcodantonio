@@ -3,7 +3,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { afterEach, expect, test, vi } from 'vitest'
 import { sendContact } from '../worker/modules/contact'
 import { bindingLimitResponse } from '../worker/lib/rate-limit-decision'
-import { decideMailDelivery, prepareMailDelivery } from '../worker/modules/mail-contract'
+import { prepareMailDelivery } from '../worker/modules/mail-contract'
 
 const recipient = 'reader@example.test'
 const letter = { from: 'sender@example.test', to: recipient, subject: 'Notice', text: 'Message' }
@@ -49,7 +49,7 @@ test.each([
   })
   const deliver = prepareMailDelivery(letter, { inbox: null, binding: { send } })
   const [first, concurrent] = await Promise.all([deliver(), deliver()])
-  expect(decideMailDelivery(first, null).action).toBe(action)
+  expect(first.action).toBe(action)
   expect(concurrent).toEqual(first)
   expect(await deliver()).toEqual(first)
   expect(send).toHaveBeenCalledExactlyOnceWith(letter)
@@ -61,7 +61,14 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-test.each(['refused', 'uncertain'])('contact quotas and replay after a %s submission', async (scenario) => {
+const submissions = [
+  { scenario: 'refused', address: '192.0.2.81' },
+  { scenario: 'uncertain', address: '192.0.2.82' },
+  { scenario: 'stale refusal', address: '192.0.2.83' },
+  { scenario: 'stale receipt', address: '192.0.2.84' },
+]
+
+test.each(submissions)('contact quotas and replay after a $scenario submission', async ({ scenario, address }) => {
   const sql = new DatabaseSync(':memory:')
 
   try {
@@ -90,7 +97,6 @@ test.each(['refused', 'uncertain'])('contact quotas and replay after a %s submis
     Object.assign(target, { VISITS: visits, CONTACT_FROM_EMAIL: letter.from })
     const submissionId = crypto.randomUUID()
     const origin = 'http://localhost:8787'
-    const address = scenario === 'refused' ? '192.0.2.81' : '192.0.2.82'
     const submit = () => {
       const body = new FormData()
       body.set('submissionId', submissionId)
@@ -112,11 +118,40 @@ test.each(['refused', 'uncertain'])('contact quotas and replay after a %s submis
     expect(send).not.toHaveBeenCalled()
     const claim = sql.prepare('SELECT accepted FROM contact_delivery WHERE submission_id = ?')
     expect(claim.get(submissionId)).toBeUndefined()
+
+    if (scenario === 'stale refusal' || scenario === 'stale receipt') {
+      send.mockImplementationOnce(async () => {
+        sql.prepare("UPDATE contact_delivery SET fingerprint = 'replacement' WHERE submission_id = ?").run(submissionId)
+
+        if (scenario === 'stale refusal') {
+          throw new Error('E_RATE_LIMIT_EXCEEDED')
+        }
+
+        return { messageId: 'original' }
+      })
+      const stale = await submit()
+      expect(stale.status).toBe(502)
+      expect(await stale.json()).toEqual({
+        error: 'uncertain',
+        code: 'uncertain',
+        message: expect.stringMatching(/\S/u),
+      })
+      expect(claim.get(submissionId)).toEqual({ accepted: 0 })
+      expect((await submit()).status).toBe(400)
+      expect(send).toHaveBeenCalledOnce()
+
+      return
+    }
+
     const refused = scenario === 'refused'
     send.mockRejectedValueOnce(refused ? new Error('E_RATE_LIMIT_EXCEEDED') : new TypeError('offline'))
     const failed = await submit()
     expect(failed.status).toBe(502)
-    expect(await failed.json()).toEqual({ error: refused ? 'failed' : 'uncertain' })
+    expect(await failed.json()).toEqual({
+      error: refused ? 'failed' : 'uncertain',
+      code: refused ? 'failed' : 'uncertain',
+      message: expect.stringMatching(/\S/u),
+    })
     expect(send).toHaveBeenCalledOnce()
     expect(claim.get(submissionId)).toEqual(refused ? undefined : { accepted: 0 })
     expect((await submit()).status).toBe(refused ? 200 : 502)

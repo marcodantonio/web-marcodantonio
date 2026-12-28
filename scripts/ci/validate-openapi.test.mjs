@@ -88,27 +88,15 @@ test('requires a stable operationId for every catalog entry', async () => {
   await assert.rejects(validateOpenApi(specimen(), [{ method, path }]), /Missing catalog operationId/u)
 })
 
-test('generates the validated contract and optional Shield file only after both pass', async (t) => {
+test('writes only the complete local contract after successful validation', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'openapi-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const openapi = specimen()
-  const shield = specimen('3.0.3')
-  await assert.rejects(generateOpenApi({ openapi, shield: {} }, catalog, directory))
+  await assert.rejects(generateOpenApi(openapi, expanded, directory))
   assert.deepEqual(await readdir(directory), [])
-  await generateOpenApi({ openapi, shield }, catalog, directory)
+  await generateOpenApi(openapi, catalog, directory)
+  assert.deepEqual(await readdir(directory), ['openapi.json'])
   assert.deepEqual(JSON.parse(await readFile(join(directory, 'openapi.json'), 'utf8')), openapi)
-  assert.equal(await readFile(join(directory, 'api-shield.json'), 'utf8'), JSON.stringify(shield))
-})
-
-test('rejects incompatible Shield versions and oversized UTF-8 output before writing', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'openapi-'))
-  t.after(() => rm(directory, { recursive: true, force: true }))
-  const openapi = specimen()
-  const shield = specimen('3.0.3')
-  shield.info.title = 'à'.repeat(103000)
-  await assert.rejects(generateOpenApi({ openapi, shield: openapi }, catalog, directory), /Shield requires OpenAPI/u)
-  await assert.rejects(generateOpenApi({ openapi, shield }, catalog, directory), /Shield exceeds/u)
-  assert.deepEqual(await readdir(directory), [])
 })
 
 test('rejects undocumented empty path items and ambiguous parameter aliases', async () => {
@@ -149,10 +137,10 @@ test('catalog coverage rejects an undocumented extra method even when its ID is 
   await assert.rejects(validateOpenApi(doc, catalog), /Expected 1 operations, found 2/u)
 })
 
-test('validates both documents in memory without an output directory', async () => {
-  const openapi = specimen()
-  const shield = specimen('3.0.3')
-  await generateOpenApi({ openapi, shield }, catalog, null)
-  await assert.rejects(generateOpenApi({ openapi, shield: openapi }, catalog, null), /Shield requires OpenAPI/u)
-  await assert.rejects(generateOpenApi({ openapi, shield }, expanded, null))
+test('validates both supported versions without an output directory', async () => {
+  for (const version of ['3.0.3', '3.1.0']) {
+    const openapi = specimen(version)
+    await generateOpenApi(openapi, catalog, null)
+    await assert.rejects(generateOpenApi(openapi, expanded, null))
+  }
 })

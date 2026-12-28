@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { isInputObject } from '../worker/lib/input-validation'
 import { decodeJson, parseJsonInput } from '../worker/lib/json-input'
 
 const encode = (text: string) => new TextEncoder().encode(text)
@@ -45,4 +46,24 @@ test('keeps decoding failures separate from validation errors', () => {
   expect(() => parseJsonInput(new Uint8Array([255]), schema, options)).toThrow(malformed)
   expect(() => parseJsonInput(encode('{'), schema, options)).toThrow(malformed)
   expect(() => parseJsonInput(encode('null'), schema, options)).toThrow(invalid)
+})
+
+test('validates decoded objects with a native guard without transforming their fields', () => {
+  const input = encode('{"nested":[null,false],"name":"  raw  "}')
+  const parsed = parseJsonInput(input, isInputObject)
+
+  expect(parsed).toStrictEqual({ nested: [null, false], name: '  raw  ' })
+  expect(parseJsonInput(encode(' '), isInputObject, { allowEmpty: true })).toStrictEqual({})
+})
+
+test('keeps native guard failures distinct from JSON decoding errors', () => {
+  const malformed = new Error('invalid JSON')
+  const options = { allowEmpty: true, invalidJson: () => malformed }
+
+  for (const body of ['null', '[]', '0', 'false', '""']) {
+    expect(() => parseJsonInput(encode(body), isInputObject, options)).toThrow(TypeError)
+  }
+
+  expect(() => parseJsonInput(encode('{'), isInputObject, options)).toThrow(malformed)
+  expect(() => parseJsonInput(new Uint8Array([255]), isInputObject, options)).toThrow(malformed)
 })

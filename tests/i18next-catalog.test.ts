@@ -5,6 +5,7 @@ import {
   createCatalogInstaller,
   createCatalogLoader,
   createDeferredCatalog,
+  createLanguageLoader,
   initializeCatalog,
   prepareCatalog,
   serverCatalog,
@@ -358,4 +359,34 @@ it('returns the same fixed copy from the public asynchronous and synchronous API
   expect(getTranslations('it')).toBe(italian)
   expect(getTranslations('en')).toBe(english)
   expect(italian).not.toBe(english)
+})
+
+it('shares pending reads, releases failures and preserves successful language requests', async () => {
+  const title = vi.fn((language: string) => language.toUpperCase())
+  title.mockImplementationOnce(() => {
+    throw new Error('unavailable')
+  })
+
+  const load = createLanguageLoader(title)
+  const failed = load('it')
+  expect(load('it')).toBe(failed)
+  await expect(failed).rejects.toThrow('unavailable')
+  const english = load('en')
+  await expect(english).resolves.toBe('EN')
+  await expect(load('it')).resolves.toBe('IT')
+  expect(load('en')).toBe(english)
+  expect(title).toHaveBeenCalledTimes(3)
+})
+
+it('expands the same defaults in deferred and server catalogs without sharing render state', async () => {
+  const en = vi.fn(async () => ({ translation: { title: 'Hello {name}' } }))
+  const loaders = { it: async () => ({ translation: { title: 'Ciao {name}' } }), en }
+  const client = await prepareCatalog(loaders, ['it'], { name: 'Ada' })
+  expect(client.read('it').translation.title).toBe('Ciao Ada')
+  expect(en).not.toHaveBeenCalled()
+  const server = await prepareCatalog(loaders, undefined, { name: 'Lin' })
+  expect(server.read('en').translation.title).toBe('Hello Lin')
+  expect(() => client.read('en')).toThrow(RangeError)
+  expect((await client.load('en')).translation.title).toBe('Hello Ada')
+  expect(server.read('it').translation.title).toBe('Ciao Lin')
 })

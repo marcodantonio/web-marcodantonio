@@ -1,6 +1,7 @@
 import process from 'node:process'
 import { bindings, defineConfig, exports, triggers } from 'cf/config'
 import { hosts } from './worker/lib/hosts.ts'
+import { nativeRateLimit } from './worker/lib/rate-limit-policy.ts'
 
 const NAME = 'web-portfolio'
 const contactSender = 'contact@marcodantonio.it'
@@ -40,8 +41,8 @@ export default defineConfig({
         allowedSenderAddresses: [contactSender],
         destinationAddress: 'me@marcodantonio.it',
       }),
-      PUBLIC_RATE_LIMIT: bindings.rateLimit({ namespace: '3101', simple: { limit: 120, period: 60 } }),
-      CONTACT_RATE_LIMIT: bindings.rateLimit({ namespace: '3102', simple: { limit: 3, period: 60 } }),
+      PUBLIC_RATE_LIMIT: bindings.rateLimit(nativeRateLimit('3101', 120)),
+      CONTACT_RATE_LIMIT: bindings.rateLimit(nativeRateLimit('3102', 3)),
       TURNSTILE_SECRET_KEY: bindings.secret(),
     },
   },

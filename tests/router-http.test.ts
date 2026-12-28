@@ -34,7 +34,9 @@ test('implicit HEAD drops the body and keeps health and method negotiation metad
   expect(denied?.status).toBe(405)
   expect(denied?.headers.get('Allow')).toBe('POST')
   expect(denied?.body).toBeNull()
-  expect(await call('/api/health/', 'HEAD')).toBeNull()
+  const missing = await call('/api/health/', 'HEAD')
+  expect(missing?.status).toBe(404)
+  expect(missing?.body).toBeNull()
 })
 
 test('a bodyless service error returned by a handler stays bodyless', async () => {
@@ -51,7 +53,11 @@ test('an unavailable API handler returns the compact service error even on HEAD'
     expect(failed?.status).toBe(503)
     expect(failed?.headers.get('Cache-Control')).toBe('no-store')
     expect(failed?.headers.get('X-Content-Type-Options')).toBe('nosniff')
-    expect(await failed?.json()).toStrictEqual({ error: 'failed' })
+    expect(await failed?.json()).toStrictEqual({
+      error: 'failed',
+      code: 'failed',
+      message: expect.stringMatching(/\S/u),
+    })
     const head = await call('/api/scores', 'HEAD')
     expect(head?.status).toBe(503)
     expect(head?.body).toBeNull()
@@ -73,7 +79,7 @@ test('only registered methods consume their original budgets and quota errors ke
       quota
     )
 
-  expect(await send('/api/visits/', 'DELETE')).toBeNull()
+  expect((await send('/api/visits/', 'DELETE'))?.status).toBe(404)
   const denied = await send('/api/visits', 'OPTIONS')
   expect(denied?.status).toBe(405)
   expect(denied?.headers.get('Allow')).toBe('POST, DELETE')

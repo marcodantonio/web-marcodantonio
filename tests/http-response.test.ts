@@ -8,7 +8,7 @@ test('keeps transport metadata out of the public error', async () => {
   expect(response.status).toBe(429)
   expect(response.headers.get('Retry-After')).toBe('12')
   expect(response.headers.get('Cache-Control')).toBe('no-store')
-  expect(await response.json()).toStrictEqual({ error: 'limit' })
+  expect(await response.json()).toStrictEqual({ error: 'limit', code: 'limit', message: 'Too many requests.' })
 })
 
 test('keeps response headers and defaults to no-store', async () => {
@@ -32,6 +32,8 @@ test('writes the public envelope through Fetch without leaking transport metadat
   expect(result.headers.getSetCookie()).toEqual(headers.getSetCookie())
   expect(headers.get('Cache-Control')).toBe('public')
   expect(await result.json()).toStrictEqual({
+    code: 'limit',
+    message: 'Wait',
     success: false,
     error: { code: 'limit', message: 'Wait', details: null },
   })
@@ -47,7 +49,7 @@ test('keeps router-owned headers and status on a flat error without exposing an 
   expect(result.status).toBe(403)
   expect(result.headers.get('Cache-Control')).toBe('no-store')
   expect(result.headers.get('X-Route')).toBe('items')
-  expect(await result.json()).toStrictEqual({ code: 'denied', error: 'Denied', requestId: 'req' })
+  expect(await result.json()).toStrictEqual({ code: 'denied', error: 'Denied', message: 'Denied', requestId: 'req' })
 })
 
 test('keeps the redirect metadata when applying the transport policy', () => {
@@ -59,4 +61,33 @@ test('keeps the redirect metadata when applying the transport policy', () => {
   expect(response.headers.get('Location')).toBe('https://example.test/next')
   expect(response.headers.get('Strict-Transport-Security')).toBe('max-age=60')
   expect(original.headers.has('Strict-Transport-Security')).toBe(false)
+})
+
+test('removes shared cache overrides from private Fetch and router errors', async () => {
+  const overrides = ['CDN-Cache-Control', 'Cloudflare-CDN-Cache-Control', 'Surrogate-Control']
+  const headers = new Headers({ 'Retry-After': '8' })
+
+  for (const name of overrides) {
+    headers.set(name, 'public, max-age=600')
+  }
+
+  const pending = new Headers(headers)
+  const error = flatError(503, 'unavailable', 'Wait')
+  const direct = respondError(error, { headers })
+  const routed = respondError(error, {
+    header: (name, value) => pending.set(name, value),
+    json: (body, status) => Response.json(body, { status, headers: pending }),
+  })
+
+  for (const response of [direct, routed]) {
+    expect(response.status).toBe(503)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(response.headers.get('Retry-After')).toBe('8')
+    expect(await response.json()).toStrictEqual({ code: 'unavailable', error: 'Wait', message: 'Wait' })
+
+    for (const name of overrides) {
+      expect(response.headers.has(name)).toBe(false)
+      expect(headers.get(name)).toBe('public, max-age=600')
+    }
+  }
 })

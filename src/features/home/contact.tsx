@@ -8,6 +8,7 @@ import {
   validContactEmail,
   validContactMessage,
 } from '@/lib/contact-form'
+import { decodeHttpError } from '@/lib/http-client'
 import { notify } from '@/lib/toast-feedback'
 import Guard, { type GuardHandle } from '@/components/guard'
 import { Button } from '@/components/ui/button'
@@ -115,7 +116,7 @@ export default function Contact() {
       }
 
       if ('error' in result) {
-        const { error } = result
+        const error = decodeHttpError(result)?.code
 
         if (error === 'security' || error === 'invalid' || error === 'limit' || error === 'failed') {
           return error

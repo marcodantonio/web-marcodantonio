@@ -6,8 +6,8 @@ import { checkStructure, projectRoots } from './web-workspace.mjs'
 
 /**
  * @typedef {Record<string, string>} Versions
- * @typedef {{ dependencies?: Versions, devDependencies?: Versions, scripts?: Versions, allowScripts?: Record<string, boolean> }} Manifest
- * @typedef {Manifest & { name?: string, version?: string }} LockEntry
+ * @typedef {{ name?: string, dependencies?: Versions, devDependencies?: Versions, scripts?: Versions, allowScripts?: Record<string, boolean> }} Manifest
+ * @typedef {Manifest & { version?: string }} LockEntry
  * @typedef {{ name: string, node: string, npm: string, manifest: Manifest, packages: Record<string, LockEntry>, read: (file: string) => string, has: (file: string) => boolean }} Project
  */
 
@@ -204,7 +204,10 @@ export function checkWebBaseline({ name, manifest, has }) {
     'worker:smoke': 'node scripts/worker-smoke.mjs',
     typegen: 'astro sync && cf workers types',
     lint: 'npm run typegen && npm run lint:code && npm run format:check',
-    'lint:code': 'eslint . --max-warnings 0',
+    'lint:code':
+      manifest.name === 'aircheck-saas'
+        ? 'node --max-old-space-size=8192 ./node_modules/eslint/bin/eslint.js . --max-warnings 0'
+        : 'eslint . --max-warnings 0',
     typecheck: 'npm run typegen && npm run typecheck:code && npm run typecheck:tests',
     'typecheck:code': 'npm run typecheck:tooling && astro check && node scripts/ci/web-checks.mjs types',
     'typecheck:tests': 'node scripts/ci/web-checks.mjs types-tests',
@@ -315,6 +318,17 @@ export function checkWebFiles(projects) {
     'scripts/ci/publish.mjs',
     'scripts/ci/tsconfig.test.mjs',
     'scripts/ci/web-behavior.test.mjs',
+    'scripts/ci/site-behavior.test.mjs',
+    'worker/lib/csrf-origin.ts',
+    'tests/csrf-origin.test.ts',
+    'worker/lib/rate-limit-policy.ts',
+    'src/components/ui/native-field.ts',
+    'tests/dom/native-field-parts.browser.test.ts',
+    'src/lib/resources/shared-read.ts',
+    'tests/shared-read.test.ts',
+    'src/lib/resources/exclusive-action.ts',
+    'tests/exclusive-action.test.ts',
+    'tests/dom/pending-buttons.browser.test.ts',
     'src/components/ui/native-button.ts',
     'src/lib/visit-adapter.ts',
     'src/middleware-http.server.ts',
@@ -543,6 +557,12 @@ export function checkWebFiles(projects) {
     'tests/theme-bootstrap.test.ts',
     'scripts/ci/dev-worker-inbox.test.mjs',
     'src/lib/login-state.ts',
+    'src/lib/auth-recovery.ts',
+    'tests/auth-recovery.test.ts',
+    'worker/lib/recognized-browser.ts',
+    'tests/recognized-browser.test.ts',
+    'src/features/auth/passkey-signup.ts',
+    'tests/passkey-signup.test.ts',
     'worker/lib/route-selection.ts',
     'tests/route-selection.test.ts',
     'worker/lib/token-crypto.ts',

@@ -121,3 +121,14 @@ it('blocks unverified questions and obtains a fresh token for each retry in Ital
   expect(chat.getToken).toHaveBeenCalledTimes(3)
   expect(log.querySelectorAll('[data-from="visitor"]')).toHaveLength(3)
 })
+
+it.each([
+  { error: 'Wait', code: 'limit' },
+  { success: false, error: { code: 'limit', message: 'Wait' } },
+])('translates structured refusals using the local error code', async (body) => {
+  chat.getToken.mockResolvedValueOnce('token')
+  request.mockResolvedValueOnce(Response.json(body, { status: 429 }))
+  const { prompt, log } = openChat('it')
+  await prompt.click()
+  await vi.waitFor(() => expect(log.lastElementChild?.textContent).toBe(dictionary.it.errors.limit))
+})

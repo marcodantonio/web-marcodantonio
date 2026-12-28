@@ -8,6 +8,8 @@ this directory are the source of truth; this index is generated from them by
 
 | #                                                                                        | Title                                                                      | Date       | Status   | Tags                     |
 | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------- | -------- | ------------------------ |
+| [024](024-define-common-web-behavior-at-the-application-boundary.md)                     | Define common web behavior at the application boundary                     | 2026-12-28 | accepted | api, testing             |
+| [023](023-keep-one-local-api-contract-and-explicit-site-policies.md)                     | Keep one local API contract and explicit site policies                     | 2026-12-28 | accepted | api, testing             |
 | [022](022-protect-deferred-operations-and-release-inputs.md)                             | Protect deferred operations and release inputs                             | 2026-12-28 | accepted | astro, web               |
 | [021](021-simplify-interactive-state-and-form-contracts.md)                              | Simplify interactive state and form contracts                              | 2026-12-28 | accepted | astro, web               |
 | [020](020-keep-document-content-in-astro.md)                                             | Keep document content in Astro                                             | 2026-12-28 | accepted | astro, web               |
@@ -38,6 +40,8 @@ file. Where a line stops short the rest is in the ADR.
 
 | ADR                                                                                      | Decision                                                                                                                                     | Consequence                                                                              |
 | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [024](024-define-common-web-behavior-at-the-application-boundary.md)                     | Use the same method selection, segment decoding, public error fields, translation loader and concurrent read semantics.                      | Unknown routes and unsupported methods are distinct.                                     |
+| [023](023-keep-one-local-api-contract-and-explicit-site-policies.md)                     | Validate the complete document locally.                                                                                                      | Local checks cover the full catalog.                                                     |
 | [022](022-protect-deferred-operations-and-release-inputs.md)                             | Record contact delivery claims in D1 before sending.                                                                                         | Local checks require one checked-out tip.                                                |
 | [021](021-simplify-interactive-state-and-form-contracts.md)                              | Generate localized project lists with Astro and bind the ranking in the browser.                                                             | Review lifecycle and submission behavior before release.                                 |
 | [020](020-keep-document-content-in-astro.md)                                             | Provide localized hero links and timeline markup as Astro slots.                                                                             | Review language changes and navigation before release.                                   |
@@ -112,10 +116,18 @@ theme it carries, and the early ADRs that predate the tag field are listed last.
 
 ### testing
 
+- [024](024-define-common-web-behavior-at-the-application-boundary.md) Define common web behavior at the application boundary
+- [023](023-keep-one-local-api-contract-and-explicit-site-policies.md) Keep one local API contract and explicit site policies
 - [014](014-require-complete-coverage-across-the-local-web-suites.md) Require complete coverage across the local web suites
 - [013](013-set-individual-coverage-requirements-for-shared-web-modules.md) Set individual coverage requirements for shared web modules
 - [012](012-use-the-same-local-checks-for-shared-web-modules.md) Use the same local checks for shared web modules
 - [010](010-keep-browser-tests-and-release-checks-consistent-across-web-projects.md) Keep browser tests and release checks consistent across web projects
+
+### api
+
+- [024](024-define-common-web-behavior-at-the-application-boundary.md) Define common web behavior at the application boundary
+- [023](023-keep-one-local-api-contract-and-explicit-site-policies.md) Keep one local API contract and explicit site policies
+- [015](015-keep-astro-and-worker-conventions-local-to-each-site.md) Keep Astro and Worker conventions local to each site
 
 ### cloudflare
 

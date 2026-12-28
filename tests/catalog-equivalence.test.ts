@@ -1,6 +1,15 @@
 import i18next from 'i18next'
 import { expect, it } from 'vitest'
-import { getTranslations, loadLanguage, locale } from '../src/i18n'
+import {
+  getTranslations,
+  loadLanguage,
+  loadLanguageResources,
+  locale,
+  type Language,
+  type TranslationBundle,
+  type Translations,
+} from '../src/i18n'
+import { resources } from '../src/i18n/resources'
 import { serverCatalog } from '../src/i18n/catalog'
 
 const expected = { it: 'Invia messaggio', en: 'Send message' }
@@ -8,13 +17,24 @@ const expected = { it: 'Invia messaggio', en: 'Send message' }
 it('keeps real copy fixed across concurrent, repeated and reverse-order reads', async () => {
   const language = i18next.language
   const store = i18next.store
-  const languages = locale.languages
+  const languages: readonly Language[] = locale.languages
+  expect(Object.keys(resources).sort()).toEqual([...languages].sort())
   expect([...languages].sort()).toEqual(Object.keys(expected).sort())
 
   const first = await Promise.all(
     languages.map(async (code) => {
-      const [copy, repeated] = await Promise.all([loadLanguage(code), loadLanguage(code)])
+      expect(resources[code]).toBeTypeOf('function')
+      const serverCopy = getTranslations(code)
+      const bundle: Promise<TranslationBundle> = loadLanguageResources(code)
+      expect(loadLanguageResources(code)).toBe(bundle)
+      const request: Promise<Translations> = loadLanguage(code)
+      const repeatedRequest = loadLanguage(code)
+      expect(repeatedRequest).toBe(request)
+      const [copy, repeated] = await Promise.all([request, repeatedRequest])
       expect(copy).toBe(repeated)
+      expect(copy).toBe(serverCopy)
+      expect((await bundle).translation).toBe(copy)
+      expect(loadLanguageResources.read(code)).toBe(copy)
       expect(copy.contact.send).toBe(expected[code])
 
       return [code, copy] as const
@@ -48,6 +68,7 @@ it('isolates overlapping server renders even when both use the same language key
 it.each(['constructor', '__proto__', 'it-IT', ''])('rejects invalid catalog key "%s" without fallback', async (key) => {
   const current = await loadLanguage('it')
   const invalid = key as (typeof locale.languages)[number]
+  await expect(loadLanguageResources(invalid)).rejects.toThrow(RangeError)
   await expect(loadLanguage(invalid)).rejects.toThrow(RangeError)
   expect(() => getTranslations(invalid)).toThrow(RangeError)
   expect(getTranslations('it')).toBe(current)

@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
 import { globSync, readFileSync } from 'node:fs'
 import { matchesGlob } from 'node:path'
+import process from 'node:process'
 import { test } from 'node:test'
 import { browserPattern } from '../../config/browser-project.ts'
 import { localChrome } from '../../config/local-chrome.ts'
-import { browserPort } from '../../config/browser-server.ts'
+import { browserPort, defaultBrowserPort } from '../../config/browser-server.ts'
 import { localBrowser, playwrightBase } from '../../config/playwright-base.ts'
 import { site } from '../../config/playwright-site.ts'
+import { developmentPort } from '../../config/local-ports.ts'
 import e2e from '../../playwright.config.ts'
 import config from '../../vitest.config.ts'
+import { defaultPort } from '../dev-site.mjs'
 import { policy } from './coverage-reporter.mjs'
 
 test('browser ports are canonical decimal values shared by the runner and the server', () => {
@@ -23,6 +26,20 @@ test('browser ports are canonical decimal values shared by the runner and the se
 
 const projects = config.test.projects
 const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+
+test('local development and browser origins do not overlap across checkouts', () => {
+  const ports = new Map([
+    ['ameliepetrillo', [8786, 8790]],
+    ['aircheck-saas', [8787, 8791]],
+    ['web', [8788, 8792]],
+    ['portfolio', [3000, 8793]],
+  ])
+  const reserved = [...ports.values()].flat()
+  assert.equal(new Set(reserved).size, reserved.length)
+  assert.deepEqual([developmentPort, browserPort(defaultBrowserPort)], ports.get(manifest.name))
+  assert.equal(defaultPort, developmentPort)
+  assert.equal(localBrowser().port, browserPort(process.env.E2E_PORT ?? defaultBrowserPort))
+})
 
 test('interactive suites use the same Playwright install as end-to-end tests', () => {
   const { devDependencies } = manifest
@@ -165,9 +182,15 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
   assert.deepEqual(use.launchOptions.args.slice(0, localChrome.args.length), localChrome.args)
   assert.deepEqual(
     projects.map((project) => project.name),
-    ['desktop', 'phone']
+    ['desktop', 'phone', 'tablet']
   )
-  const [desktop, phone] = projects
+  const [desktop, phone, tablet] = projects
+  assert.deepEqual(tablet.use.viewport, { width: 768, height: 1024 })
+  assert.equal(tablet.use.hasTouch, true)
+  assert.equal(tablet.use.isMobile, true)
+  assert.match('/tests/e2e/responsive.spec.ts', tablet.testMatch)
+  assert.doesNotMatch('/tests/e2e/account.spec.ts', tablet.testMatch)
+  assert.match('static DOM @desktop-only', tablet.grepInvert)
   assert.equal(desktop.testMatch, undefined)
   assert.equal(desktop.testIgnore, undefined)
   assert.deepEqual(phone.use.viewport, { width: 390, height: 844 })

@@ -99,6 +99,9 @@ it('rejects ambiguous cookies and respects a refusal even if the browser blocks 
     expect(controller.refresh()).toBe('yes')
     controller.choose('no')
     expect(controller.refresh()).toBe('no')
+    controller.choose('no')
+    window.dispatchEvent(new Event('focus'))
+    expect(controller.refresh()).toBe('no')
     expect(start).toHaveBeenCalledOnce()
     expect(forget).toHaveBeenCalledOnce()
   } finally {
@@ -197,6 +200,33 @@ it('remembers a refusal across a temporary loss of storage access', () => {
     expect(start).not.toHaveBeenCalled()
     controller.choose('yes')
     expect(start).toHaveBeenCalledOnce()
+  } finally {
+    setter.mockRestore()
+    getter.mockRestore()
+    controller.dispose()
+  }
+})
+
+it('can revoke a newly readable yes even after refusing without cookie access', () => {
+  const start = vi.fn(() => vi.fn())
+  const forget = vi.fn(async () => undefined)
+  const controller = watchVisitConsent(start, forget, vi.fn())
+  const getter = vi.spyOn(document, 'cookie', 'get').mockReturnValue('')
+  const setter = vi.spyOn(document, 'cookie', 'set').mockImplementation(() => undefined)
+
+  try {
+    controller.choose('no')
+    expect(forget).not.toHaveBeenCalled()
+    getter.mockReturnValue('consent=yes')
+    expect(controller.refresh()).toBe('no')
+    controller.choose('no')
+    controller.choose('no')
+    expect(forget).toHaveBeenCalledOnce()
+    expect(start).not.toHaveBeenCalled()
+    controller.choose('yes')
+    expect(start).toHaveBeenCalledOnce()
+    controller.choose('no')
+    expect(forget).toHaveBeenCalledTimes(2)
   } finally {
     setter.mockRestore()
     getter.mockRestore()

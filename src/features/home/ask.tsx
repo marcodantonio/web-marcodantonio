@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { preinit } from 'react-dom'
+import { decodeHttpError } from '@/lib/http-client'
+import { isInputChoice, isInputObject } from '@/lib/input-validation'
 import { ArrowUp } from '@/components/ui/icons'
 import Guard, { type GuardHandle } from '@/components/guard'
 import ElasticTitle from '@/features/stage/elastic-title'
@@ -70,7 +72,15 @@ export default function Ask() {
         body: JSON.stringify({ question: text, lang, turnstileToken }),
       })
 
-      return await response.json()
+      const result: unknown = await response.json()
+
+      if (response.ok && isInputObject(result) && typeof result['answer'] === 'string') {
+        return { answer: result['answer'] }
+      }
+
+      const code = decodeHttpError(result)?.code
+
+      return { error: isInputChoice(code, ['security', 'invalid', 'limit', 'failed']) ? code : 'failed' }
     } catch {
       return { error: 'offline' }
     }

@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react'
+import { nativeField } from './native-field'
 
 type FieldProps = { id: string; label: string }
 type InputProps = FieldProps & Omit<ComponentProps<'input'>, 'className' | 'style' | 'children'>
@@ -8,10 +9,10 @@ type TextareaProps = FieldProps & Omit<ComponentProps<'textarea'>, 'className' |
 export function Input({ id, label, ...props }: InputProps) {
   return (
     <>
-      <label data-part="form-label" htmlFor={id}>
+      <label {...nativeField.label} htmlFor={id}>
         {label}
       </label>
-      <input id={id} data-part="form-input" data-native-field="" {...props} />
+      <input id={id} {...nativeField.input} {...props} />
     </>
   )
 }
@@ -20,10 +21,10 @@ export function Input({ id, label, ...props }: InputProps) {
 export function Textarea({ id, label, ...props }: TextareaProps) {
   return (
     <>
-      <label data-part="form-label" htmlFor={id}>
+      <label {...nativeField.label} htmlFor={id}>
         {label}
       </label>
-      <textarea id={id} data-part="form-textarea" data-native-field="" {...props} />
+      <textarea id={id} {...nativeField.textarea} {...props} />
     </>
   )
 }

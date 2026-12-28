@@ -1,5 +1,6 @@
 import { enLabels } from '@/i18n/control-labels'
 import { visitLocale } from '@/lib/visit-labels'
+import type { VisitStartOptions } from '@/lib/visit-adapter'
 import { createVisitClient } from '@/lib/visit-tracking'
 import { stableName } from '@/lib/visit-batch'
 import { clickPlace, clickTarget, linkTarget, visitPage } from '../../worker/modules/visit-click.ts'
@@ -74,12 +75,11 @@ function nameOf(target: Element): string | null {
 }
 
 /** Start the portfolio clock only after consent. */
-export function startVisits(onConsentLost?: () => void): () => void {
+export function startVisits({ language, onConsentLost }: VisitStartOptions = {}): () => void {
   return visits.start({
+    language,
     onConsentLost,
     page: () => visitPage(window.location.pathname),
-    language: () => document.documentElement.lang,
-    theme: () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'),
     placeNow,
     nameOf,
   })

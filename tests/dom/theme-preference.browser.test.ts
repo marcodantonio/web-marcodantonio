@@ -118,6 +118,8 @@ it('shares a temporary choice, accepts a storage clear and detaches the last sub
     expect(first).toHaveBeenCalledOnce()
     expect(second).toHaveBeenCalledOnce()
     stopFirst()
+    window.dispatchEvent(new Event('focus'))
+    expect(store.getSnapshot()).toBe('dark')
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
     expect(store.getSnapshot()).toBe('dark')
     window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: localStorage }))
@@ -132,6 +134,45 @@ it('shares a temporary choice, accepts a storage clear and detaches the last sub
     write.mockRestore()
     stopFirst()
     stopSecond()
+
+    if (saved === null) {
+      localStorage.removeItem(THEME_KEY)
+    } else {
+      localStorage.setItem(THEME_KEY, saved)
+    }
+  }
+})
+
+it('recovers missed theme changes on focus without resetting a palette when storage is blocked', () => {
+  const saved = localStorage.getItem(THEME_KEY)
+  localStorage.setItem(THEME_KEY, 'light')
+  const store = createThemePreference('system')
+  const changed = vi.fn()
+  const stop = store.subscribe(changed)
+  const read = vi.spyOn(Storage.prototype, 'getItem')
+
+  try {
+    localStorage.setItem(THEME_KEY, 'dark')
+    window.dispatchEvent(new Event('focus'))
+    expect(store.getSnapshot()).toBe('dark')
+    window.dispatchEvent(new Event('focus'))
+    read.mockImplementationOnce(() => {
+      throw new DOMException('Denied', 'SecurityError')
+    })
+    window.dispatchEvent(new Event('focus'))
+    expect(store.getSnapshot()).toBe('dark')
+    expect(changed).toHaveBeenCalledOnce()
+    localStorage.removeItem(THEME_KEY)
+    window.dispatchEvent(new Event('focus'))
+    expect(store.getSnapshot()).toBe('system')
+    expect(changed).toHaveBeenCalledTimes(2)
+    stop()
+    read.mockClear()
+    window.dispatchEvent(new Event('focus'))
+    expect(read).not.toHaveBeenCalled()
+  } finally {
+    stop()
+    read.mockRestore()
 
     if (saved === null) {
       localStorage.removeItem(THEME_KEY)

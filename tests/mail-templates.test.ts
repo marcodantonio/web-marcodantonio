@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { createLocalMailbox, submitMail } from '../worker/modules/mail-contract'
-import { accessMail, contactMail } from '../worker/modules/mail-templates'
+import { accessMail, contactMail, mailParagraphs } from '../worker/modules/mail-templates'
 
 test('captures a localized access letter without contacting a provider', async () => {
   const capture = vi.fn()
@@ -54,4 +54,15 @@ test('keeps local previews isolated and snapshots each message at delivery', asy
   await submitMail(letter, first)
   expect(first.messages.map(({ text }) => text)).toEqual(['From: a@example.test\n\nFirst', 'Second'])
   expect(second.messages).toEqual([])
+})
+
+test('optional paragraphs leave no gaps or changes to codes, links and multiline instructions', () => {
+  const link = 'https://example.test/confirm?a=1&b=2'
+  expect(mailParagraphs(undefined, 'Code: 001234', '', link, 'Expires soon.\nUse once.')).toBe(
+    'Code: 001234\n\n' + link + '\n\nExpires soon.\nUse once.'
+  )
+  expect(accessMail({ subject: 'Reset', intro: 'Open', instruction: '', expiry: 'Today', link })).toEqual({
+    subject: 'Reset',
+    text: 'Open\n\nToday\n\n' + link,
+  })
 })

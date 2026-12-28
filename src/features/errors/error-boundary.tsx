@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import Crash from '@/components/crash'
+import Crash from './error-fallback'
 
 /** Shows the error page when a page breaks. The header and the footer stay. */
 export default class CrashBoundary extends Component<{ children: ReactNode }, { broken: boolean }> {

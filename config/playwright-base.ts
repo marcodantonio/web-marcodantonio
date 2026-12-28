@@ -122,16 +122,25 @@ export function defineBrowserSite({ server, use, ...profile }: Profile): Browser
 
 /** Keep viewport-only phone suites intact and scope new touch runs to the responsive spec. */
 export function browserProjects({ desktop, fullPhone }: BrowserSite) {
+  const responsive = /[/\\]responsive\.spec\.ts$/u
+  const desktopOnly = /@desktop-only\b/u
+
   return [
     { name: 'desktop', use: { viewport: desktop } },
     {
       name: 'phone',
-      ...(fullPhone ? {} : { testMatch: /[/\\]responsive\.spec\.ts$/u }),
-      grepInvert: /@desktop-only\b/u,
+      ...(fullPhone ? {} : { testMatch: responsive }),
+      grepInvert: desktopOnly,
       use: {
         viewport: { width: 390, height: 844 },
         ...(fullPhone ? {} : { isMobile: true, hasTouch: true }),
       },
+    },
+    {
+      name: 'tablet',
+      testMatch: responsive,
+      grepInvert: desktopOnly,
+      use: { viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true },
     },
   ] satisfies PlaywrightTestConfig['projects']
 }

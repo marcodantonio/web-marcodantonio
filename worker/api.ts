@@ -7,6 +7,8 @@ import { healthCheck } from './lib/health'
 import { failure, json, secureResponse } from './lib/http-response'
 import { createRouter, type Handler } from './lib/native-router'
 import { isApiPath } from './lib/route-path'
+import { routePolicy } from './lib/route-policy'
+import { routingPath } from './lib/route-selection'
 import { logFailure } from './lib/safe-log'
 import { bindingFailure } from './lib/rate-limit'
 import { readCookie } from './lib/cookies'
@@ -38,8 +40,7 @@ function chooseHome(headers: Headers, search: string): Response | null {
 
 function createDispatch(cache?: ReturnType<typeof cvCache>) {
   return createRouter(ROUTES, {
-    head: 'implicit',
-    methodMismatch: 'method-not-allowed',
+    ...routePolicy,
     beforeMatch: (request, _env, url) => (url.pathname === '/' ? chooseHome(request.headers, url.search) : undefined),
     async beforeHandler(request, env, { pathname }, method) {
       if (pathname === '/api/health') {
@@ -75,7 +76,9 @@ export async function answer(
 ): Promise<Response | null> {
   const cache = cvCache(request, context)
   const handle = cache ? createDispatch(cache) : dispatch
-  const response = await handle(request, env)
+  const response =
+    (await handle(request, env)) ??
+    (isApiPath(routingPath(new URL(request.url).pathname)) ? failure('not_found', 404) : null)
 
   if (!response || response.status === 101) {
     return response

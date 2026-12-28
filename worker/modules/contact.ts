@@ -4,7 +4,7 @@ import { failure, json } from '../lib/http-response'
 import { logFailure } from '../lib/safe-log'
 import { rateLimitKey } from '../lib/rate-limit-decision'
 import { bindingFailure, limitFailure } from '../lib/rate-limit'
-import { localInbox, mailDeliveryConfirmed, prepareMailDelivery, type InboxEnv } from './mail-contract'
+import { localInbox, prepareMailDelivery, type InboxEnv } from './mail-contract'
 import type { ErrorCode } from '@/i18n'
 import { siteProfile } from '@/site'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
@@ -57,19 +57,22 @@ async function deliverContact(env: Env & InboxEnv, url: URL, fields: z.infer<typ
   // A crash or missing receipt leaves the claim closed to any further send.
   const result = await deliver()
 
-  if (result.status === 'rejected') {
-    await db.prepare('DELETE FROM contact_delivery WHERE submission_id = ?').bind(submissionId).run()
-
-    return 'failed' as const
-  }
-
-  if (!mailDeliveryConfirmed(result, inbox)) {
+  if (result.action === 'reconcile') {
     return 'uncertain' as const
   }
 
-  await db.prepare('UPDATE contact_delivery SET accepted = 1 WHERE submission_id = ?').bind(submissionId).run()
+  // A late response cannot release or confirm a different draft or an already completed claim.
+  const transition =
+    result.action === 'retry'
+      ? 'DELETE FROM contact_delivery WHERE submission_id = ? AND fingerprint = ? AND accepted = 0'
+      : 'UPDATE contact_delivery SET accepted = 1 WHERE submission_id = ? AND fingerprint = ? AND accepted = 0'
+  const saved = await db.prepare(transition).bind(submissionId, fingerprint).run()
 
-  return undefined
+  if (saved.meta.changes !== 1) {
+    return 'uncertain' as const
+  }
+
+  return result.action === 'retry' ? ('failed' as const) : undefined
 }
 
 /** Sends the contact form. A refusal carries an error code, and the page shows the text in its language. */
