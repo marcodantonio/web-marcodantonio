@@ -197,3 +197,32 @@ test('rejects invalid UTF-8 even in trailing SQL comments', () => {
   assert.equal(result.status, 1)
   assert.match(result.stderr, /SQL/u)
 })
+
+test('a local restore reports the same ordered migration chain and digest as preflight', async () => {
+  const { inspectRestore } = await import('./d1-restore.mjs')
+  const { baseline } = await import('./d1-preflight-schema.mjs')
+  writeFileSync(file, dump)
+  const restored = inspectRestore(file)
+  const expected = baseline()
+  assert.deepEqual(restored.migrations, expected.names)
+  assert.match(restored.migrationDigest, /^[a-f0-9]{64}$/u)
+  assert.equal(restored.migrationDigest, expected.digest)
+  assert.equal(restored.applicationTableCount, expected.application.filter(({ type }) => type === 'table').length)
+})
+
+test('the offline inspector validates integrity before handing data to site checks and always closes SQLite', async () => {
+  const { withLocalRestore } = await import('./d1-restore.mjs')
+  writeFileSync(file, dump + 'BEGIN;')
+  assert.throws(() => withLocalRestore(file, () => assert.fail('unchecked dump')), /unfinished transaction/u)
+  writeFileSync(file, dump)
+  let connection
+  assert.throws(
+    () =>
+      withLocalRestore(file, (db) => {
+        connection = db
+        throw new Error('site rejection')
+      }),
+    /site rejection/u
+  )
+  assert.equal(connection.isOpen, false)
+})

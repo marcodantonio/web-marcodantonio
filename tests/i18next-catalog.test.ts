@@ -6,6 +6,7 @@ import {
   createCatalogLoader,
   createDeferredCatalog,
   initializeCatalog,
+  prepareCatalog,
   serverCatalog,
 } from '../src/i18n/catalog'
 
@@ -324,4 +325,37 @@ it('records missing translations and preserves the supplied fallback', () => {
   expect(engine.t('missing.key')).toBe('missing.key')
   expect(engine.t('another.key', { defaultValue: 'Pagina' })).toBe('Pagina')
   expect(onMissing).toHaveBeenCalledTimes(2)
+})
+
+it('prepares only selected island resources and isolates standalone renders', async () => {
+  const en = vi.fn(async () => ({ title: 'Page' }))
+  const loaders = { it: async () => ({ title: 'Pagina' }), en }
+  const island = await prepareCatalog(loaders, ['it', 'it'])
+  expect(island.read('it').title).toBe('Pagina')
+  expect(() => island.read('en')).toThrow(RangeError)
+  expect(en).not.toHaveBeenCalled()
+
+  const server = await prepareCatalog(loaders)
+  expect(server.read('en').title).toBe('Page')
+  expect(await server.load('it')).toBe(server.read('it'))
+  expect(server.read('it')).not.toBe(island.read('it'))
+  expect(() => island.read('en')).toThrow(RangeError)
+  expect(await island.load('en')).toBe(island.read('en'))
+  expect(en).toHaveBeenCalledTimes(2)
+})
+
+it('exposes imported translations synchronously only after a successful load', async () => {
+  const load = createCatalogLoader({ it: async () => ({ title: 'Pagina' }) })
+  expect(() => load.read('it')).toThrow(RangeError)
+  const bundle = await load('it')
+  expect(load.read('it')).toBe(bundle.translation)
+})
+
+it('returns the same fixed copy from the public asynchronous and synchronous APIs', async () => {
+  const { getTranslations, loadLanguage } = await import('../src/i18n')
+  const italian = await loadLanguage('it')
+  const english = await loadLanguage('en')
+  expect(getTranslations('it')).toBe(italian)
+  expect(getTranslations('en')).toBe(english)
+  expect(italian).not.toBe(english)
 })

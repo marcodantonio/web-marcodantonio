@@ -1,6 +1,7 @@
 import { cloudflare } from '@cloudflare/vite-plugin'
 import process from 'node:process'
 import { preview } from 'vite'
+import { browserHost, browserPort } from '../../config/browser-server.ts'
 
 /**
  * Serve the same prebuilt Worker and static assets as the Astro adapter.
@@ -8,18 +9,14 @@ import { preview } from 'vite'
  * @param {string | undefined} rawPort
  */
 export function previewConfig(rawPort) {
-  const port = Number(rawPort)
-
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-    throw new Error('Invalid E2E_PORT')
-  }
+  const port = browserPort(rawPort)
 
   return /** @satisfies {import('vite').InlineConfig} */ ({
     configFile: false,
     envDir: false,
     appType: 'mpa',
     build: { outDir: '.cloudflare/output/v1/workers/default/assets' },
-    preview: { host: '127.0.0.1', port, strictPort: true },
+    preview: { host: browserHost, port, strictPort: true },
     plugins: [
       cloudflare({
         persistState: false,

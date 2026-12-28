@@ -15,6 +15,24 @@ function scores(taste: Locator) {
   )
 }
 
+/** Freeze Chrome's document timeline before input so a slow round trip cannot miss the animation. */
+async function sampleMotion(page: Page, sample: () => Promise<void>) {
+  const session = await page.context().newCDPSession(page)
+
+  try {
+    const rate = await session.send('Animation.getPlaybackRate')
+    await session.send('Animation.setPlaybackRate', { playbackRate: 0 })
+
+    try {
+      await sample()
+    } finally {
+      await session.send('Animation.setPlaybackRate', rate)
+    }
+  } finally {
+    await session.detach()
+  }
+}
+
 /** Hold the next animation at a known point, even on a slow rendering machine. */
 async function pause(target: Locator, property: string, time = 0) {
   await expect
@@ -92,12 +110,16 @@ test('switches move from their current position and respect changes to reduced m
   const marker = theme.locator('i')
   const x = () => marker.evaluate((node) => node.getBoundingClientRect().x)
   const start = await x()
-  await theme.getByRole('button', { name: dictionary.it.controls.themes.dark }).press('Enter')
-  await pause(marker, 'transform', 60)
+  await sampleMotion(page, async () => {
+    await theme.getByRole('button', { name: dictionary.it.controls.themes.dark }).press('Enter')
+    await pause(marker, 'transform', 60)
+  })
   const moving = await x()
   expect(moving).toBeGreaterThan(start)
-  await theme.getByRole('button', { name: dictionary.it.controls.themes.auto }).press('Enter')
-  await pause(marker, 'transform')
+  await sampleMotion(page, async () => {
+    await theme.getByRole('button', { name: dictionary.it.controls.themes.auto }).press('Enter')
+    await pause(marker, 'transform')
+  })
   expect(await x()).toBeCloseTo(moving, 0)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect.poll(() => activeAnimations(marker)).toBe(0)
@@ -107,8 +129,10 @@ test('switches move from their current position and respect changes to reduced m
   await expect(header.locator('button[lang="en"] i')).toHaveCount(1)
   expect(await activeAnimations(language)).toBe(0)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await header.getByRole('button', { name: 'IT, Italiano' }).press('Enter')
-  await pause(language, 'transform')
+  await sampleMotion(page, async () => {
+    await header.getByRole('button', { name: 'IT, Italiano' }).press('Enter')
+    await pause(language, 'transform')
+  })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect.poll(() => activeAnimations(language)).toBe(0)
   await expect(header.locator('fieldset i')).toHaveCount(2)
@@ -178,17 +202,18 @@ test('ranking animates from the old order and the latest scores survive rapid ch
   const offset = () =>
     hike.evaluate((item) => item.getBoundingClientRect().y - item.parentElement!.getBoundingClientRect().y)
   const before = await offset()
-  await sport.press('Enter')
-  await expect(rows.nth(1)).toHaveText(dictionary.it.taste.items[3]!)
-  const visible = await taste.locator('ol').isVisible()
+  await sampleMotion(page, async () => {
+    await sport.press('Enter')
+    await expect(rows.nth(1)).toHaveText(dictionary.it.taste.items[3]!)
 
-  if (visible) {
-    await Promise.all([pause(hike, 'transform'), pause(hike.locator(':scope > :first-child'), 'transform', 100)])
-    expect(await offset()).toBeCloseTo(before, 0)
-    const score = (await scores(taste))[1]!
-    expect(score).toBeGreaterThan(0)
-    expect(score).toBeLessThan(50)
-  }
+    if (await taste.locator('ol').isVisible()) {
+      await Promise.all([pause(hike, 'transform'), pause(hike.locator(':scope > :first-child'), 'transform', 100)])
+      expect(await offset()).toBeCloseTo(before, 0)
+      const score = (await scores(taste))[1]!
+      expect(score).toBeGreaterThan(0)
+      expect(score).toBeLessThan(50)
+    }
+  })
 
   await sport.press('Enter')
   await sport.press('Enter')
@@ -226,18 +251,22 @@ test('chat messages rise and the waiting dots fade out before removal', async ({
   const visitor = log.locator('[data-from="visitor"]')
 
   try {
-    await page.locator('#ask [data-part="prompts"] button').first().press('Enter')
-    await pause(visitor, 'transform')
+    await sampleMotion(page, async () => {
+      await page.locator('#ask [data-part="prompts"] button').first().press('Enter')
+      await pause(visitor, 'transform')
+    })
     await expect(visitor).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 24)')
     await expect(waiting.locator('i')).toHaveCount(3)
     await expect(waiting).toHaveCSS('opacity', '1')
-    await page.locator('#cf-turnstile-script').dispatchEvent('error')
+    await sampleMotion(page, async () => {
+      await page.locator('#cf-turnstile-script').dispatchEvent('error')
+      await pause(waiting, 'opacity', 150)
+    })
   } finally {
     release()
   }
 
   await expect(log).toContainText(dictionary.it.errors.security)
-  await pause(waiting, 'opacity', 150)
   const opacity = await waiting.evaluate((node) => Number(getComputedStyle(node).opacity))
   expect(opacity).toBeGreaterThan(0)
   expect(opacity).toBeLessThan(1)
@@ -268,9 +297,11 @@ test('a new question interrupts the exit without losing its own indicator', asyn
     await question.press('Enter')
     await question.fill('Two')
     await expect(dots).toHaveCSS('opacity', '1')
-    await script.dispatchEvent('error')
-    await expect(log).toContainText(dictionary.it.errors.security)
-    await pause(dots, 'opacity', 150)
+    await sampleMotion(page, async () => {
+      await script.dispatchEvent('error')
+      await expect(log).toContainText(dictionary.it.errors.security)
+      await pause(dots, 'opacity', 150)
+    })
     await question.press('Enter')
     await expect(log.locator('[data-from="visitor"]')).toHaveText(['One', 'Two'])
     await expect(dots).toHaveCount(1)

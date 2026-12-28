@@ -1,4 +1,4 @@
-import firstPaint from './theme-bootstrap.js?raw'
+import firstPaint from '../../public/theme.js?raw'
 import type { ExplicitTheme } from './theme-preference'
 
 export type Theme = ExplicitTheme

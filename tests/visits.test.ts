@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { deviceOf, readBatch, stableName } from '../src/lib/visits.ts'
+import { deviceOf, readBatch, stableName } from '../src/lib/visit-batch.ts'
 
 const batch = (events: unknown[], more = {}) =>
   JSON.stringify({ page: '/', lang: 'it', theme: 'dark', events, ...more })

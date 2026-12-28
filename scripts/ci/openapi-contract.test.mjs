@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { buildContract } from '../verify-openapi-contract.mjs'
+import { apiCatalogResponse } from '../../src/lib/api-catalog.ts'
+import { generateApiLinkset } from './generate-api-linkset.mjs'
+import { validateApiLinkset } from './validate-api-linkset.mjs'
 import { validateOpenApi } from './validate-openapi.mjs'
-import { assertPublicCatalog } from './check-api-catalog.mjs'
+import { assertPublicCatalog, buildContract, validateEndpoints } from '../openapi/contract.mjs'
 import { readWorkerRoutes } from '../openapi/routes.mjs'
 
 const source = await readFile(new URL('../../worker/api.ts', import.meta.url), 'utf8')
@@ -92,4 +94,42 @@ test('extra metadata or nested links must not disclose the private inventory', (
   assert.throws(() => assertPublicCatalog({ ...result, contact: { paths: [] } }), /metadata/u)
   const discovery = [...result.discovery, { rel: 'service-desc', href: '/openapi.json', type: 'application/json' }]
   assert.throws(() => assertPublicCatalog({ ...result, discovery }), /discovery/u)
+})
+
+const site = new URL('https://catalog.example.test/')
+const documents = ['/guide/']
+
+test('rejects duplicate, foreign or missing documentation links and incorrect response types', async () => {
+  const check = (paths) => validateApiLinkset(apiCatalogResponse({ site, documents: paths }), site, documents)
+  await assert.rejects(check(['/guide/', '/guide/']), /Duplicate service-doc/u)
+  await assert.rejects(check(['https://other.example.test/guide/']), /local URL/u)
+  await assert.rejects(check(['/other/']), /service-doc/u)
+  const body = await apiCatalogResponse({ site, documents }).json()
+  await assert.rejects(validateApiLinkset(Response.json(body), site, documents), /linkset response/u)
+  body.linkset[0].anchor = 'https://other.example.test/'
+  const foreign = Response.json(body, { headers: { 'Content-Type': 'application/linkset+json' } })
+  await assert.rejects(validateApiLinkset(foreign, site, documents), /anchor/u)
+})
+
+test('checks the advertised method on its own Worker route, ignoring comments and unrelated handlers', () => {
+  const source = `
+    // '/cv/it': { POST: sendCv }
+    const ROUTES = { '/cv/it': { GET: sendCv }, '/api/other': { POST: send } }
+  `
+  const endpoint = { method: 'GET', path: new URL('/cv/it', site).href, description: 'CV' }
+  validateEndpoints([endpoint], site, source)
+  assert.throws(() => validateEndpoints([{ ...endpoint, method: 'POST' }], site, source), /Worker route/u)
+  const foreign = { ...endpoint, path: 'https://other.test/cv/it' }
+  assert.throws(() => validateEndpoints([foreign], site, source), /local URL/u)
+  assert.throws(() => validateEndpoints([endpoint, endpoint], site, source), /Duplicate API route/u)
+})
+
+test('passes the public response through the linkset generator without adding private metadata', async () => {
+  const description = '/llms.txt'
+  const result = await generateApiLinkset(
+    { site, page: new URL(import.meta.url), documents, description },
+    async () => ({ module: { GET: () => apiCatalogResponse({ site, documents, description }) } })
+  )
+  assert.deepEqual(Object.keys(result), ['linkset'])
+  assert.equal(result.linkset[0].describedby[0].href, new URL(description, site).href)
 })

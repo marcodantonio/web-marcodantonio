@@ -3,7 +3,7 @@ import type { Copy, Lang } from '@/i18n'
 import { useLanguage } from '@/contexts/language-context'
 import { type Choice, CONSENT_DELAY_MS, watchVisitConsent } from '@/lib/consent-state'
 import { privacyPath } from '@/lib/locale'
-import { forgetVisits, startTracking } from '@/lib/track'
+import { forgetVisits, startVisits } from '@/lib/visits'
 
 /** The footer opens the panel by this id. */
 export const CONSENT_PANEL = 'consent'
@@ -17,7 +17,7 @@ export default function Consent() {
   const { lang, t } = useLanguage()
   const panelRef = useRef<HTMLElement>(null)
   const [choice, setChoice] = useState<Choice>()
-  const visits = useMemo(() => watchVisitConsent(startTracking, forgetVisits, setChoice), [])
+  const visits = useMemo(() => watchVisitConsent(startVisits, forgetVisits, setChoice), [])
 
   useEffect(() => {
     visits.ask(() => panelRef.current?.showPopover(), CONSENT_DELAY_MS)

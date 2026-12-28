@@ -1,4 +1,5 @@
 import type { PlaywrightTestConfig } from '@playwright/test'
+import { browserHost, browserPort, defaultBrowserPort } from './browser-server.ts'
 import { localChrome } from './local-chrome.ts'
 
 /** Run the browser suites from the same directory and forbid focused tests. */
@@ -24,13 +25,8 @@ export const playwrightBase = {
 
 /** Configure Chrome for sites served by a single loopback preview. */
 export function localBrowser() {
-  const port = Number(process.env['E2E_PORT'] ?? '8790')
-
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-    throw new Error('Invalid E2E_PORT')
-  }
-
-  const baseURL = `http://127.0.0.1:${port}`
+  const port = browserPort(process.env['E2E_PORT'] ?? defaultBrowserPort)
+  const baseURL = `http://${browserHost}:${port}`
   const use = {
     ...playwrightBase.use,
     baseURL,
@@ -40,23 +36,88 @@ export function localBrowser() {
   return { port, baseURL, use }
 }
 
-/** Allow the preview process to clean up its temporary state. */
-export const localServer = {
-  gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
-  reuseExistingServer: false,
-} as const
-
-type Viewport = { width: number; height: number }
-
-/** Site-specific preview, scheduling and public page for the responsive audit. */
-export type BrowserSite = {
-  desktop: Viewport
-  fullPhone?: boolean
+type Layout = {
+  desktop: { width: number; height: number }
+  fullPhone: boolean
   responsive: { path: string; assets?: string }
+}
+
+type SerialSuite = {
+  globalSetup: string
+  expectTimeout: number
+}
+
+type Profile = Layout & {
+  server:
+    | (SerialSuite & { kind: 'fixture'; timeout: number })
+    | (SerialSuite & { kind: 'astro'; ready: string })
+    | { kind: 'preview'; ready: string; env: { [name: string]: string } }
+  use?: {
+    locale?: string
+    colorScheme?: 'light' | 'dark' | 'no-preference'
+    actionTimeout?: number
+    navigationTimeout?: number
+  }
+}
+
+/** Site-specific scheduling and public page for the responsive audit. */
+export type BrowserSite = Layout & {
+  server: Profile['server']['kind']
   options: Pick<
     PlaywrightTestConfig,
     'globalSetup' | 'fullyParallel' | 'workers' | 'timeout' | 'expect' | 'use' | 'webServer'
   >
+}
+
+/** Keep site overrides separate from the Chrome launch policy and server lifecycle. */
+export function defineBrowserSite({ server, use, ...profile }: Profile): BrowserSite {
+  // Suites with a shared setup own their state for the lifetime of a single worker.
+  const schedule =
+    server.kind === 'preview'
+      ? {}
+      : {
+          globalSetup: server.globalSetup,
+          fullyParallel: false,
+          workers: 1,
+          expect: { timeout: server.expectTimeout },
+        }
+
+  if (server.kind === 'fixture') {
+    // AirCheck allocates a fresh port per fixture unless the caller chose one.
+    if (process.env['E2E_PORT'] !== undefined) {
+      process.env['PORT'] = String(browserPort(process.env['E2E_PORT']))
+    }
+
+    return {
+      ...profile,
+      server: server.kind,
+      options: { ...schedule, timeout: server.timeout, use: { ...playwrightBase.use, ...use } },
+    }
+  }
+
+  const browser = localBrowser()
+  const astro = server.kind === 'astro'
+
+  return {
+    ...profile,
+    server: server.kind,
+    options: {
+      ...schedule,
+      use: { ...browser.use, ...use },
+      webServer: {
+        command: astro ? 'node scripts/e2e-server.mjs' : 'node scripts/ci/preview.mjs',
+        url: browser.baseURL + server.ready,
+        env: {
+          ...(astro ? { PUBLIC_APP_URL: browser.baseURL } : server.env),
+          E2E_PORT: String(browser.port),
+          ASTRO_TELEMETRY_DISABLED: '1',
+        },
+        ...(astro ? { timeout: 120_000 } : {}),
+        gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+        reuseExistingServer: false,
+      },
+    },
+  }
 }
 
 /** Keep viewport-only phone suites intact and scope new touch runs to the responsive spec. */

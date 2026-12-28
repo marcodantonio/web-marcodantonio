@@ -7,7 +7,7 @@ import { validateOpenApi } from './validate-openapi.mjs'
  * Validate all projections before replacing the local contract.
  * @param {{openapi: unknown, shield?: unknown}} documents
  * @param {Parameters<typeof validateOpenApi>[1]} catalog
- * @param {string} [directory]
+ * @param {string | null} [directory] Pass null to validate without writing artifacts.
  */
 export async function generateOpenApi({ openapi, shield }, catalog, directory = 'tmp/openapi') {
   const json = await validateOpenApi(openapi, catalog)
@@ -21,6 +21,10 @@ export async function generateOpenApi({ openapi, shield }, catalog, directory = 
     if (Buffer.byteLength(compact) > 200 * 1024) {
       throw new Error('API Shield exceeds the 200 KiB contract budget')
     }
+  }
+
+  if (directory === null) {
+    return
   }
 
   await mkdir(directory, { recursive: true })

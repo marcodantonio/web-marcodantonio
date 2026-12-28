@@ -96,6 +96,12 @@ TypeScript check of the common tools.
 `npm run stack:check` checks the scripts, exact package versions and lockfile here. Other checkouts are optional.
 Pass web project folders to compare `.nvmrc`, versions of shared direct dependencies, `.npmrc` and common scripts and tests.
 
+Each local check also inspects module paths and named exports. With all four
+repositories side by side, run `npm run stack:check -- --workspace` for a strict
+comparison including `web-audio/web`. Missing checkouts fail this mode.
+The comparison reads peer sources without executing them. Run `npm run test:tooling`
+in each project for the behavior cases in `scripts/ci/web-behavior.test.mjs`.
+
 ```bash
 npm run stack:check -- ../web-aircheck ../web-ameliepetrillo ../web-audio/web
 ```

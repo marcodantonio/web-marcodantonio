@@ -8,6 +8,7 @@ test.each([
 ] as const)('uses the %s labels for the document language and its regional variants', (code, tag, title, dismiss) => {
   expect(toastLabels(code)).toEqual({ title, dismiss })
   expect(toastLabels(tag)).toEqual({ title, dismiss })
+  expect(toastLabels(tag)).toBe(toastLabels(code))
   expect(locale.isLocale(tag)).toBe(false)
 })
 

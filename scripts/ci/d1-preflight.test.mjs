@@ -151,6 +151,7 @@ test('checks the complete local migration chain against the remote catalog and h
   assert.equal(artifact.databaseId, database.id)
   assert.equal(artifact.configuredDatabaseId, database.id)
   assert.equal(artifact.migration, names.at(-1))
+  assert.deepEqual(artifact.migrations, names)
   assert.deepEqual(artifact.migrationHistory, names)
   assert.ok(artifact.applicationTableCount > 0)
   assert.equal(artifact.bookmark, bookmark.bookmark)
@@ -202,4 +203,35 @@ test('checks the complete local migration chain against the remote catalog and h
       history
     )
   }
+})
+
+test('the offline and remote paths reject mismatched bindings before calling the provider', (t) => {
+  mockReads(t)
+  assert.equal(preflight.resolveConfiguredDatabase(options), database.id)
+
+  for (const target of ['constructor', 'preview', '']) {
+    assert.throws(() => preflight.resolveConfiguredDatabase({ ...options, target }), /target|binding/u)
+  }
+
+  assert.throws(() => preflight.resolveConfiguredDatabase({ ...options, database: 'wrong' }), /configured|binding/u)
+})
+
+test('local inspection reads only the local catalog without a provider lookup or bookmark', (t) => {
+  const calls = []
+  const mock = t.mock.method(childProcess, 'spawnSync', (_program, args) => {
+    calls.push(args)
+
+    return { status: 0, stdout: JSON.stringify(catalog([])) }
+  })
+  syncBuiltinESMExports()
+  t.after(() => {
+    mock.mock.restore()
+    syncBuiltinESMExports()
+  })
+  const report = preflight.inspectLocalSchema()
+  assert.equal(report.classification, 'empty')
+  assert.deepEqual(report.migrations, names)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][2], 'raw')
+  assert.ok(calls[0].includes('--local'))
 })

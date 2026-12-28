@@ -96,7 +96,7 @@ test('limits internal forwarding to the actual handler path, receiver and origin
 })
 
 test('checks the destination, binding, owner, method and count even in an authorized module', () => {
-  const file = 'src/lib/track.ts'
+  const file = 'src/lib/visits.ts'
   const source = `const endpoint = '/api/visits'
   function send() {
     fetch(endpoint, { method: 'POST' })

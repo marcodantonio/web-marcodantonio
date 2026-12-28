@@ -13,7 +13,7 @@ test('starts in English and retains the active copy and metadata if Italian cann
   document.documentElement.lang = 'en'
 
   try {
-    await import('../../src/lib/track')
+    await import('../../src/lib/visits')
     const { getTranslations, loadLanguage } = await import('../../src/i18n')
     const { getPrivacyHead } = await import('../../src/lib/seo')
     const copy = getTranslations('en')

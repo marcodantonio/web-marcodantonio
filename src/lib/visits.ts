@@ -1,61 +1,89 @@
-import { clickPlace, clickTarget, visitPage, visitView } from '../../worker/modules/visit-click.ts'
-import { enLabels, itLabels } from '../i18n/control-labels.ts'
-import type { Lang } from '../i18n/locales.ts'
-import { parseVisitData, type VisitData } from './visit-data.ts'
-import { visitLocale } from './visit-labels.ts'
+import { enLabels } from '@/i18n/control-labels'
+import { visitLocale } from '@/lib/visit-labels'
+import { createVisitClient } from '@/lib/visit-tracking'
+import { stableName } from '@/lib/visit-batch'
+import { clickPlace, clickTarget, linkTarget, visitPage } from '../../worker/modules/visit-click.ts'
 
-export { deviceOf, type VisitEvent } from './visit-data.ts'
+const endpoint = '/api/visits'
 
-export type Batch = Omit<VisitData<Lang>, 'language'> & { lang: Lang }
+const transport = {
+  send(body: BodyInit) {
+    return fetch(endpoint, {
+      method: 'POST',
+      body,
+      keepalive: true,
+      referrerPolicy: 'origin',
+      headers: { 'Content-Type': 'application/json' },
+    })
+  },
+  forgetVisits() {
+    return fetch(endpoint, { method: 'DELETE', keepalive: true, referrerPolicy: 'origin' })
+  },
+}
 
-/** Retain the portfolio wire format and normalize labels before they reach storage. */
-export function readBatch(body: string): Batch | null {
-  let input: unknown
+function request(_url: string, options: RequestInit) {
+  return options.method === 'DELETE' ? transport.forgetVisits() : transport.send(options.body!)
+}
 
-  try {
-    input = JSON.parse(body)
-  } catch {
+const visits = createVisitClient(request, visitLocale)
+
+/** The chapter in the middle of the window, with the project that it shows. */
+function placeNow(): string {
+  const chapters = Array.from(document.querySelectorAll<HTMLElement>('main [data-chapter]'))
+  const chapter = chapters.findLast((node) => node.getBoundingClientRect().top <= window.innerHeight / 2)
+
+  if (!chapter) {
+    return ''
+  }
+
+  const shown = Array.from(chapter.querySelectorAll("[data-part='project']")).findIndex((node) =>
+    node.matches("[data-state='active']")
+  )
+
+  const name = chapter.dataset.chapter!
+
+  return clickPlace(shown < 0 ? name : `${name}: ${enLabels.projects[shown] ?? ''}`)
+}
+
+/** Capture a public destination, an English control label or the 3D scene. */
+function nameOf(target: Element): string | null {
+  if (target.closest("[data-part='consent']")) {
     return null
   }
 
-  const batch = parseVisitData(input, {
-    ...visitLocale,
-    defaultLight: true,
-    maxPlace: 80,
-    page: visitPage,
-    open: visitPage,
-    view: visitView,
-    click: clickTarget,
-    place: clickPlace,
+  const control = target.closest('a, button')
+
+  if (control) {
+    if (control.tagName !== 'BUTTON') {
+      const href = control.getAttribute('href')
+
+      return href ? linkTarget(href) : null
+    }
+
+    const text = (control.getAttribute('aria-label') ?? control.textContent ?? '').trim()
+
+    return text ? clickTarget(stableName(text)) : null
+  }
+
+  const onScene =
+    document.documentElement.dataset.stage === 'on' &&
+    target.closest('main') &&
+    !target.closest('input, textarea, label')
+
+  return onScene ? '3D scene' : null
+}
+
+/** Start the portfolio clock only after consent. */
+export function startVisits(onConsentLost?: () => void): () => void {
+  return visits.start({
+    onConsentLost,
+    page: () => visitPage(window.location.pathname),
+    language: () => document.documentElement.lang,
+    theme: () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'),
+    placeNow,
+    nameOf,
   })
-
-  if (!batch) {
-    return null
-  }
-
-  const { language, ...fields } = batch
-
-  return { ...fields, lang: language }
 }
 
-/** Match only controls, without fetching a second page catalog on the first click. */
-function pairTexts(from: unknown, to: unknown, pairs: Map<string, string>) {
-  if (typeof from === 'string') {
-    pairs.set(from, to as string)
-  } else {
-    Object.entries(from as object).forEach(([key, value]) =>
-      pairTexts(value, (to as Record<string, unknown>)[key], pairs)
-    )
-  }
-
-  return pairs
-}
-
-let english: Map<string, string> | undefined
-
-/** The English name of a control, so a button counts once and not once for each language. */
-export function stableName(text: string): string {
-  english ??= pairTexts(itLabels, enLabels, new Map())
-
-  return english.get(text) ?? text
-}
+/** Request removal after any in-flight sends have completed. */
+export const forgetVisits = visits.forget

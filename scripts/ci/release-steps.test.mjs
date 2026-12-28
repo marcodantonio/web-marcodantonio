@@ -99,3 +99,71 @@ test('a staged release preserves recovery, provisioning, migration and probe ord
     assert.deepEqual(failing.calls, order.slice(0, index + 1))
   }
 })
+
+test('invalid optional hooks cannot fail after preparation or migration has started', () => {
+  for (const name of ['validate', 'prepare', 'preflight', 'verify']) {
+    const actions = observe()
+    actions[name] = 'invalid'
+    assert.throws(() => releaseSteps(production, actions, false), /release action/u)
+    assert.deepEqual(actions.calls, [])
+  }
+})
+
+test('the release plan preserves the site timeout and refuses invalid budgets before any work', () => {
+  const actions = observe()
+  actions.runCf = (_args, options) => actions.calls.push(options.timeoutMs)
+  actions.timeoutMs = 12 * 60_000
+  run(production, actions, false)
+  assert.ok(actions.calls.includes(720_000))
+
+  for (const timeoutMs of [0, -1, 299_999, 300_000.1, '720000', Number.NaN, Infinity, null]) {
+    assert.throws(() => releaseSteps(production, { ...actions, timeoutMs }, false), /timeout/u)
+  }
+})
+
+test('the executor waits for asynchronous operations and stops at the first rejection', async () => {
+  const { executeSteps } = await import('./publish.mjs')
+  const seen = []
+  const failure = new Error('schema drift')
+  await assert.rejects(
+    executeSteps([
+      () => seen.push('preflight'),
+      async () => {
+        await Promise.resolve()
+        seen.push('migrate')
+      },
+      () => {
+        seen.push('verify')
+        throw failure
+      },
+      () => seen.push('deploy'),
+    ]),
+    failure
+  )
+  assert.deepEqual(seen, ['preflight', 'migrate', 'verify'])
+})
+
+test('a synchronous failure aborts immediately, including tagged deployments', async () => {
+  const { executeSteps } = await import('./publish.mjs')
+  const actions = observe('bookmark')
+  assert.throws(() => executeSteps(releaseSteps(staged, actions, true)), /Failure at bookmark/u)
+  assert.deepEqual(actions.calls, ['bookmark'])
+})
+
+test('the site executor refuses caller-supplied tags and waits for validation before preflight', async () => {
+  const { executeRelease } = await import('./publish.mjs')
+  const { targets } = await import('./d1-bindings.mjs')
+  const actions = observe()
+  const tagged = Object.hasOwn(targets, 'staging')
+  const site = tagged ? () => ({ mode: 'production', tree, actions }) : actions
+  assert.throws(() => executeRelease({ ...production, mode: 'other', tree }, site), /tag/u)
+  assert.deepEqual(actions.calls, [])
+  actions.validate = async () => {
+    await Promise.resolve()
+    actions.calls.push('validated')
+    throw new Error('invalid configuration')
+  }
+
+  await assert.rejects(executeRelease(production, site), /invalid configuration/u)
+  assert.deepEqual(actions.calls, ['validated'])
+})

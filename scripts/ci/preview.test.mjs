@@ -21,7 +21,7 @@ test('Playwright previews the existing Worker bundle without development state o
 })
 
 test('preview rejects invalid ports before starting Vite', () => {
-  for (const raw of ['80', '', '0', 'NaN', '8787 --host', '2.1', '65536']) {
+  for (const raw of ['80', '', '0', 'NaN', '8787 --host', '2.1', '65536', '8e3', '0x2222', '08790', ' 8790']) {
     assert.throws(() => previewConfig(raw), /E2E_PORT/u)
   }
 })

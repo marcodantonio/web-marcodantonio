@@ -39,8 +39,8 @@ test('tracks the first Italian click without English and applies only the latest
   let stop: (() => void) | undefined
 
   try {
-    const { startTracking } = await import('../../src/lib/track')
-    const { stableName } = await import('../../src/lib/visits')
+    const { startVisits } = await import('../../src/lib/visits')
+    const { stableName } = await import('../../src/lib/visit-batch')
     const { places } = await import('../../src/lib/visit-labels')
     const { default: LanguageProvider, useLanguage } = await import('../../src/contexts/language-context')
     const { default: NavigationProvider } = await import('../../src/contexts/navigation-context')
@@ -59,7 +59,7 @@ test('tracks the first Italian click without English and applies only the latest
     await act(async () => root.render(createElement(NavigationProvider, { path: '/', page: Label, children })))
     expect(island.textContent).toBe('Invia messaggio')
     const button = island.querySelector('button')!
-    stop = startTracking()
+    stop = startVisits()
     button.click()
     expect(stableName(getTranslations('it').ask.chips[3] ?? '')).toBe('Is he available?')
     expect(places.has('projects: AI agents')).toBe(true)

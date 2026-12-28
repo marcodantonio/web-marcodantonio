@@ -4,6 +4,7 @@ import {
   bindingLimitResponse,
   consumeBinding,
   decideBinding,
+  decideRateLimit,
   decideRateWindow,
   rateLimitAllows,
   rateLimitKey,
@@ -148,4 +149,36 @@ test('missing retry details never produce a delay', () => {
   for (const value of [undefined, null, false, 1, '12', {}]) {
     expect(readRateLimitRetry(value)).toBeUndefined()
   }
+})
+
+test('native and durable quotas separate explicit denials from unavailable counters', () => {
+  expect(decideRateLimit(true, 90)).toEqual({ allowed: true })
+  expect(decideRateLimit(false, 90)).toEqual({ allowed: false, status: 429, retryAfterSeconds: 90 })
+
+  for (const result of [null, undefined, 'false', 0]) {
+    expect(decideRateLimit(result, 90)).toEqual({ allowed: false, status: 503 })
+  }
+
+  for (const interval of [0, -1, 0.5, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(decideRateLimit(false, interval)).toEqual({ allowed: false, status: 503 })
+  }
+})
+
+test('an invalid counter cannot grant even the first request of a new window', () => {
+  for (const invalid of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(() => rateLimitAllows({ attempt: invalid, limit: 1 })).toThrow(RangeError)
+    expect(() => decideRateWindow(undefined, 0, invalid, 1000)).toThrow(RangeError)
+  }
+
+  expect(() => decideRateWindow({ count: -1, expiresAt: 2000 }, 1000, 3, 3000)).toThrow(RangeError)
+})
+
+test('a denial without a delay clears a stale retry hint without changing the site error', async () => {
+  const response = rateLimitResponse({ status: 429 }, (status) =>
+    Response.json({ error: 'limited' }, { status, headers: { 'Retry-After': '60' } })
+  )
+  expect(response.status).toBe(429)
+  expect(response.headers.has('Retry-After')).toBe(false)
+  expect(response.headers.get('Cache-Control')).toBe('no-store')
+  expect(await response.json()).toEqual({ error: 'limited' })
 })

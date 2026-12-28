@@ -4,7 +4,7 @@ import type { Action } from '../features/explore/lib/engine.ts'
 import type { MissionId } from '../features/explore/lib/missions.ts'
 import type { Game } from '../features/explore/lib/scores.ts'
 import type { PlaceId } from '../features/explore/lib/world.ts'
-import { createCatalog, createDeferredCatalog } from './catalog.ts'
+import { prepareCatalog } from './catalog.ts'
 import { locale, type Lang } from './locales.ts'
 
 export { isLang, locale, type Lang } from './locales.ts'
@@ -134,23 +134,18 @@ const loaders = {
   },
 }
 
-// Workers and standalone callers can read either language. Copy only the dictionary they use.
-async function standaloneCatalog() {
-  const [it, en] = await Promise.all([loaders.it(), loaders.en()])
-  const read = createCatalog<Lang, PageCatalog>({ it, en })
-
-  return { read, load: async (lang: Lang) => read(lang) }
-}
-
 const island = typeof document !== 'undefined' && document.querySelector('astro-island') !== null
-const catalog = island ? createDeferredCatalog<Lang, PageCatalog>(loaders) : await standaloneCatalog()
+const catalog = await prepareCatalog<Lang, PageCatalog>(
+  loaders,
+  island ? [locale.resolve(document.documentElement.lang)] : undefined
+)
 
-if (island) {
-  await catalog.load(locale.resolve(document.documentElement.lang))
+/** Prepare the next language and its head metadata together before switching. */
+export async function loadLanguage(lang: Lang): Promise<Copy> {
+  const page = await catalog.load(lang)
+
+  return page.copy
 }
-
-/** Prepare the next language before changing copy or head metadata. */
-export const loadLanguage = catalog.load
 
 /** Bind the page copy to the language of this render. */
 export const getTranslations = (lang: Lang): Copy => catalog.read(lang).copy

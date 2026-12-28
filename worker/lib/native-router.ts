@@ -1,3 +1,4 @@
+import { dispatchRoutes } from './native-router-core.ts'
 import { routeMethod } from './route-path.ts'
 
 type Result<T> = T | Promise<T>
@@ -39,27 +40,29 @@ export function createRouter<Bindings>(
       policy.head === 'implicit' ? routeMethod(request.method, () => Object.hasOwn(methods, 'HEAD')) : request.method
     const handler = own(methods, method) ?? own(methods, 'ALL')
 
-    if (!handler) {
-      return policy.methodMismatch === 'not-found'
-        ? null
-        : new Response(null, { status: 405, headers: { Allow: Object.keys(methods).join(', ') } })
-    }
-
     // Quotas use the effective method. Handlers still receive the original request and unread body.
-    const limited = await policy.beforeHandler?.(request, env, url, method)
+    if (handler) {
+      const limited = await policy.beforeHandler?.(request, env, url, method)
 
-    if (limited) {
-      return limited
-    }
-
-    try {
-      return await handler(request, env, url)
-    } catch (error) {
-      if (!policy.onHandlerError) {
-        throw error
+      if (limited) {
+        return limited
       }
-
-      return policy.onHandlerError(error, url)
     }
+
+    return dispatchRoutes<Handler<Bindings>, Response | null>(
+      handler ? [handler] : [],
+      (endpoint) => endpoint(request, env, url),
+      () =>
+        policy.methodMismatch === 'not-found'
+          ? null
+          : new Response(null, { status: 405, headers: { Allow: Object.keys(methods).join(', ') } }),
+      (error, endpoint) => {
+        if (!endpoint || !policy.onHandlerError) {
+          throw error
+        }
+
+        return policy.onHandlerError(error, url)
+      }
+    )
   }
 }

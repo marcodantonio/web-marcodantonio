@@ -85,9 +85,9 @@ export default function LanguageProvider({ children, initialLang }: LanguageProv
       // On a failed download keep the current page intact and allow a retry.
       void loadLanguage(next)
         .catch(() => null)
-        .then((page) => {
-          if (page && request === pending.current) {
-            decodeChange(commit, JSON.stringify(t), JSON.stringify(page.copy))
+        .then((copy) => {
+          if (copy && request === pending.current) {
+            decodeChange(commit, JSON.stringify(t), JSON.stringify(copy))
           }
         })
     },

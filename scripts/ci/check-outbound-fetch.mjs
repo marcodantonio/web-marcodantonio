@@ -9,8 +9,8 @@ import { approvedSiteverifyBuilder, approvedSiteverifyRequest } from './outbound
 
 /** @type {Map<string, Transport>} */
 const transports = new Map([
-  ['src/lib/track.ts:send', route('POST', '/api/visits')],
-  ['src/lib/track.ts:forgetVisits', route('DELETE', '/api/visits')],
+  ['src/lib/visits.ts:send', route('POST', '/api/visits')],
+  ['src/lib/visits.ts:forgetVisits', route('DELETE', '/api/visits')],
   ['src/features/home/ask.tsx:request', route('POST', '/api/personai')],
   ['src/features/home/contact.tsx:deliver', route('POST', '/api/contact')],
   ['src/features/explore/lib/engine.ts:loadWorld', route('GET', '/explore/world.bin')],

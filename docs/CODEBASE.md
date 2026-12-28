@@ -6,7 +6,7 @@ Run the development server and its mailbox with `npm run dev`. The development i
 
 Node loads `src/site.ts` through the Astro config before Vite provides
 `import.meta.env`. Keep that import usable in plain Node.
-The visit client orders requests. Its adapter in `src/lib/track.ts` fixes the
+The visit client orders requests. Its adapter in `src/lib/visits.ts` fixes the
 destination and HTTP method for each operation so the outbound audit can check both.
 
 `scripts/ci/web-checks.mjs` dispatches the local checks. Full runs require

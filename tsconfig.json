@@ -5,6 +5,10 @@
     "types": [],
     "jsx": "react-jsx",
     "jsxImportSource": "react",
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "moduleDetection": "force",
+    "noUncheckedSideEffectImports": true
   }
 }

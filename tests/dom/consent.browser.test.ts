@@ -235,3 +235,48 @@ it('can observe a withdrawal on focus when Cookie Store access is denied', () =>
     }
   }
 })
+
+it('ignores consent callbacks retained by a tracker after the page was disposed', () => {
+  const stop = vi.fn()
+  const start = vi.fn<(lost: () => void) => () => void>(() => stop)
+  const controller = watchVisitConsent(start, async () => undefined, vi.fn())
+
+  try {
+    controller.choose('yes')
+    const lost = start.mock.calls[0]![0]
+    controller.dispose()
+    lost()
+    window.dispatchEvent(new Event('focus'))
+    expect(stop).toHaveBeenCalledOnce()
+    expect(start).toHaveBeenCalledOnce()
+    expect(controller.refresh()).toBe('yes')
+    expect(start).toHaveBeenCalledTimes(2)
+    clearChoice()
+    lost()
+    expect(stop).toHaveBeenCalledOnce()
+    controller.refresh()
+    expect(stop).toHaveBeenCalledTimes(2)
+  } finally {
+    controller.dispose()
+  }
+})
+
+it('rechecks consent when the active tracker reports a lost cookie', () => {
+  const stop = vi.fn()
+  const start = vi.fn<(lost: () => void) => () => void>(() => stop)
+  const changed = vi.fn()
+  const forget = vi.fn(async () => undefined)
+  const controller = watchVisitConsent(start, forget, changed)
+
+  try {
+    controller.choose('yes')
+    const lost = start.mock.calls[0]![0]
+    clearChoice()
+    lost()
+    expect(stop).toHaveBeenCalledOnce()
+    expect(changed.mock.calls).toEqual([['yes'], [undefined]])
+    expect(forget).not.toHaveBeenCalled()
+  } finally {
+    controller.dispose()
+  }
+})

@@ -2,7 +2,13 @@ type Counter = { attempt: number; limit: number }
 type Binding = { limit(options: { key: string }): Promise<{ success: boolean }> }
 
 /** The attempt number includes the current request, even before a counter is persisted. */
-export const rateLimitAllows = ({ attempt, limit }: Counter) => attempt <= limit
+export function rateLimitAllows({ attempt, limit }: Counter) {
+  if (!Number.isSafeInteger(attempt) || attempt < 1 || !Number.isSafeInteger(limit) || limit < 1) {
+    throw new RangeError('Invalid rate limit counter')
+  }
+
+  return attempt <= limit
+}
 
 /** Keep opaque keys and IPv6 addresses intact. Missing subjects share one bucket per scope. */
 export function rateLimitKey(subject: string | null | undefined, scope?: string) {
@@ -15,18 +21,27 @@ export function rateLimitKey(subject: string | null | undefined, scope?: string)
 export const consumeBinding = async (binding: Binding, key: string) =>
   (await binding.limit({ key: rateLimitKey(key) })).success
 
-type BindingDecision =
+export type RateLimitDecision =
   { allowed: true } | { allowed: false; status: 429; retryAfterSeconds: number } | { allowed: false; status: 503 }
 
-/** All native bindings use one-minute periods and report only success. */
-export async function decideBinding(binding: Binding, key: string): Promise<BindingDecision> {
-  const allowed = await consumeBinding(binding, key).catch(() => null)
-
+/** Only an explicit refusal with a usable window establishes quota exhaustion. */
+export function decideRateLimit(allowed: unknown, retryAfterSeconds: number): RateLimitDecision {
   if (allowed === true) {
     return { allowed: true }
   }
 
-  return allowed === false ? { allowed: false, status: 429, retryAfterSeconds: 60 } : { allowed: false, status: 503 }
+  if (allowed === false && readRateLimitRetry({ retryAfterSeconds }) !== undefined) {
+    return { allowed: false, status: 429, retryAfterSeconds }
+  }
+
+  return { allowed: false, status: 503 }
+}
+
+/** All native bindings use one-minute periods and report only success. */
+export async function decideBinding(binding: Binding, key: string): Promise<RateLimitDecision> {
+  const allowed = await consumeBinding(binding, key).catch(() => null)
+
+  return decideRateLimit(allowed, 60)
 }
 
 /** Only a positive whole number of seconds can become a Retry-After header. */
@@ -76,7 +91,9 @@ export function rateWindowRetryAfter(record: RateWindow, now: number) {
 /** Only accepted requests advance a local counter. The caller chooses the next deadline. */
 export function decideRateWindow(current: RateWindow | undefined, now: number, limit: number, nextExpiry: number) {
   if (!current || current.expiresAt <= now) {
-    return { allowed: true, reset: true, record: { count: 1, expiresAt: nextExpiry } }
+    const allowed = rateLimitAllows({ attempt: 1, limit })
+
+    return { allowed, reset: true, record: { count: 1, expiresAt: nextExpiry } }
   }
 
   const attempt = current.count + 1

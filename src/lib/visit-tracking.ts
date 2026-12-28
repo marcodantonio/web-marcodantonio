@@ -1,4 +1,4 @@
-import { visitSource } from '../../worker/modules/visit-source.ts'
+import { visitAdapter, type VisitAdapter } from './visit-adapter.ts'
 import { readChoice } from './consent-policy.ts'
 import { markVisitRemoval, visitCookies, visitRemovalPending } from './consent-state.ts'
 import {
@@ -236,54 +236,18 @@ function runClock(
 }
 
 type VisitRequest = (url: string, options: RequestInit) => Promise<Response>
-type SiteVisits = Pick<VisitTracking, 'placeNow' | 'nameOf' | 'onConsentLost'> & {
+type SiteVisits = VisitAdapter & {
   request: VisitRequest
-  page: () => string
   languageKey: 'language' | 'lang'
   languages?: readonly string[]
-  language: () => string
-  theme: () => 'dark' | 'light'
-  canSend?: () => boolean
-  previousPage?: () => string | undefined
-  onDispatch?: (events: readonly VisitWireEvent[]) => void
 }
 
 const endpoint = '/api/visits'
 const options = { keepalive: true, referrerPolicy: 'origin' } as const
 
-function sourceNow() {
-  const { hostname, search } = window.location
-  const campaign = new URLSearchParams(search).get('utm_source')
-
-  if (campaign) {
-    return visitSource(campaign)
-  }
-
-  const referrer = document.referrer
-
-  if (!referrer) {
-    return ''
-  }
-
-  try {
-    const from = new URL(referrer).hostname
-
-    return from === hostname ? '' : visitSource(from)
-  } catch {
-    return 'other'
-  }
-}
-
 /** Capture public dimensions together, then recheck permission and route at dispatch. */
 export function startSiteVisits(site: SiteVisits) {
-  const eligible = () => !site.canSend || site.canSend()
-  const clock = {
-    openingName: site.page,
-    sourceNow: () => (eligible() ? sourceNow() : ''),
-    placeNow: () => (eligible() ? site.placeNow() : ''),
-    nameOf: (target: Element) => (eligible() ? site.nameOf(target) : undefined),
-    onConsentLost: site.onConsentLost,
-  }
+  const { eligible, clock, language: readLanguage, theme } = visitAdapter(site)
 
   return runClock(
     clock,
@@ -292,7 +256,7 @@ export function startSiteVisits(site: SiteVisits) {
         return
       }
 
-      const language = site.language()
+      const language = readLanguage()
 
       if (site.languages && !site.languages.includes(language)) {
         return
@@ -307,7 +271,7 @@ export function startSiteVisits(site: SiteVisits) {
         return
       }
 
-      const body = JSON.stringify({ page, [site.languageKey]: language, theme: site.theme(), source, events: batch })
+      const body = JSON.stringify({ page, [site.languageKey]: language, theme: theme(), source, events: batch })
 
       return async () => {
         if (!eligible()) {
@@ -334,7 +298,7 @@ export function createVisitClient(
   { languageKey, languages }: { languageKey: SiteVisits['languageKey']; languages: readonly string[] }
 ) {
   return {
-    start(site: Omit<SiteVisits, 'request' | 'languageKey' | 'languages'>) {
+    start(site: VisitAdapter) {
       return startSiteVisits({ ...site, request, languageKey, languages })
     },
     forget: () => forgetSiteVisits(request),

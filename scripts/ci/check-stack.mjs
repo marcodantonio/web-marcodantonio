@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { isDeepStrictEqual } from 'node:util'
+import { checkStructure, projectRoots } from './web-workspace.mjs'
 
 /**
  * @typedef {Record<string, string>} Versions
@@ -152,8 +153,8 @@ export function checkWebBaseline({ name, manifest, has }) {
 
   const scripts = manifest.scripts ?? {}
 
-  if (!scripts['openapi:check']) {
-    throw new Error(name + ': missing local command openapi:check')
+  if (scripts['openapi:check'] !== 'node scripts/verify-openapi-contract.mjs') {
+    throw new Error(name + ': unexpected local command openapi:check')
   }
 
   if (!scripts['db:migrate:local']) {
@@ -290,6 +291,7 @@ export function checkWebFiles(projects) {
     'cloudflare-config',
     'release-steps',
     'check-stack',
+    'web-workspace',
     'check-tracked-secrets',
     'web-options',
     'd1-backup',
@@ -305,6 +307,25 @@ export function checkWebFiles(projects) {
   ]
   const base = compareFiles(projects, [
     '.npmrc',
+    'config/browser-server.ts',
+    'prettier.config.mjs',
+    'public/theme.js',
+    'scripts/backup.mjs',
+    'scripts/ci/deploy.mjs',
+    'scripts/ci/publish.mjs',
+    'scripts/ci/tsconfig.test.mjs',
+    'scripts/ci/web-behavior.test.mjs',
+    'src/components/ui/native-button.ts',
+    'src/lib/visit-adapter.ts',
+    'src/middleware-http.server.ts',
+    'tests/dom/theme-bootstrap.browser.test.ts',
+    'tests/middleware-http.test.ts',
+    'tests/native-button.test.ts',
+    'tests/native-router-core.test.ts',
+    'tests/safe-log.test.ts',
+    'worker/lib/native-router-core.ts',
+    'worker/lib/http-response.ts',
+    'tests/http-response.test.ts',
     'tsconfig.tooling.json',
     'playwright.config.ts',
     'src/styles/document-reset.css',
@@ -420,6 +441,12 @@ export function checkWebFiles(projects) {
   )
   const openapi = compareFiles(using('@apidevtools/swagger-parser'), [
     'scripts/ci/openapi-docs.mjs',
+    'scripts/ci/check-api-catalog.mjs',
+    'scripts/ci/check-api-catalog.test.mjs',
+    'scripts/ci/generate-api-linkset.mjs',
+    'scripts/ci/generate-api-linkset.test.mjs',
+    'scripts/ci/validate-api-linkset.mjs',
+    'scripts/verify-openapi-contract.mjs',
     'scripts/ci/openapi-docs.test.mjs',
     'scripts/ci/generate-openapi.mjs',
     'scripts/ci/api-path-parameters.test.mjs',
@@ -497,6 +524,22 @@ export function checkWebFiles(projects) {
   /** @param {string} file */
   const withFile = (file) => projects.filter((project) => project.has?.(file))
   const optional = [
+    'src/components/ui/primitive-styles.ts',
+    'src/lib/auth-flow.ts',
+    'src/lib/consent-controls.ts',
+    'tests/auth-flow.test.ts',
+    'tests/auth-equivalence.test.ts',
+    'tests/crypto-base64url.test.ts',
+    'tests/crypto-hex.test.ts',
+    'tests/dom/button-slot.browser.test.ts',
+    'tests/dom/consent-controls.browser.test.ts',
+    'tests/dom/icons.browser.test.ts',
+    'tests/e2e/primitive-contract.css',
+    'tests/native-select.test.ts',
+    'tests/session-lifecycle.test.ts',
+    'worker/lib/crypto-base64url.ts',
+    'worker/lib/crypto-hex.ts',
+    'worker/lib/session-lifecycle.ts',
     'tests/theme-bootstrap.test.ts',
     'scripts/ci/dev-worker-inbox.test.mjs',
     'src/lib/login-state.ts',
@@ -510,8 +553,6 @@ export function checkWebFiles(projects) {
     'tests/jwt-hmac.test.ts',
     'src/lib/toast-feedback.ts',
     'tests/toast-feedback.test.ts',
-    'scripts/ci/generate-api-linkset.mjs',
-    'scripts/ci/generate-api-linkset.test.mjs',
     'src/lib/inline-feedback.ts',
     'tests/inline-feedback.test.ts',
     'worker/lib/base64url-bytes.ts',
@@ -563,19 +604,12 @@ export function checkWebFiles(projects) {
     'src/lib/turnstile-script.ts',
     'src/lib/webauthn-support.ts',
   ].reduce((count, file) => count + compareFiles(withFile(file), [file]), 0)
-  const shield = compareFiles(
-    using('@apidevtools/swagger-parser').filter((project) => !project.has?.('scripts/ci/generate-api-linkset.mjs')),
-    ['scripts/ci/check-api-catalog.mjs', 'scripts/ci/check-api-catalog.test.mjs']
-  )
   const publishing = compareFiles(withFile('scripts/cf.mjs'), [
     'src/lib/api-catalog.ts',
     'worker/lib/native-router.ts',
     'tests/native-router.test.ts',
     'tests/bounded-input.test.ts',
-    'tests/http-response.test.ts',
     'worker/lib/bounded-input.ts',
-    'worker/lib/http-response.ts',
-    'scripts/ci/publish.mjs',
     'scripts/cf.mjs',
     'scripts/ci/database.test.mjs',
     'scripts/ci/check-public.mjs',
@@ -598,14 +632,15 @@ export function checkWebFiles(projects) {
     ]
   )
 
-  return base + astro + baseline + openapi + shield + ui + optional + publishing + statistics
+  return base + astro + baseline + openapi + ui + optional + publishing + statistics
 }
 
 if (import.meta.main) {
-  const projects = [process.cwd(), ...process.argv.slice(2)].map(loadProject)
+  const projects = projectRoots(process.cwd(), process.argv.slice(2)).map(loadProject)
 
   for (const project of projects) {
     checkWebBaseline(project)
+    checkStructure(project)
   }
 
   const count = checkStacks(projects)

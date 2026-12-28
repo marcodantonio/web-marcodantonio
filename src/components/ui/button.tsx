@@ -1,19 +1,14 @@
 import type { ComponentProps } from 'react'
+import { nativeButton } from './native-button'
 
-type ButtonProps = Omit<ComponentProps<'button'>, 'className' | 'style'> & {
+/** Native form actions and optional pending state. */
+export type ButtonProps = Omit<ComponentProps<'button'>, 'className' | 'style'> & {
   loading?: boolean
 }
 
 /** Preserve the accessible name and block native activation while a request is pending. */
-export function Button({ type = 'button', loading, disabled, 'aria-busy': busy, ...props }: ButtonProps) {
-  return (
-    <button
-      data-part="action"
-      data-native-button=""
-      {...props}
-      type={type}
-      disabled={loading || disabled}
-      aria-busy={loading || busy}
-    />
-  )
+export function Button({ loading, ...props }: ButtonProps) {
+  const native = nativeButton({ ...props, loading })
+
+  return <button data-part="action" {...props} {...native} />
 }

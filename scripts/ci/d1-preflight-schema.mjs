@@ -1,12 +1,8 @@
 import { hash } from 'node:crypto'
-import { readdirSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { assertDatabaseIntegrity, readSqlFile, restrictSql } from './d1-restore.mjs'
+import { loadMigrationBaseline } from './d1-restore.mjs'
 import { sqliteIdentifier, validateCatalog } from './d1-preflight-core.mjs'
 import { sqlTokens } from './d1-sql-tokens.mjs'
-
-const migrations = resolve(import.meta.dirname, '../../migrations')
 
 /** Same ordered projection for the local baseline and the remote catalog. */
 export const schemaQuery = 'SELECT type, name, sql FROM sqlite_master ORDER BY type, name'
@@ -47,21 +43,10 @@ export function snapshot(rows) {
 
 /** Replay only regular local migration files, in the same order as the ledger. */
 export function baseline() {
-  const names = readdirSync(migrations)
-    .filter((name) => name.endsWith('.sql'))
-    .sort()
   const db = new DatabaseSync(':memory:', { allowExtension: false, defensive: true })
 
   try {
-    restrictSql(db)
-    const digests = names.map((name) => {
-      const { bytes, sql } = readSqlFile(resolve(migrations, name))
-      db.exec(sql)
-
-      return hash('sha256', bytes)
-    })
-    assertDatabaseIntegrity(db)
-
+    const { names, digest } = loadMigrationBaseline(db)
     const schema = snapshot(
       db
         .prepare(schemaQuery)
@@ -72,8 +57,6 @@ export function baseline() {
     if (!schema.tableCount || schema.ledger) {
       throw new Error('Invalid migration baseline')
     }
-
-    const digest = digests.length === 1 ? digests[0] : hash('sha256', JSON.stringify({ names, digests }))
 
     return { names, digest, application: schema.application }
   } finally {
