@@ -69,6 +69,7 @@ test('checks the bindings used by the published Worker', () => {
     { EMAIL: undefined },
     { EMAIL: { ...worker.env.EMAIL, allowedSenderAddresses: ['other@example.test'] } },
     { EMAIL: { ...worker.env.EMAIL, destinationAddress: 'other@example.test' } },
+    { RESEND_API_KEY: { type: 'secret' } },
     { CONTACT_FROM_EMAIL: { type: 'text', value: 'contact@marcodantonio.it' } },
     { MAIL_INBOX_DEV: { type: 'text', value: '1' } },
     { PUBLIC_RATE_LIMIT: undefined },

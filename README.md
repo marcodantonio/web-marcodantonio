@@ -205,7 +205,7 @@ A rollback does not undo migrations.
 ## Local email and D1 inspection
 
 The contact form and Cloudflare EMAIL restrictions share the fixed sender and recipient from `src/site-identity.ts`. Both addresses use the canonical hostname, independent of request headers. The visitor's address is only used for replies. Remove obsolete CONTACT_FROM_EMAIL overrides from local configuration.
-Production has no plain runtime variables. TURNSTILE_SECRET_KEY verifies challenges for chat and contact. RESEND_API_KEY remains solely for rollback until recovery is confirmed. The Worker does not use it.
+Production has no plain runtime variables. TURNSTILE_SECRET_KEY verifies challenges for chat and contact. The contact form uses Cloudflare Email exclusively. The release check rejects a declared RESEND_API_KEY binding. Confirm the deployed secret names separately because Workers Builds can inherit undeclared secrets.
 MAIL_INBOX_DEV, SMTP_RELAY_URL and SMTP_RELAY_TOKEN are development-only bindings for loopback capture.
 A nonblank Cloudflare `messageId` indicates provider acceptance. Delivery is a separate step.
 

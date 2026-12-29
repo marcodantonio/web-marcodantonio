@@ -24,6 +24,7 @@ export function hasSiteBindings(worker) {
     observability.traces.persist === false &&
     env.AI?.type === 'ai' &&
     !('CONTACT_FROM_EMAIL' in env) &&
+    !('RESEND_API_KEY' in env) &&
     env.EMAIL?.type === 'send-email' &&
     env.EMAIL.allowedSenderAddresses?.length === 1 &&
     env.EMAIL.allowedSenderAddresses[0] === 'contact@marcodantonio.it' &&

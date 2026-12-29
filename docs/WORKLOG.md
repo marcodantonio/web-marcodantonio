@@ -1,5 +1,9 @@
 # Worklog
 
+## Retire the unused Resend binding
+
+Omit RESEND_API_KEY only from new versions. Keep TURNSTILE_SECRET_KEY and the restricted EMAIL binding. The last deployed version with both secrets is 0de29a33-be09-4a15-b1a9-d24da9e26970. While retained and eligible, it can serve traffic again using the [rollback procedure](../README.md#release). Cloudflare also supports [inheriting a secret from a specific version](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/). Version retention is finite and does not provide a permanent backup.
+
 ## Fixed portfolio identity
 
 Share the public name, canonical hostname and mail addresses across the site and Worker configuration. Load only the public identity module in Vite development. Reject the obsolete sender binding at release and ignore stale overrides during delivery. Keep both production secrets and the existing logging policy.
