@@ -1,4 +1,4 @@
-# web-portfolio
+# web-marcodantonio
 
 One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and color through the page. Built with Astro, React, Three.js, GSAP, Lenis and Cloudflare Workers AI.
 
@@ -130,6 +130,8 @@ To permanently delete eligible local files, repeat the command with
 
 ## Release
 
+The web-marcodantonio Worker owns Crowd. Invocation logging, persistent logs and traces are disabled. Cloudflare redacts query strings.
+
 Create a branch from `main`, push it and open a pull request to `main`. A squash merge triggers the release.
 
 - When a push includes commits, the pre-push hook runs `npm run verify:local` and passes the outgoing commits to the secret scan.
@@ -154,7 +156,7 @@ Secrets:
 - For Turnstile, replace `NAME` with `TURNSTILE_SECRET_KEY` and enter the value at the prompt.
 
   ```bash
-  npx cf workers secrets update NAME --worker web-portfolio --type secret_text
+  npx cf workers secrets update NAME --worker web-marcodantonio --type secret_text
   ```
 
 - Local values are in `.dev.vars`, which Git ignores. Copy `.dev.vars.sample` to start.
@@ -162,8 +164,8 @@ Secrets:
 Rollback:
 
 ```bash
-npx cf workers deployments list --worker web-portfolio
-npx cf workers deployments create --worker web-portfolio --strategy percentage --versions '[{"version_id":"ID","percentage":100}]'
+npx cf workers deployments list --worker web-marcodantonio
+npx cf workers deployments create --worker web-marcodantonio --strategy percentage --versions '[{"version_id":"ID","percentage":100}]'
 ```
 
 A rollback does not undo migrations.
@@ -207,9 +209,7 @@ A nonblank Cloudflare `messageId` indicates provider acceptance. Delivery is a s
 
 `npm run dev` starts the [local mailbox](http://127.0.0.1:8027) and captures up to 50 messages in memory. A simulated receipt does not confirm delivery.
 
-The combined launcher creates its own temporary credential. To run the mailbox
-and Worker separately, give both processes the same temporary RELAY_TOKEN
-in their local environment before starting `npm run mail:inbox` and
+The combined launcher creates its own temporary credential. For separate processes, set the same temporary RELAY_TOKEN in both local environments. Then start `npm run mail:inbox` and
 `npm run dev:worker:inbox`. Keep this value out of version control.
 
 `npm run d1:preflight -- --target production --env production` reads the remote database identity, schema, migration history and recovery bookmark. Run it explicitly and keep the output private. It does not apply migrations.

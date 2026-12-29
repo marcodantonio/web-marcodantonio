@@ -1,5 +1,9 @@
 # Worklog
 
+## Production Worker alignment
+
+Point deployment and Crowd at the existing web-marcodantonio Worker. Release checks reject another Crowd target and persistent observability. Preserve both remote secrets, including the unused RESEND_API_KEY for rollback.
+
 ## Portfolio browser coverage
 
 Raised the four project coverage floors to 62%. Added checks for scene rendering and cleanup, map navigation, visitor interactions, request defaults, route mounting and sender validation. The consent fixture now uses the current language field and panel markup. The timeline test checks the final opacity before running Axe.
