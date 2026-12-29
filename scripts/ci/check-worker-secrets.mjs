@@ -51,7 +51,8 @@ export async function checkWorkerSecrets() {
 
   for (const mode of modes) {
     const { worker } = typeof config === 'function' ? config({ mode, isPreview: false }) : config
-    counts[mode] = checkBindings(worker.env, required, optional)
+    const senderSecret = name === 'ameliepetrillo' && worker.env.MAIL_FROM?.type === 'secret'
+    counts[mode] = checkBindings(worker.env, required, senderSecret ? [...optional, 'MAIL_FROM'] : optional)
   }
 
   return counts
