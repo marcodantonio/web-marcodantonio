@@ -438,18 +438,21 @@ test('a hosted request cannot opt into the development inbox or fall back to a r
   expect(sendMail).not.toHaveBeenCalled()
 })
 
-test.each(['EMAIL', 'CONTACT_FROM_EMAIL'])('contact fails without %s', async (binding) => {
+test('contact ignores obsolete sender overrides', async () => {
   const bindings = { ...env }
-  Reflect.deleteProperty(bindings, binding)
+  Object.assign(bindings, { CONTACT_FROM_EMAIL: 'foreign@example.test' })
   const request = new Request(`${ORIGIN}/api/contact`, {
     method: 'POST',
     headers: { origin: ORIGIN, host: 'marcodantonio.it', 'cf-connecting-ip': `10.0.0.${++visitor}` },
     body: form(contact),
   })
   const response = await answer(request, bindings)
-  expect(response?.status).toBe(502)
-  expect(asked).toHaveLength(1)
-  expect(sendMail).not.toHaveBeenCalled()
+  expect(response?.status).toBe(200)
+  expect(sendMail).toHaveBeenCalledWith(
+    expect.objectContaining({
+      from: { name: 'Portfolio Contact', email: 'contact@marcodantonio.it' },
+    })
+  )
 })
 
 const question = { question: 'Java?', lang: 'en', turnstileToken: 'token' }

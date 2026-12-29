@@ -177,7 +177,7 @@ export function checkWebBaseline({ name, manifest, has }) {
     'audit:server-boundary:check': 'node scripts/ci/web-checks.mjs server',
     'design-system:check': 'node scripts/ci/web-checks.mjs ui',
     'cloudflare:config:check': 'node scripts/ci/check-cloudflare-config.mjs',
-    build: 'astro build',
+    build: manifest.name === 'aircheck-saas' ? 'astro build --mode verification' : 'astro build',
     stats: 'node scripts/visits-report.mjs',
     format: 'prettier --write .',
     'format:check': 'prettier --check .',

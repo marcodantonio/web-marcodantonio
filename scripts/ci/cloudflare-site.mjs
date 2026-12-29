@@ -23,10 +23,10 @@ export function hasSiteBindings(worker) {
     observability.traces?.enabled === false &&
     observability.traces.persist === false &&
     env.AI?.type === 'ai' &&
-    env.CONTACT_FROM_EMAIL?.value === 'contact@marcodantonio.it' &&
+    !('CONTACT_FROM_EMAIL' in env) &&
     env.EMAIL?.type === 'send-email' &&
     env.EMAIL.allowedSenderAddresses?.length === 1 &&
-    env.EMAIL.allowedSenderAddresses[0] === env.CONTACT_FROM_EMAIL.value &&
+    env.EMAIL.allowedSenderAddresses[0] === 'contact@marcodantonio.it' &&
     env.EMAIL.destinationAddress === 'me@marcodantonio.it' &&
     env.MAIL_INBOX_DEV === undefined &&
     env.SMTP_RELAY_URL === undefined &&

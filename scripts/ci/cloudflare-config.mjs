@@ -7,14 +7,14 @@ const localMail = ['MAIL_INBOX_DEV', 'SMTP_RELAY_URL', 'SMTP_RELAY_TOKEN']
 /**
  * Check the resolved remote Worker without contacting Cloudflare. Sites own their routing and extra bindings.
  * @param {{ name?: unknown, entrypoint?: unknown, domains?: unknown, workersDev?: unknown, previewUrls?: unknown, env?: Record<string, Binding | undefined> }} worker
- * @param {{ name: string, domains: readonly string[], binding: string }} policy
+ * @param {{ name: string, domains: readonly string[], binding: string, entrypoint?: string }} policy
  */
-export function releaseDatabase(worker, { name, domains, binding }) {
+export function releaseDatabase(worker, { name, domains, binding, entrypoint = './worker/index.ts' }) {
   const published = worker?.domains
 
   if (
     worker?.name !== name ||
-    worker.entrypoint !== './worker/index.ts' ||
+    worker.entrypoint !== entrypoint ||
     !previewsDisabled(worker) ||
     !Array.isArray(published) ||
     !domains.length ||

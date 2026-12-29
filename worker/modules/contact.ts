@@ -4,9 +4,9 @@ import { failure, json } from '../lib/http-response'
 import { logFailure } from '../lib/safe-log'
 import { rateLimitKey } from '../lib/rate-limit-decision'
 import { bindingFailure, limitFailure } from '../lib/rate-limit'
-import { localInbox, prepareMailDelivery, resolveMailSender, type InboxEnv } from './mail-contract'
+import { localInbox, prepareMailDelivery, type InboxEnv } from './mail-contract'
 import type { ErrorCode } from '@/i18n'
-import { siteProfile } from '@/site'
+import { contactSender, siteEmail } from '@/site-identity'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
 import { verifyTurnstile } from '../lib/turnstile'
 import { contactFingerprint, contactValue, validContactEmail, validContactMessage } from '@/lib/contact-form'
@@ -22,15 +22,14 @@ async function deliverContact(env: Env & InboxEnv, url: URL, fields: z.infer<typ
   const { submissionId, senderEmail, message } = fields
   const local = !import.meta.env.PROD && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
   const inbox = localInbox(env, local)
-  const from = resolveMailSender({ name: 'Portfolio Contact', email: env.CONTACT_FROM_EMAIL })
 
-  if (!from || (!inbox && typeof env.EMAIL?.send !== 'function')) {
+  if (!inbox && typeof env.EMAIL?.send !== 'function') {
     return 'failed' as const
   }
 
   const content = contactMail(senderEmail, message)
   const deliver = prepareMailDelivery(
-    { from, to: siteProfile.email, replyTo: senderEmail, ...content },
+    { from: contactSender, to: siteEmail, replyTo: senderEmail, ...content },
     { inbox, binding: env.EMAIL }
   )
   const db = env.DB

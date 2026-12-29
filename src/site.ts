@@ -1,18 +1,20 @@
 /** Facts that do not change with the language. */
 
-export const SITE_URL = 'https://marcodantonio.it'
+import { SITE_URL, siteEmail, siteName } from './site-identity.ts'
+
+export { SITE_URL }
 
 /** Resolve a path against the public site URL. */
 export const absoluteUrl = (path: string) => new URL(path, SITE_URL).toString()
 
 /** Profile details shared by the localized pages. */
 export const siteProfile = {
-  name: "Marco D'Antonio",
+  name: siteName,
   jobTitle: 'Software Developer',
   location: 'Pescara, Italy',
   focus: 'Web development, AI and infrastructure',
   availability: 'Open to opportunities',
-  email: 'me@marcodantonio.it',
+  email: siteEmail,
 }
 
 /** Use the public Turnstile test key only in Vite development mode. */
