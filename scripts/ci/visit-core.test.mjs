@@ -87,9 +87,18 @@ test('the adapter reads dimensions after consent and sends only a public opening
     assert.equal(calls[0].url, '/api/visits')
     assert.equal(calls[0].referrerPolicy, 'origin')
     assert.equal(calls[0].keepalive, true)
+    assert.equal(calls[0].headers['Content-Type'], 'application/json')
+    assert.ok(!Object.hasOwn(calls[1], 'body'))
+
+    for (const call of calls) {
+      assert.equal(call.credentials, 'same-origin')
+      assert.equal(call.mode, 'same-origin')
+      assert.equal(call.redirect, 'error')
+    }
+
     assert.deepEqual(JSON.parse(calls[0].body), {
       page: 'home',
-      lang: 'it',
+      language: 'it',
       theme: 'dark',
       source: 'launch',
       events: [{ kind: 'open', name: 'home' }],

@@ -19,7 +19,7 @@ const site = {
   href: '/privacy',
   click: '/privacy',
   place: 'home',
-  language: 'lang',
+  language: 'language',
   theme: 'dark',
 }
 
@@ -55,6 +55,7 @@ beforeEach(() => {
   language = 'it'
   applyDocumentTheme('light')
   panel.id = 'consent'
+  panel.dataset['part'] = 'consent'
   const section = document.createElement('section')
   section.dataset['chapter'] = 'home'
   main.replaceChildren(section, panel)

@@ -2,6 +2,7 @@ import cloudflare, { type Options } from '@astrojs/cloudflare'
 import type { AstroUserConfig } from 'astro'
 import { defineConfig, type fontProviders } from 'astro/config'
 import { locale } from '../src/i18n/locales.ts'
+import { developmentPort } from './local-ports.ts'
 import { fonts } from './fonts.ts'
 
 type SiteConfig = Pick<
@@ -24,6 +25,7 @@ export type SiteAstroConfig = AstroUserConfig<
 export function createAstroConfig({ vite = {}, worker, clientGroups, ...site }: SiteConfig): SiteAstroConfig {
   return defineConfig({
     ...site,
+    server: { host: 'localhost', ...site.server, port: developmentPort },
     fonts,
     prerenderConflictBehavior: 'error',
     prefetch: { prefetchAll: false, defaultStrategy: 'tap' },

@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { bindings, defineConfig, exports, triggers } from 'cf/config'
 import { hosts } from './worker/lib/hosts.ts'
-import { nativeRateLimit } from './worker/lib/rate-limit-policy.ts'
+import { nativeRateLimit } from './config/rate-limit.ts'
 
 const NAME = 'web-portfolio'
 const contactSender = 'contact@marcodantonio.it'
@@ -33,7 +33,7 @@ export default defineConfig({
       // The chat.
       AI: bindings.ai(),
       // Statistics of the visits and scores of the games.
-      VISITS: bindings.d1({ name: 'db-prod-marcodantonio', id: '9b5be4e6-4646-4caf-9866-edd6d8c27365' }),
+      DB: bindings.d1({ name: 'db-prod-marcodantonio', id: '9b5be4e6-4646-4caf-9866-edd6d8c27365' }),
       // The visitors who are on the map now. It saves nothing.
       CROWD: bindings.durableObject({ worker: NAME, exportName: 'Crowd' }),
       CONTACT_FROM_EMAIL: bindings.text(contactSender),

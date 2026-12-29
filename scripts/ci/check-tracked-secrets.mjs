@@ -35,7 +35,7 @@ const SECRET_PATTERNS = [
   },
   {
     name: 'github-personal-access-token',
-    pattern: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{30,}\b/u,
+    pattern: /\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{30,}\b/u,
   },
   {
     name: 'paypal-secret-assignment',
@@ -56,6 +56,13 @@ const SECRET_PATTERNS = [
     pattern: assignment(
       /\b(?:TURNSTILE_SECRET_KEY|SMTP_PASS(?:WORD)?|(?:SMTP_)?RELAY_TOKEN|(?:GOOGLE|APPLE|META|FACEBOOK)_(?:APP|CLIENT)_SECRET)/iu,
       /(?!\$|<)[^\s"',`<>;$(){}]{16,}/u
+    ),
+  },
+  {
+    name: 'worker-credential-assignment',
+    pattern: assignment(
+      /\b(?:JWT_SECRET|ATELIER_EDGE_SECRET|APPLE_PRIVATE_KEY|STRIPE_SECRET_KEY)/iu,
+      /(?!\$|<)[A-Za-z0-9_./+=-]{32,}/u
     ),
   },
   {

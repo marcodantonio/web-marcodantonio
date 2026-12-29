@@ -75,11 +75,14 @@ test.each(examples)('only saves the attribution for every event in batch %#', as
   const request = new Request('http://localhost/api/visits', {
     method: 'POST',
     headers: { origin: 'http://localhost', host: 'localhost', cookie: 'consent=yes' },
-    body: JSON.stringify({ page: '/', lang: 'it', theme: 'dark', source, events }),
+    body: JSON.stringify({ page: '/', language: 'it', theme: 'dark', source, events }),
   })
-  const response = await saveVisits(request, { VISITS: db } as Env)
+  const response = await saveVisits(request, { DB: db } as Env)
   expect(response.status).toBe(204)
-  expect(store.prepare('SELECT source FROM events').all()).toEqual([{ source: expected }, { source: expected }])
+  expect(store.prepare('SELECT source, lang FROM events').all()).toEqual([
+    { source: expected, lang: 'it' },
+    { source: expected, lang: 'it' },
+  ])
 })
 
 test('the report groups legacy values safely before counting distinct visits', () => {

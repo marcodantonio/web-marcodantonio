@@ -1,7 +1,7 @@
 import { logFailure } from '../lib/safe-log'
 import { bindD1 } from '../lib/d1-access.ts'
 import { CONSENT_SECONDS, readChoice } from '@/lib/consent-policy'
-import { visitContext, visitSessionSeconds } from './visit-context'
+import { visitContext, visitRows, visitSessionSeconds } from './visit-context'
 import { readBatch } from '@/lib/visit-batch'
 import { readCookie, writeCookie } from '../lib/cookies'
 import { emptyLimitFailure } from '../lib/rate-limit'
@@ -54,7 +54,7 @@ function refuse({ headers }: Request): Response | null {
 }
 
 /** Saves what a visitor saw and clicked. Without a yes in the cookie it saves nothing. */
-export async function saveVisits(request: Request, { VISITS }: Env) {
+export async function saveVisits(request: Request, { DB }: Env) {
   const { headers } = request
   const refused = refuse(request)
 
@@ -75,29 +75,12 @@ export async function saveVisits(request: Request, { VISITS }: Env) {
   const known = readCookie(headers, VISITOR_COOKIE)
   const visitor = known ?? crypto.randomUUID()
   const visit = readCookie(headers, VISIT_COOKIE) ?? crypto.randomUUID()
-  const { at, expiredBefore, device, country } = visitContext(headers)
-  const { page, lang, theme, source, events } = batch
+  const { expiredBefore, rows } = visitRows(batch, { visitor, visit }, headers)
 
   try {
-    await VISITS.batch([
-      bindD1(VISITS, 'DELETE FROM events WHERE at < ?', [expiredBefore]),
-      ...events.map(({ kind, name, place, seconds }) =>
-        VISITS.prepare(INSERT).bind(
-          at,
-          visitor,
-          visit,
-          kind,
-          name,
-          place,
-          seconds,
-          page,
-          lang,
-          theme,
-          device,
-          country,
-          source
-        )
-      ),
+    await DB.batch([
+      bindD1(DB, 'DELETE FROM events WHERE at < ?', [expiredBefore]),
+      ...rows.map((params) => bindD1(DB, INSERT, params)),
     ])
   } catch {
     logFailure('visits: save failed')
@@ -111,7 +94,7 @@ export async function saveVisits(request: Request, { VISITS }: Env) {
 }
 
 /** The visitor changed their mind: their rows and their codes go. */
-export async function forgetVisitor(request: Request, { VISITS }: Env) {
+export async function forgetVisitor(request: Request, { DB }: Env) {
   const refused = refuse(request)
 
   if (refused) {
@@ -122,7 +105,7 @@ export async function forgetVisitor(request: Request, { VISITS }: Env) {
 
   if (visitor) {
     try {
-      await bindD1(VISITS, 'DELETE FROM events WHERE visitor = ?', [visitor]).run()
+      await bindD1(DB, 'DELETE FROM events WHERE visitor = ?', [visitor]).run()
     } catch {
       // The code stays, so the next try can still find the rows.
       logFailure('visits: delete failed')

@@ -76,7 +76,7 @@ beforeAll(async () => {
     .replace(/--.*$/gm, '')
     .split(';')
     .filter((part) => part.trim())) {
-    await env.VISITS.prepare(statement).run()
+    await env.DB.prepare(statement).run()
   }
 
   globalThis.fetch = async (input, init) => {
@@ -104,7 +104,7 @@ beforeEach(async () => {
   publicLimit.mockReset().mockResolvedValue({ success: true })
   runModel.mockReset().mockResolvedValue({ response: '{"answer":"**Marco** knows Java."}' })
   // The local D1 binding is shared even when a test fails before it can revoke consent.
-  await env.VISITS.prepare('DELETE FROM events').run()
+  await env.DB.prepare('DELETE FROM events').run()
 })
 
 test('the first page sends a visitor who prefers English to the English page, and keeps the source of the visit', async () => {
@@ -595,7 +595,7 @@ const score = { game: 'dance', name: 'ABC', value: 10 }
 
 test('the statistics need a yes, keep the codes of the visitor, and go away on request', async () => {
   const body = { ...batch, source: 'cv?to=reader@example.test' }
-  const count = async () => (await env.VISITS.prepare('SELECT count(*) AS n FROM events').first<{ n: number }>())!.n
+  const count = async () => (await env.DB.prepare('SELECT count(*) AS n FROM events').first<{ n: number }>())!.n
 
   expect((await post('/api/visits', body)).status).toBe(403)
   expect((await post('/api/visits', body, { cookie: 'consent=yes; consent=no' })).status).toBe(403)
@@ -609,7 +609,7 @@ test('the statistics need a yes, keep the codes of the visitor, and go away on r
   expect(cookies[0]).toContain('Max-Age=15552000')
   expect(cookies[1]).toContain('Max-Age=1800')
   expect(await count()).toBe(1)
-  expect(await env.VISITS.prepare('SELECT source FROM events').first('source')).toBe('other')
+  expect(await env.DB.prepare('SELECT source FROM events').first('source')).toBe('other')
 
   const known = cookies.map((cookie) => cookie.split(';')[0]).join('; ')
   const again = await post('/api/visits', body, { cookie: `consent=yes; ${known}` })
@@ -651,14 +651,14 @@ test('click targets discard private URL data before storage', async () => {
   const headers = { cookie: 'consent=yes; visitor=clicks' }
   const response = await post('/api/visits', { ...batch, events }, headers)
   expect(response.status).toBe(204)
-  const { results } = await env.VISITS.prepare(
+  const { results } = await env.DB.prepare(
     "SELECT name, place FROM events WHERE visitor = 'clicks' ORDER BY rowid"
   ).all()
   expect(results).toEqual([
     ...links.map(([, name]) => ({ name, place: 'projects: AI agents' })),
     { name: 'play', place: 'other' },
   ])
-  const report = await env.VISITS.prepare(reportSql.split(';')[3]).all()
+  const report = await env.DB.prepare(reportSql.split(';')[3]).all()
   expect(report.results).toContainEqual({
     clicked: 'other',
     place: 'projects: AI agents',
@@ -683,10 +683,10 @@ test('views and opens store public categories even if the client submits raw URL
   ]
   const response = await post('/api/visits', { ...batch, page: '/en/explore?ref=private', events }, headers)
   expect(response.status).toBe(204)
-  const saved = await env.VISITS.prepare(
+  const saved = await env.DB.prepare(
     "SELECT name, place, page FROM events WHERE visitor = 'views' ORDER BY rowid"
   ).all()
-  const report = await env.VISITS.prepare(reportSql.split(';')[2]).all()
+  const report = await env.DB.prepare(reportSql.split(';')[2]).all()
   expect((await call('/api/visits', { method: 'DELETE', headers })).status).toBe(204)
   expect(saved.results).toEqual([
     { name: '/en', place: 'other', page: '/en/explore' },
@@ -713,7 +713,7 @@ test('opening statistics keep country codes but never store free-form header val
     expect(saved.status).toBe(204)
   }
 
-  const { results } = await env.VISITS.prepare(
+  const { results } = await env.DB.prepare(
     "SELECT country FROM events WHERE visitor = 'countries' ORDER BY rowid"
   ).all()
   expect((await call('/api/visits', { method: 'DELETE', headers })).status).toBe(204)
@@ -721,7 +721,7 @@ test('opening statistics keep country codes but never store free-form header val
 })
 
 test('revoking consent without a visitor ID clears the cookies without touching the database', async () => {
-  const prepare = vi.spyOn(env.VISITS, 'prepare')
+  const prepare = vi.spyOn(env.DB, 'prepare')
   onTestFinished(() => prepare.mockRestore())
   const response = await call('/api/visits', { method: 'DELETE', headers: { cookie: 'consent=no; visit=session' } })
   expect(response.status).toBe(204)
@@ -749,8 +749,8 @@ test.each([
   const offline = new Error('D1 offline')
   const operation =
     method === 'POST'
-      ? vi.spyOn(env.VISITS, 'batch').mockRejectedValueOnce(offline)
-      : vi.spyOn(env.VISITS, 'prepare').mockImplementationOnce(() => {
+      ? vi.spyOn(env.DB, 'batch').mockRejectedValueOnce(offline)
+      : vi.spyOn(env.DB, 'prepare').mockImplementationOnce(() => {
           throw offline
         })
   onTestFinished(() => operation.mockRestore())
@@ -784,7 +784,7 @@ test('the scheduled cleanup expires old events without a new visit', async () =>
   const cutoff = Date.now() - 365 * 86400000
 
   for (const at of [cutoff - 1, cutoff]) {
-    await env.VISITS.prepare(
+    await env.DB.prepare(
       "INSERT INTO events (at, visitor, visit, kind, name, place, seconds, page, lang, theme, device, country, source) VALUES (?, 'guest', 'session', 'open', 'home', '', 0, '/', 'it', 'light', 'desktop', 'IT', 'other')"
     )
       .bind(at)
@@ -792,7 +792,7 @@ test('the scheduled cleanup expires old events without a new visit', async () =>
   }
 
   await worker.scheduled(createScheduledController({ scheduledTime: cutoff + 365 * 86400000 }), env)
-  expect((await env.VISITS.prepare('SELECT at FROM events').all()).results).toEqual([{ at: cutoff }])
+  expect((await env.DB.prepare('SELECT at FROM events').all()).results).toEqual([{ at: cutoff }])
 })
 
 test('a visit expires after a year and revoking consent only erases that visitor from the report', async () => {
@@ -801,18 +801,18 @@ test('a visit expires after a year and revoking consent only erases that visitor
   const forget = (visitor: string) =>
     call('/api/visits', { method: 'DELETE', headers: { cookie: `visitor=${visitor}` } })
   const sources = async () => {
-    const { results } = await env.VISITS.prepare(reportSql.split(';')[1]).all<{ came_from: string }>()
+    const { results } = await env.DB.prepare(reportSql.split(';')[1]).all<{ came_from: string }>()
 
     return results.map((row) => row.came_from).sort()
   }
 
   expect((await record('old', 'newsletter')).status).toBe(204)
-  await env.VISITS.prepare("UPDATE events SET at = ? WHERE visitor = 'old'")
+  await env.DB.prepare("UPDATE events SET at = ? WHERE visitor = 'old'")
     .bind(Date.now() - 366 * 86_400_000)
     .run()
   expect((await record('first', 'cv?email=reader@example.test')).status).toBe(204)
   expect((await record('second', ' LinkedIn ')).status).toBe(204)
-  expect(await env.VISITS.prepare("SELECT count(*) AS n FROM events WHERE visitor = 'old'").first('n')).toBe(0)
+  expect(await env.DB.prepare("SELECT count(*) AS n FROM events WHERE visitor = 'old'").first('n')).toBe(0)
   expect(await sources()).toEqual(['linkedin', 'other'])
 
   expect((await forget('first')).status).toBe(204)

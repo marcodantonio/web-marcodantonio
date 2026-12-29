@@ -2,7 +2,7 @@ import cloudflareConfig from '../../cloudflare.config.ts'
 export { hosts as domains } from '../../worker/lib/hosts.ts'
 
 /** D1 binding on the production Worker. */
-export const binding = 'VISITS'
+export const binding = 'DB'
 /** Expected production Worker. */
 export const workerName = 'web-portfolio'
 

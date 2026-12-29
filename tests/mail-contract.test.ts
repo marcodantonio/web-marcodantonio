@@ -8,6 +8,7 @@ import {
   prepareMailDelivery,
   readMailReceipt,
   requireSimulatedReceipt,
+  resolveMailSender,
   submitCloudflareMail,
   submitMail,
 } from '../worker/modules/mail-contract'
@@ -197,6 +198,14 @@ test('preparing a cloud delivery has no side effects and keeps private intent fi
   })
 })
 
+test('cloud delivery preserves a plain reply address', async () => {
+  const message = { ...letter, from: 'sender@example.test', replyTo: 'reply@example.test' }
+  const send = vi.fn().mockResolvedValue({ messageId: 'provider-id' })
+  const deliver = prepareMailDelivery(message, { inbox: null, binding: { send } })
+  await expect(deliver()).resolves.toEqual({ action: 'complete', messageId: 'provider-id' })
+  expect(send).toHaveBeenCalledExactlyOnceWith(message)
+})
+
 test('a cloud delivery requires a usable binding before taking ownership of a message', async () => {
   const message = { ...letter, from: 'sender@example.test' }
   expect(() => prepareMailDelivery(message, { inbox: null, binding: undefined })).toThrow()
@@ -377,4 +386,87 @@ test('an unreadable provider error leaves the claim closed', async () => {
   expect(result).toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' })
   expect(await deliver()).toBe(result)
   expect(send).toHaveBeenCalledOnce()
+})
+
+test('sender configuration keeps one mailbox and its optional display name', () => {
+  expect(resolveMailSender('  Shop + Team <notice+ops@example.test>  ')).toEqual({
+    email: 'notice+ops@example.test',
+    name: 'Shop + Team',
+  })
+  expect(resolveMailSender({ email: ' sender@example.test ', name: ' Équipe ' })).toEqual({
+    email: 'sender@example.test',
+    name: 'Équipe',
+  })
+  expect(resolveMailSender('sender@example.test')).toEqual({ email: 'sender@example.test' })
+  expect(resolveMailSender({ name: 'Shop' })).toBeNull()
+})
+
+test('unsafe sender configuration fails before either transport can take ownership', () => {
+  const send = vi.fn()
+  const capture = vi.fn()
+  const inbox = { mode: 'local' as const, capture }
+
+  for (const from of [
+    ' ',
+    'sender@example.test\r\n',
+    'one@example.test,two@example.test',
+    'a..b@example.test',
+    '.a@example.test',
+    'a.@example.test',
+    'a@-example.test',
+    'a@example-.test',
+    'a@localhost',
+    'sender@example.test;victim',
+    { email: 'sender@example.test', name: '  ' },
+    { email: 'sender@example.test', name: 'Shop@other.test' },
+    'a'.repeat(65) + '@example.test',
+    'a@example..test',
+    'sender@example.test <other@example.test>',
+    { email: 'sender@example.test', name: 'Shop\nBcc: other@example.test' },
+    { email: 'sender@example.test', name: 'Other <address>' },
+    { email: 'Shop <sender@example.test>' },
+  ]) {
+    expect(resolveMailSender(from)).toBeNull()
+    expect(() => prepareMailDelivery({ ...letter, from }, { binding: { send }, inbox: null })).toThrow(
+      'Invalid mail sender'
+    )
+    expect(() => prepareMailDelivery({ ...letter, from }, { binding: undefined, inbox })).toThrow('Invalid mail sender')
+  }
+
+  expect(send).not.toHaveBeenCalled()
+  expect(capture).not.toHaveBeenCalled()
+})
+
+test('a provider error carrying acceptance evidence cannot authorize a duplicate attempt', async () => {
+  for (const evidence of [{ messageId: 'possible-delivery' }, { success: true }, { status: 'accepted' }]) {
+    const send = vi.fn().mockRejectedValue({ code: 'E_RATE_LIMIT_EXCEEDED', ...evidence })
+    const attempt = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { binding: { send }, inbox: null })
+    const uncertain = { action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }
+    expect(await Promise.all([attempt(), attempt()])).toEqual([uncertain, uncertain])
+    expect(send).toHaveBeenCalledOnce()
+  }
+})
+
+test('a failed local receipt cannot confirm simulation or fall back to Cloudflare', async () => {
+  for (const failure of [{ success: false }, { error: 'failed' }]) {
+    await expect(requireSimulatedReceipt(Response.json({ status: 'simulated', ...failure }))).rejects.toThrow(
+      'Local mail capture failed'
+    )
+  }
+})
+
+test('conflicting or unsafe provider receipts require reconciliation without a second send', async () => {
+  for (const receipt of [
+    { messageId: 'id', status: 'simulated' },
+    { messageId: 'id', success: false },
+    { messageId: 'id', error: 'failure' },
+    { messageId: 'id\r\nextra' },
+  ]) {
+    const send = vi.fn().mockResolvedValue(receipt)
+    const attempt = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { binding: { send }, inbox: null })
+    const uncertain = { action: 'reconcile', code: 'MAIL_PROVIDER_RESPONSE_INVALID' }
+    expect(await attempt()).toEqual(uncertain)
+    expect(await attempt()).toEqual(uncertain)
+    expect(send).toHaveBeenCalledOnce()
+  }
 })

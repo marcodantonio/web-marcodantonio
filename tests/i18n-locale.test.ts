@@ -28,3 +28,28 @@ test('formats dates and numbers with explicit locale and caller options', () => 
   expect(locale.date('en', date, { year: 'numeric', timeZone: 'America/New_York' })).toBe('2024')
   expect(locale.date('it', date)).toBe(new Intl.DateTimeFormat('it-IT').format(date))
 })
+
+test('orders accepted languages by positive quality, keeping the first equally preferred match', () => {
+  expect(locale.detect('it;q=0.1, en-GB;q=0.9')).toBe('en')
+  expect(locale.detect('en-US;q=0.6, it;q=0.6')).toBe('en')
+  expect(locale.detect('it;q=0.4, en')).toBe('en')
+  expect(locale.detect('en;q=bad, it;q=0.3')).toBe('it')
+  expect(locale.detect('en;q=1.1, it;q=0.8')).toBe('it')
+  expect(locale.detect('en;Q=0.000, it')).toBe('it')
+  expect(locale.detect('de;q=0.1, it;q=0.9', 'en')).toBe('it')
+  expect(locale.detect('de, it;q=0.9', 'en')).toBe('en')
+  expect(locale.detect('*, en;q=0.5')).toBe('en')
+  expect(locale.detect('en-;q=1, it')).toBe('it')
+})
+
+test('prioritizes canonical routes, stored choices, document tags and browser preferences in order', () => {
+  expect(locale.preferred({ route: 'en', stored: 'it', documentLanguage: 'it' })).toBe('en')
+  expect(locale.preferred({ route: 'en-US', stored: 'it', documentLanguage: 'en' })).toBe('it')
+  expect(locale.preferred({ stored: 'it-IT', documentLanguage: 'EN-gb', accepted: 'it' })).toBe('en')
+  expect(locale.preferred({ documentLanguage: 'xx', accepted: 'en-CA' })).toBe('en')
+  expect(locale.preferred({ documentLanguage: 'en-', accepted: 'it' })).toBe('it')
+  expect(locale.preferred({ documentLanguage: 'it-Latn-IT', accepted: 'en' })).toBe('it')
+  expect(locale.preferred({ documentLanguage: 'it-IT', accepted: 'en' })).toBe('it')
+  expect(locale.preferred({ route: 'constructor', stored: 'en-US' })).toBe('it')
+  expect(createLocale(['it', 'en'], 'en').preferred({})).toBe('en')
+})

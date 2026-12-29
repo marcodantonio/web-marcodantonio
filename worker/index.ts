@@ -5,6 +5,6 @@ import { answer } from './api'
 export { Crowd } from './modules/crowd'
 
 export default {
-  scheduled: (controller, env) => expireVisits(env.VISITS, controller.scheduledTime),
+  scheduled: (controller, env) => expireVisits(env.DB, controller.scheduledTime),
   fetch: async (request, env, context) => (await answer(request, env, context)) ?? astro.fetch(request, env, context),
 } satisfies ExportedHandler<Env>

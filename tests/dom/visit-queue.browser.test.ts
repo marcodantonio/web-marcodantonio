@@ -264,7 +264,7 @@ it('discards a blocked opening and an invalid batch without carrying either into
   await drain()
   expect(request).toHaveBeenCalledOnce()
   expect(JSON.parse(String(request.mock.calls[0]![1].body))).toMatchObject({
-    lang: 'it',
+    language: 'it',
     events: [{ kind: 'view', name: 'home', seconds: 15 }],
   })
 })
@@ -292,7 +292,7 @@ it.each([
       expect(request).toHaveBeenCalledTimes(2)
       expect(JSON.parse(String(request.mock.calls[0]![1].body))).toStrictEqual({
         page: 'home',
-        lang: 'it',
+        language: 'it',
         theme: 'light',
         source,
         events: [
@@ -335,7 +335,7 @@ it('freezes batch metadata before waiting for a lock and rechecks page eligibili
   await drain()
   expect(JSON.parse(String(request.mock.calls[0]![1].body))).toMatchObject({
     page: 'home',
-    lang: 'it',
+    language: 'it',
     theme: 'dark',
     events: [{ kind: 'open', name: 'home' }],
   })
@@ -467,7 +467,7 @@ it.each(['lang', 'language'] as const)('reads document defaults and excludes con
     stop = client.start({ page: () => 'home', nameOf })
     await drain()
     expect(JSON.parse(String(request.mock.calls[0]?.[1].body))).toMatchObject({
-      [key]: 'it',
+      language: 'it',
       page: 'home',
       theme: 'dark',
     })
@@ -488,7 +488,7 @@ it.each(['lang', 'language'] as const)('reads document defaults and excludes con
     await drain()
     expect(request).toHaveBeenCalledTimes(2)
     expect(JSON.parse(String(request.mock.calls[1]?.[1].body))).toMatchObject({
-      [key]: 'en',
+      language: 'en',
       theme: 'light',
       events: [{ kind: 'click', name: 'public action', place: 'home' }],
     })
@@ -501,4 +501,24 @@ it.each(['lang', 'language'] as const)('reads document defaults and excludes con
       root.dataset['theme'] = theme
     }
   }
+})
+
+it.each([
+  null,
+  { error: 'no_consent' },
+  { code: 'forbidden', error: 'Denied' },
+  { success: false, error: { code: 'NO_CONSENT', message: 'Denied' } },
+])('blocks later batches after a consent refusal without blocking removal', async (body) => {
+  const denied = body === null ? new Response(null, { status: 403 }) : Response.json(body, { status: 403 })
+  const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok).mockResolvedValueOnce(denied)
+  const client = createVisitClient(request, { languageKey: 'lang', languages: ['it'] })
+  stop = client.start(site)
+  await drain()
+  click()
+  vi.advanceTimersByTime(15_000)
+  await drain()
+  expect(request).toHaveBeenCalledOnce()
+  await client.forget()
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(request.mock.calls[1]?.[1].method).toBe('DELETE')
 })

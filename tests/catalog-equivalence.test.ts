@@ -18,7 +18,7 @@ it('keeps real copy fixed across concurrent, repeated and reverse-order reads', 
   const language = i18next.language
   const store = i18next.store
   const languages: readonly Language[] = locale.languages
-  expect(Object.keys(resources).sort()).toEqual([...languages].sort())
+  expect(Object.keys(resources)).toEqual(languages)
   expect([...languages].sort()).toEqual(Object.keys(expected).sort())
 
   const first = await Promise.all(

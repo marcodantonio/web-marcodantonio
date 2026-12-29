@@ -215,11 +215,14 @@ export function createDeferredCatalog<L extends string, T extends TranslationRes
 export async function prepareCatalog<L extends string, T extends TranslationResource>(
   loaders: Loaders<L, T>,
   initial?: readonly NoInfer<L>[],
-  defaults?: Record<string, string>
+  defaults?: Record<string, string> | 'source'
 ) {
-  if (initial) {
-    const catalog = createDeferredCatalog(loaders, defaults)
-    await Promise.all(initial.map(catalog.load))
+  if (initial || defaults === 'source') {
+    // Consumers with their own i18next engine install the imported object directly.
+    const catalog =
+      defaults === 'source' ? resourceStore(loaders, (_, source) => source) : createDeferredCatalog(loaders, defaults)
+    const languages = initial ?? (Object.keys(loaders) as L[])
+    await Promise.all(languages.map(catalog.load))
 
     return catalog
   }

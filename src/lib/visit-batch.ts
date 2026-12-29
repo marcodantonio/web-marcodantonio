@@ -6,9 +6,9 @@ import { visitLocale } from './visit-labels.ts'
 
 export { deviceOf, type VisitEvent } from './visit-data.ts'
 
-export type Batch = Omit<VisitData<Lang>, 'language'> & { lang: Lang }
+export type Batch = VisitData<Lang>
 
-/** Retain the portfolio wire format and normalize labels before they reach storage. */
+/** Accept legacy lang input and normalize public labels before storage. */
 export function readBatch(body: string): Batch | null {
   let input: unknown
 
@@ -29,13 +29,7 @@ export function readBatch(body: string): Batch | null {
     place: clickPlace,
   })
 
-  if (!batch) {
-    return null
-  }
-
-  const { language, ...fields } = batch
-
-  return { ...fields, lang: language }
+  return batch ?? null
 }
 
 /** Match only controls, without fetching a second page catalog on the first click. */

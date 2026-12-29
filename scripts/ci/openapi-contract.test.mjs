@@ -42,7 +42,10 @@ test('describes actual request and response media, rate limits and game constrai
   assert.equal(score.responses[204].content, undefined)
   assert.equal(paths['/api/scores'].get.parameters[0].name, 'game')
   assert.equal(components.schemas.ScoreInput.oneOf.length, 2)
-  assert.ok(components.schemas.VisitBatch.required.includes('lang'))
+  const batch = components.schemas.VisitBatch
+  assert.deepEqual(batch.anyOf, [{ required: ['language'] }, { required: ['lang'] }])
+  assert.deepEqual(batch.properties.language.enum, batch.properties.lang.enum)
+  assert.equal(batch.properties.lang.deprecated, true)
 })
 
 test('the static index rejects duplicate, dynamic, missing and additional Worker registrations', async () => {

@@ -7,7 +7,7 @@ import { reportVisits } from '../visits-report.mjs'
 
 /** @import { QueryOptions } from '../visits-report.mjs' */
 
-const database = config.worker.env.VISITS.id
+const database = config.worker.env.DB.id
 const columns = [
   ['day', 'visitors', 'visits'],
   ['came_from', 'country', 'device', 'lang', 'visits'],

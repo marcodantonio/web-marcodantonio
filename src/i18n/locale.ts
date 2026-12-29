@@ -6,29 +6,55 @@ export function createLocale<L extends keyof typeof tags>(languages: readonly L[
   const isLocale = (value: unknown): value is L => typeof value === 'string' && supported.has(value)
   const resolve = (value: unknown): L => (isLocale(value) ? value : fallback)
 
-  /** Preserve header order. Some sites choose an international language on the first unsupported range. */
+  /** Higher quality wins. The first matching range wins a tie. */
   function detect(header: string | null | undefined, firstUnsupported?: L): L {
-    if (!header) {
-      return fallback
-    }
+    let best = fallback
+    let quality = 0
 
-    for (const range of header.split(',')) {
-      if (/;\s*q\s*=\s*0(?:\.0*)?\s*$/iu.test(range)) {
+    for (const range of header?.split(',') ?? []) {
+      const match =
+        /^\s*([a-z]{1,8}(?:-[a-z0-9]{1,8})*|\*)\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/iu.exec(range)
+      const language = match?.[1]?.toLowerCase().split('-')[0]
+      const weight = Number(match?.[2] ?? 1)
+
+      if (!language || weight <= quality) {
         continue
       }
 
-      const language = range.trim().toLowerCase().split(/[;-]/u)[0]
-
       if (isLocale(language)) {
-        return language
+        best = language
+      } else if (firstUnsupported) {
+        best = language === '*' ? fallback : firstUnsupported
+      } else {
+        continue
       }
 
-      if (firstUnsupported) {
-        return language === '*' ? fallback : firstUnsupported
-      }
+      quality = weight
     }
 
-    return fallback
+    return best
+  }
+
+  /** Route and stored choices are canonical codes. The document and browser may use regional tags. */
+  function preferred(input: {
+    route?: unknown
+    stored?: unknown
+    documentLanguage?: string | null
+    accepted?: string | null
+  }): L {
+    if (isLocale(input.route)) {
+      return input.route
+    }
+
+    if (isLocale(input.stored)) {
+      return input.stored
+    }
+
+    const language = /^([a-z]{1,8})(?:-[a-z0-9]{1,8})*$/iu
+      .exec(input.documentLanguage?.trim() ?? '')?.[1]
+      ?.toLowerCase()
+
+    return isLocale(language) ? language : detect(input.accepted)
   }
 
   const tag = (language: L) => tags[language]
@@ -37,5 +63,5 @@ export function createLocale<L extends keyof typeof tags>(languages: readonly L[
   const date = (language: L, value: Date, options?: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(tag(language), options).format(value)
 
-  return { languages, fallback, isLocale, resolve, detect, tag, number, date }
+  return { languages, fallback, isLocale, resolve, detect, preferred, tag, number, date }
 }

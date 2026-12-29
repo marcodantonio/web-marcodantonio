@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { routePolicy, routeSource } from '../worker/lib/route-policy.ts'
+import { registerRoute, registerTable } from '../worker/lib/route-registration.ts'
 import {
   normalizeRouteInput,
   resolveRoute,
@@ -8,7 +9,7 @@ import {
   routingPath,
 } from '../worker/lib/route-selection'
 
-const common = { method: 'ALL', segments: ['api', '*'] }
+const common = { method: 'ALL', segments: ['api', '*'], middleware: true }
 const read = { method: 'GET', segments: ['api', ':item'] }
 const head = { method: 'HEAD', segments: ['api', 'item'] }
 const routes = [common, read, head]
@@ -27,13 +28,121 @@ test('method-free middleware and endpoints share the same segment matching', () 
 
 const strict = { head: 'explicit', methodMismatch: 'not-found' } as const
 const implicit = { head: 'implicit', methodMismatch: 'method-not-allowed' } as const
-const guard = { ...common, middleware: true }
+const guard = common
 const ordered = { kind: 'ordered', routes: [guard, read, head], separators: 'preserve', literals: 'decoded' } as const
 const exact = { kind: 'exact', routes: { '/api/item': { GET: 'read', HEAD: 'head', POST: 'write' } } } as const
 
 function request(path: string, method = 'GET') {
   return new Request('https://router.test' + path, { method })
 }
+
+test('table registration roots paths, normalizes methods and rejects ambiguous registrations', () => {
+  const table = registerTable({ 'api/item': { get: 'read', post: 'write' }, '/': { HEAD: 'probe' } })
+  expect(table).toEqual({ '/api/item': { GET: 'read', POST: 'write' }, '/': { HEAD: 'probe' } })
+  expect(() => registerTable({ '/item': { get: 1, GET: 2 } })).toThrow(/duplicate/iu)
+  expect(() => registerTable({ '/item': { get: 1 }, item: { get: 2 } })).toThrow(/duplicate/iu)
+})
+
+test('registrations preserve mount boundaries, repeated separators and root patterns', () => {
+  expect(registerRoute('get', '/', false, 'api')).toEqual({
+    method: 'GET',
+    path: '/api',
+    segments: ['api'],
+    middleware: false,
+  })
+  expect(registerRoute('post', 'items//:id', false, '/api/').segments).toEqual(['api', 'items', '', ':id'])
+  expect(registerRoute('ALL', '*', true).path).toBe('/*')
+  expect(registerRoute('GET', '/').segments).toEqual([''])
+})
+
+test.each(['first', 'ordered'] as const)('%s prefers concrete paths and verbs without dropping guards', (kind) => {
+  const literal = registerRoute('get', '/api/item')
+  const fallback = registerRoute('ALL', '/api/item')
+  const wildcard = registerRoute('GET', '/api/*')
+  const dynamic = registerRoute('GET', '/api/:id')
+  const middleware = registerRoute('ALL', '/api/*', true)
+  const routes = [middleware, wildcard, dynamic, fallback, literal]
+  const source = { ...ordered, kind, routes }
+  const result = resolveRoute(request('/%61pi/item', 'HEAD'), source, implicit)
+  expect(result.chain.map(({ route }) => route)).toEqual([middleware, literal])
+  expect(result.method).toBe('GET')
+  expect(resolveRoute(request('/api/item', 'POST'), source, implicit).endpoint?.route).toBe(fallback)
+  expect(resolveRoute(request('/api/other'), source, implicit).endpoint?.params?.get('id')).toBe('other')
+  expect(resolveRoute(request('/api/other/details'), source, implicit).endpoint?.route).toBe(wildcard)
+  const special = registerRoute('HEAD', '/api/item')
+  expect(
+    resolveRoute(request('/api/item', 'HEAD'), { ...source, routes: [...routes, special] }, implicit).endpoint?.route
+  ).toBe(special)
+  const reversed = { ...source, routes: [literal, dynamic, wildcard] }
+  expect(resolveRoute(request('/api/item'), reversed, implicit).endpoint?.route).toBe(literal)
+})
+
+test('method-free guards never become endpoints and scoped guards follow the effective verb', () => {
+  const global = { segments: ['*'] }
+  const get = registerRoute('GET', '/api/*', true)
+  const post = registerRoute('POST', '/api/*', true)
+  const source = { ...ordered, routes: [global, get, post, read] }
+  const result = resolveRoute(request('/api/one', 'HEAD'), source, implicit)
+  expect(result.chain.map(({ route }) => route)).toEqual([global, get, read])
+  expect(result.endpoint?.route).toBe(read)
+  expect(resolveRoute(request('/unknown'), source, implicit).failure).toEqual({ status: 404 })
+})
+
+test('a completed mount takes precedence over its trailing wildcard in either order', () => {
+  const root = registerRoute('GET', '/api')
+  const tree = registerRoute('GET', '/api/*')
+
+  for (const routes of [
+    [tree, root],
+    [root, tree],
+  ]) {
+    expect(resolveRoute(request('/api'), { ...ordered, routes }, implicit).endpoint?.route).toBe(root)
+  }
+})
+
+test('a reserved literal cannot be written through a broad parameter or a page fallback', () => {
+  const routes = [registerRoute('POST', '/api/:id'), registerRoute('GET', '*'), registerRoute('GET', '/api/me')]
+  expect(resolveRoute(request('/api/me', 'POST'), { ...ordered, routes }, implicit).failure).toEqual({
+    status: 405,
+    allow: 'GET, HEAD',
+  })
+})
+
+test.each(['first', 'ordered'] as const)('%s keeps GET when HEAD specializes a parameter', (kind) => {
+  const write = registerRoute('POST', '/api/:item')
+  const fallback = registerRoute('ALL', '/api/:item')
+
+  for (const entries of [
+    [guard, head, read, write, fallback],
+    [guard, fallback, write, read, head],
+  ]) {
+    const source = { ...ordered, kind, routes: entries }
+    const get = resolveRoute(request('/api/item'), source, implicit)
+    expect(get.chain.map(({ route }) => route)).toEqual([guard, read])
+    expect(get.endpoint?.params?.get('item')).toBe('item')
+    expect(resolveRoute(request('/api/item', 'HEAD'), source, implicit).endpoint?.route).toBe(head)
+
+    for (const method of ['POST', 'DELETE']) {
+      expect(resolveRoute(request('/api/item', method), source, implicit).failure).toEqual({
+        status: 405,
+        allow: 'GET, HEAD',
+      })
+    }
+  }
+})
+
+test('a HEAD-only endpoint does not expose a page fallback or skip a more specific write route', () => {
+  const page = registerRoute('GET', '*')
+  const write = registerRoute('POST', '/api/:item')
+  const tree = registerRoute('GET', '/api/*')
+
+  for (const entries of [[page, head], [tree, write, head], [head]]) {
+    expect(resolveRoute(request('/api/item'), { ...ordered, routes: entries }, implicit).failure).toEqual({
+      status: 405,
+      allow: 'HEAD',
+    })
+  }
+})
 
 test('explicit HEAD is path specific and guards stay in registration order', () => {
   const special = resolveRoute(request('/%61pi/item?q=other', 'HEAD'), ordered, implicit)
@@ -83,7 +192,8 @@ test('ordered routes preserve all matching handlers and compute Allow from endpo
   expect(resolveRoute(input, source, implicit).failure).toEqual({ status: 405, allow: 'GET, HEAD' })
   expect(resolveRoute(input, source, strict).failure).toEqual({ status: 404 })
   expect(resolveRoute(request('/api/item'), source, strict).chain).toHaveLength(3)
-  expect(resolveRoute(request('/api/item'), { ...ordered, routes: [common] }, strict).endpoint?.route).toBe(common)
+  const fallback = { ...common, middleware: false }
+  expect(resolveRoute(request('/api/item'), { ...ordered, routes: [fallback] }, strict).endpoint?.route).toBe(fallback)
 })
 
 test('exact routes distinguish a missing path from a method mismatch without leaking prototype methods', () => {

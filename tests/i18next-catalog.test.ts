@@ -1,6 +1,7 @@
 import { createInstance } from 'i18next'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import {
+  bindTranslations,
   createCatalog,
   createCatalogInstaller,
   createCatalogLoader,
@@ -389,4 +390,27 @@ it('expands the same defaults in deferred and server catalogs without sharing re
   expect(() => client.read('en')).toThrow(RangeError)
   expect((await client.load('en')).translation.title).toBe('Hello Ada')
   expect(server.read('it').translation.title).toBe('Ciao Lin')
+})
+
+it('shares original module identities on demand and keeps copied and interpolated catalogs isolated', async () => {
+  const translation = { title: 'Hello {name}' }
+  const en = vi.fn(async () => ({ translation }))
+  const loaders = { it: async () => ({ translation: { title: 'Ciao' } }), en }
+  const client = bindTranslations(await prepareCatalog(loaders, [], 'source'))
+  expect(en).not.toHaveBeenCalled()
+  expect(() => client.getTranslations('en')).toThrow(RangeError)
+  const copy = client.loadLanguage('en')
+  const bundle = client.loadLanguageResources('en')
+  expect(await copy).toBe(translation)
+  expect((await bundle).translation).toBe(translation)
+  expect(client.getTranslations('en')).toBe(translation)
+  expect(en).toHaveBeenCalledOnce()
+
+  const server = bindTranslations(await prepareCatalog(loaders, undefined, 'source'))
+  expect(server.getTranslations('en')).toBe(translation)
+  const isolated = bindTranslations(await prepareCatalog(loaders))
+  expect(isolated.getTranslations('en')).not.toBe(translation)
+  const expanded = bindTranslations(await prepareCatalog(loaders, ['en'], { name: 'Ada' }))
+  expect(expanded.getTranslations('en').title).toBe('Hello Ada')
+  expect(translation.title).toBe('Hello {name}')
 })

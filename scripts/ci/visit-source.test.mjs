@@ -18,12 +18,12 @@ if (import.meta.main && process.argv[2] === '--write') {
   writeFileSync(file, sql)
 }
 
-test('the portfolio retains its lang field and place limit while reducing private paths', () => {
+test('the portfolio normalizes legacy lang and retains its place limit while reducing private paths', () => {
   const event = { kind: 'click', name: '/cv/it?private', place: 'contact' }
   const input = { page: '/en?private', lang: 'it', theme: 'dark', source: 'cv?private', events: [event] }
   assert.deepEqual(readBatch(JSON.stringify(input)), {
     page: '/en',
-    lang: 'it',
+    language: 'it',
     theme: 'dark',
     source: 'other',
     events: [{ kind: 'click', name: '/cv/it', place: 'contact', seconds: 0 }],
@@ -101,9 +101,9 @@ test('the Worker and SQLite agree on every source, campaign year and private suf
   }
 })
 
-test('the public batch and report use the same local language key and accepted languages', () => {
-  assert.equal(visitLocale.languageKey, 'lang')
-  assert.equal(dimensions.language, visitLocale.languageKey)
+test('the canonical language field maps to the historical report column', () => {
+  assert.equal(visitLocale.languageKey, 'language')
+  assert.equal(dimensions.language, 'lang')
   assert.deepEqual(dimensions.languages, visitLocale.languages)
 
   for (const language of visitLocale.languages) {
@@ -117,6 +117,6 @@ test('the public batch and report use the same local language key and accepted l
     }
 
     const batch = readBatch(JSON.stringify(input))
-    assert.equal(batch?.lang, language)
+    assert.equal(batch?.language, language)
   }
 })

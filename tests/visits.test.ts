@@ -9,7 +9,7 @@ test('a batch keeps only known fields, and a wrong one is refused whole', () => 
     readBatch(batch([{ kind: 'view', name: 'about', seconds: 12.6, email: 'x@y.z' }], { ip: '1.2.3.4' }))
   ).toStrictEqual({
     page: '/',
-    lang: 'it',
+    language: 'it',
     theme: 'dark',
     source: '',
     events: [{ kind: 'view', name: 'about', place: '', seconds: 13 }],
@@ -36,4 +36,12 @@ test('the device is a phone, a tablet or a desktop', () => {
   expect(deviceOf('Mozilla/5.0 (Linux; Android 15; SM-X910) Chrome/140 Safari/537.36')).toBe('tablet')
   expect(deviceOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15')).toBe('desktop')
   expect(deviceOf(null)).toBe('desktop')
+})
+
+test('normalizes historical payloads without letting an alias override an invalid language', () => {
+  const events = [{ kind: 'open', name: '/' }]
+  const current = { page: '/', language: 'it', theme: 'dark', events }
+  expect(readBatch(JSON.stringify(current))).toStrictEqual(readBatch(batch(events)))
+  expect(readBatch(batch(events, { language: 'en' }))?.language).toBe('en')
+  expect(readBatch(batch(events, { language: 'unknown' }))).toBeNull()
 })

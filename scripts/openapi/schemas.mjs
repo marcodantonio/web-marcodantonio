@@ -47,11 +47,13 @@ export const Health = {
 /** Bounded event batch in the site wire format. */
 export const VisitBatch = {
   type: 'object',
-  required: ['page', 'lang', 'events'],
+  required: ['page', 'events'],
+  anyOf: [{ required: ['language'] }, { required: ['lang'] }],
   properties: {
     page: text,
     source: text,
-    lang: { type: 'string', enum: ['it', 'en'] },
+    language: { type: 'string', enum: ['it', 'en'] },
+    lang: { type: 'string', enum: ['it', 'en'], deprecated: true },
     theme: { type: 'string', enum: ['light', 'dark'], default: 'light' },
     events: {
       type: 'array',

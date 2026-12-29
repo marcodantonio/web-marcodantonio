@@ -185,6 +185,22 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
     ['desktop', 'phone', 'tablet']
   )
   const [desktop, phone, tablet] = projects
+  const flow = manifest.name === 'aircheck-saas' ? 'mobile-flow.spec.mjs' : 'mobile-flow.spec.ts'
+  assert.ok(globSync('tests/e2e/' + flow).length)
+
+  for (const project of [phone, tablet]) {
+    if (project.testMatch) {
+      assert.match('/tests/e2e/' + flow, project.testMatch)
+      assert.match('/tests/e2e/web-journey.spec.ts', project.testMatch)
+      assert.doesNotMatch('/tests/e2e/other-mobile-flow.spec.ts', project.testMatch)
+    }
+  }
+
+  const [directory, port, run] = e2e.outputDir.split('/')
+  assert.equal(directory, '.playwright')
+  assert.equal(port, String(localBrowser().port))
+  assert.equal(run, process.env.E2E_RUN_ID)
+  assert.match(run, /^[a-f0-9-]{36}$/u)
   assert.deepEqual(tablet.use.viewport, { width: 768, height: 1024 })
   assert.equal(tablet.use.hasTouch, true)
   assert.equal(tablet.use.isMobile, true)
@@ -234,6 +250,7 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
       assert.equal(e2e.webServer.timeout, 120_000)
       assert.equal(e2e.expect.timeout, 7_500)
     } else {
+      assert.equal(e2e.globalSetup, './config/playwright-startup.ts')
       assert.equal(e2e.webServer.command, 'node scripts/ci/preview.mjs')
     }
   }

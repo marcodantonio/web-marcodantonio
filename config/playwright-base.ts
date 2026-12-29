@@ -1,11 +1,12 @@
 import type { PlaywrightTestConfig } from '@playwright/test'
 import { browserHost, browserPort, defaultBrowserPort } from './browser-server.ts'
 import { localChrome } from './local-chrome.ts'
+import { browserOutput } from './playwright-startup.ts'
 
 /** Run the browser suites from the same directory and forbid focused tests. */
 export const playwrightBase = {
   testDir: 'tests/e2e',
-  outputDir: '.playwright',
+  outputDir: browserOutput(browserPort(process.env['E2E_PORT'] ?? defaultBrowserPort), process.env),
   forbidOnly: true,
   fullyParallel: true,
   workers: 4,
@@ -74,7 +75,7 @@ export function defineBrowserSite({ server, use, ...profile }: Profile): Browser
   // Suites with a shared setup own their state for the lifetime of a single worker.
   const schedule =
     server.kind === 'preview'
-      ? {}
+      ? { globalSetup: './config/playwright-startup.ts' }
       : {
           globalSetup: server.globalSetup,
           fullyParallel: false,
@@ -83,11 +84,6 @@ export function defineBrowserSite({ server, use, ...profile }: Profile): Browser
         }
 
   if (server.kind === 'fixture') {
-    // AirCheck allocates a fresh port per fixture unless the caller chose one.
-    if (process.env['E2E_PORT'] !== undefined) {
-      process.env['PORT'] = String(browserPort(process.env['E2E_PORT']))
-    }
-
     return {
       ...profile,
       server: server.kind,
@@ -120,16 +116,16 @@ export function defineBrowserSite({ server, use, ...profile }: Profile): Browser
   }
 }
 
-/** Keep viewport-only phone suites intact and scope new touch runs to the responsive spec. */
+/** Keep viewport-only phone suites intact and cover user journeys on touch devices. */
 export function browserProjects({ desktop, fullPhone }: BrowserSite) {
-  const responsive = /[/\\]responsive\.spec\.ts$/u
+  const journeys = /[/\\](?:responsive|web-journey|mobile-flow)\.spec\.(?:ts|mjs)$/u
   const desktopOnly = /@desktop-only\b/u
 
   return [
     { name: 'desktop', use: { viewport: desktop } },
     {
       name: 'phone',
-      ...(fullPhone ? {} : { testMatch: responsive }),
+      ...(fullPhone ? {} : { testMatch: journeys }),
       grepInvert: desktopOnly,
       use: {
         viewport: { width: 390, height: 844 },
@@ -138,7 +134,7 @@ export function browserProjects({ desktop, fullPhone }: BrowserSite) {
     },
     {
       name: 'tablet',
-      testMatch: responsive,
+      testMatch: journeys,
       grepInvert: desktopOnly,
       use: { viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true },
     },

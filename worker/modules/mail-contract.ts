@@ -1,6 +1,72 @@
 import { inboxUrl } from '../lib/inbox-site.ts'
 import type { MailContent } from './mail-templates.ts'
 
+function unsafeHeader(value: string) {
+  return /[\p{Cc}\u2028\u2029]/u.test(value)
+}
+
+function validMailbox(email: string) {
+  const [local, domain, extra] = email.split('@')
+
+  if (!local || !domain || extra !== undefined || email.length > 254 || local.length > 64) {
+    return false
+  }
+
+  if (
+    !/^[a-z0-9.!#$%&'*+/=?^_{|}~-]+$/iu.test(local) ||
+    local.startsWith('.') ||
+    local.endsWith('.') ||
+    local.includes('..')
+  ) {
+    return false
+  }
+
+  const labels = domain.split('.')
+
+  return labels.length > 1 && labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/iu.test(label))
+}
+
+/** Resolve one configured sender. Structured addresses must keep the display name separate. */
+export function resolveMailSender(value: unknown): { email: string; name?: string } | null {
+  let email: unknown
+  let name: unknown
+
+  if (typeof value === 'string') {
+    if (unsafeHeader(value)) {
+      return null
+    }
+
+    const named = /^([^<>]+)<([^<>]+)>$/u.exec(value.trim())
+    email = named ? named[2] : value
+    name = named?.[1]
+  } else if (value && typeof value === 'object' && 'email' in value) {
+    email = value.email
+    name = 'name' in value ? value.name : undefined
+  }
+
+  if (typeof email !== 'string' || unsafeHeader(email) || !validMailbox(email.trim())) {
+    return null
+  }
+
+  if (name === undefined) {
+    return { email: email.trim() }
+  }
+
+  if (typeof name !== 'string' || !name.trim() || unsafeHeader(name) || /[<>@]/u.test(name)) {
+    return null
+  }
+
+  return { email: email.trim(), name: name.trim() }
+}
+
+function reportsFailure(receipt: object) {
+  return ('success' in receipt && receipt.success !== true) || ('error' in receipt && receipt.error != null)
+}
+
+function validMessageId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && !unsafeHeader(value)
+}
+
 type MailTransport<Message> =
   | { mode: 'local'; capture: (message: Message) => unknown }
   | { mode: 'cloudflare'; send: (message: Message) => Promise<unknown> }
@@ -23,10 +89,19 @@ export async function submitMail<Message extends { subject: string }>(
   const response = await transport.send(message)
   // Once send resolves, even a throwing receipt accessor cannot establish a rejection.
   try {
-    const messageId =
-      response && typeof response === 'object' && 'messageId' in response ? response.messageId : undefined
+    if (
+      !response ||
+      typeof response !== 'object' ||
+      !('messageId' in response) ||
+      ('status' in response && response.status !== 'accepted') ||
+      reportsFailure(response)
+    ) {
+      return { status: 'uncertain' } as const
+    }
 
-    if (typeof messageId === 'string' && messageId.trim()) {
+    const messageId = response.messageId
+
+    if (validMessageId(messageId)) {
       return { status: 'accepted', messageId } as const
     }
   } catch {
@@ -68,6 +143,16 @@ const rejections = new Set([
 function providerRejectionCode(error: unknown) {
   // Some binding errors carry only an exact code as the message. Never match fragments or override an unknown code.
   try {
+    if (
+      error &&
+      typeof error === 'object' &&
+      ('messageId' in error ||
+        ('success' in error && error.success === true) ||
+        ('status' in error && error.status === 'accepted'))
+    ) {
+      return null
+    }
+
     const candidate =
       error && typeof error === 'object' && 'code' in error
         ? error.code
@@ -168,7 +253,13 @@ export function localInbox(env: InboxEnv, development: boolean, token = env.SMTP
 export async function requireSimulatedReceipt(response: Response) {
   const receipt = await readMailReceipt(response)
 
-  if (!receipt || typeof receipt !== 'object' || !('status' in receipt) || receipt.status !== 'simulated') {
+  if (
+    !receipt ||
+    typeof receipt !== 'object' ||
+    !('status' in receipt) ||
+    receipt.status !== 'simulated' ||
+    reportsFailure(receipt)
+  ) {
     throw new Error('Local mail capture failed')
   }
 }
@@ -216,7 +307,7 @@ export function decideMailDelivery(outcome: MailOutcome, inbox: DeliveryOptions[
     return { action: 'complete', messageId: null } as const
   }
 
-  if (!inbox && outcome.status === 'accepted' && outcome.messageId.trim()) {
+  if (!inbox && outcome.status === 'accepted' && validMessageId(outcome.messageId)) {
     return { action: 'complete', messageId: outcome.messageId } as const
   }
 
@@ -262,11 +353,17 @@ export function prepareMailDelivery(
   { from, to, replyTo, ...content }: DeliveryLetter,
   { inbox, binding, headers }: DeliveryOptions
 ): () => Promise<DeliveryDecision> {
+  const sender = resolveMailSender(from)
+
+  if (!sender) {
+    throw new Error('Invalid mail sender')
+  }
+
   if (inbox) {
     // A durable claim may be acquired after preparation. Freeze the envelope at that boundary.
     const letter = structuredClone({
       ...content,
-      from: inboxAddress(from),
+      from: sender,
       to: typeof to === 'string' ? [{ email: to }] : to,
       ...(replyTo ? { replyTo: inboxAddress(replyTo) } : {}),
     })
@@ -280,7 +377,7 @@ export function prepareMailDelivery(
 
   // Local tags and intent keys may contain private data. Only explicitly prepared headers can leave the site.
   const letter = {
-    from: cloudAddress(from),
+    from: cloudAddress(sender),
     to: typeof to === 'string' ? to : to.map(cloudAddress),
     subject: content.subject,
     text: content.text,

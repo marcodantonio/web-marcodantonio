@@ -7,6 +7,7 @@ import {
   parseVisitData,
   visitEventsForSend,
 } from '../src/lib/visit-data'
+import { visitRows } from '../worker/modules/visit-context'
 import { visitSource } from '../worker/modules/visit-source'
 
 const rules = { languages: ['it', 'en'], languageKey: 'language' } as const
@@ -163,4 +164,32 @@ test('projects only the metadata of each event kind onto the wire', () => {
     open,
     { kind: 'click', name: 'home', place: 'previous' },
   ])
+})
+
+test('projects either input language into the same bounded D1 rows for one visit', () => {
+  const event = { kind: 'view', name: 'home', seconds: 2.6, text: 'private' }
+  const events = [{ ...open, seconds: 9 }, event, { kind: 'click', name: 'next', place: 'home' }]
+  const identity = { visitor: 'visitor', visit: 'session' }
+  const labels = { country: 'IT', device: 'phone' }
+
+  for (const key of ['language', 'lang']) {
+    const input = { [key]: 'it', theme: 'dark', page: 'home', source: 'a@b.test', events }
+    const parsed = parseVisitData(input, rules)
+
+    if (!parsed) {
+      throw new Error('Expected a valid visit')
+    }
+
+    const { rows, expiredBefore } = visitRows(parsed, identity, labels)
+    const at = expiredBefore + 365 * 86_400_000
+    const prefix = [at, 'visitor', 'session']
+    const suffix = ['home', 'it', 'dark', 'phone', 'IT', 'other']
+    expect(rows).toStrictEqual([
+      [...prefix, 'open', 'home', '', 0, ...suffix],
+      [...prefix, 'view', 'home', '', 3, ...suffix],
+      [...prefix, 'click', 'next', 'home', 0, ...suffix],
+    ])
+    const pageRows = visitRows(parsed, identity, labels, 'page').rows
+    expect(pageRows[2]?.slice(1)).toStrictEqual(['visitor', 'session', 'click', 'next', 0, ...suffix])
+  }
 })

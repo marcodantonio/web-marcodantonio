@@ -15,7 +15,7 @@ test('contact recognizes only simulated development mail and never retries throu
   const limit = vi.fn<RateLimit['limit']>().mockResolvedValue({ success: true })
   const local: Partial<Env> = { EMAIL: { send }, CONTACT_RATE_LIMIT: { limit } }
   const run = async () => ({ meta: { changes: 1 } })
-  Object.assign(local, { VISITS: { prepare: () => ({ bind: () => ({ run }) }) } })
+  Object.assign(local, { DB: { prepare: () => ({ bind: () => ({ run }) }) } })
   Object.assign(local, { MAIL_INBOX_DEV: '1', CONTACT_FROM_EMAIL: 'sender@example.test' })
   const relay = vi.fn<typeof fetch>()
   vi.stubGlobal('fetch', relay)
@@ -115,5 +115,29 @@ test('contact rejects repeated fields instead of sending the first value', async
 
   expect(limit).toHaveBeenCalledTimes(3)
   expect(challenge).toHaveBeenCalledTimes(2)
+  expect(send).not.toHaveBeenCalled()
+})
+
+test('invalid configured sender fails before reserving a contact submission', async () => {
+  const send = vi.fn()
+  const prepare = vi.fn()
+  const local: Partial<Env> = { EMAIL: { send }, CONTACT_RATE_LIMIT: { limit: async () => ({ success: true }) } }
+  Object.assign(local, { CONTACT_FROM_EMAIL: 'sender@example.test\r\n', DB: { prepare } })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: true })))
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  const origin = 'http://localhost:8787'
+  const headers = { origin, host: 'localhost:8787', 'cf-connecting-ip': '192.0.2.198' }
+  const body = new FormData()
+  body.set('submissionId', crypto.randomUUID())
+  body.set('senderEmail', 'reader@example.test')
+  body.set('message', 'Contact request')
+  body.set('cf-turnstile-response', 'proof')
+  const response = await sendContact(
+    new Request(origin + '/api/contact', { headers, method: 'POST', body }),
+    local as Env
+  )
+  expect(response.status).toBe(502)
+  expect(await response.json()).toMatchObject({ code: 'failed' })
+  expect(prepare).not.toHaveBeenCalled()
   expect(send).not.toHaveBeenCalled()
 })
