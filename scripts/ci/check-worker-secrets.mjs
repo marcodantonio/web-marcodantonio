@@ -4,7 +4,7 @@ import process from 'node:process'
 const requiredBySite = new Map([
   ['aircheck-saas', ['ENCRYPTION_KEY_B64', 'STRIPE_SECRET_KEY', 'TURNSTILE_SECRET_KEY']],
   ['ameliepetrillo', ['JWT_SECRET', 'ENCRYPTION_KEY']],
-  ['web', ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY', 'TOTP_ENCRYPTION_KEY']],
+  ['web', ['TURNSTILE_SECRET_KEY', 'TOTP_ENCRYPTION_KEY']],
   ['portfolio', ['TURNSTILE_SECRET_KEY']],
 ])
 
