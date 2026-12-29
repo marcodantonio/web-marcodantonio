@@ -94,7 +94,7 @@ test.each(submissions)('contact quotas and replay after a $scenario submission',
     const limit = vi.fn<RateLimit['limit']>().mockResolvedValue({ success: true })
     limit.mockResolvedValueOnce({ success: false }).mockRejectedValueOnce(new Error('offline'))
     const target: Partial<Env> = { EMAIL: { send }, CONTACT_RATE_LIMIT: { limit } }
-    Object.assign(target, { DB: visits, CONTACT_FROM_EMAIL: letter.from })
+    Object.assign(target, { DB: visits })
     const submissionId = crypto.randomUUID()
     const origin = 'http://localhost:8787'
     const submit = () => {

@@ -1,10 +1,9 @@
 import process from 'node:process'
 import { bindings, defineConfig, exports, triggers } from 'cf/config'
-import { hosts } from './worker/lib/hosts.ts'
+import { contactSender, hosts, siteEmail } from './src/site-identity.ts'
 import { nativeRateLimit } from './config/rate-limit.ts'
 
 const NAME = 'web-marcodantonio'
-const contactSender = 'contact@marcodantonio.it'
 
 export default defineConfig({
   worker: {
@@ -41,10 +40,9 @@ export default defineConfig({
       DB: bindings.d1({ name: 'db-prod-marcodantonio', id: '9b5be4e6-4646-4caf-9866-edd6d8c27365' }),
       // The visitors who are on the map now. It saves nothing.
       CROWD: bindings.durableObject({ worker: NAME, exportName: 'Crowd' }),
-      CONTACT_FROM_EMAIL: bindings.text(contactSender),
       EMAIL: bindings.sendEmail({
-        allowedSenderAddresses: [contactSender],
-        destinationAddress: 'me@marcodantonio.it',
+        allowedSenderAddresses: [contactSender.email],
+        destinationAddress: siteEmail,
       }),
       PUBLIC_RATE_LIMIT: bindings.rateLimit(nativeRateLimit('3101', 120)),
       CONTACT_RATE_LIMIT: bindings.rateLimit(nativeRateLimit('3102', 3)),

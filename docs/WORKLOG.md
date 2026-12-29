@@ -1,5 +1,9 @@
 # Worklog
 
+## Fixed portfolio identity
+
+Share the public name, canonical hostname and mail addresses across the site and Worker configuration. Load only the public identity module in Vite development. Reject the obsolete sender binding at release and ignore stale overrides during delivery. Keep both production secrets and the existing logging policy.
+
 ## Production Worker alignment
 
 Point deployment and Crowd at the existing web-marcodantonio Worker. Release checks reject another Crowd target and persistent observability. Preserve both remote secrets, including the unused RESEND_API_KEY for rollback.

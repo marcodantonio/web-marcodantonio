@@ -16,7 +16,7 @@ test('contact recognizes only simulated development mail and never retries throu
   const local: Partial<Env> = { EMAIL: { send }, CONTACT_RATE_LIMIT: { limit } }
   const run = async () => ({ meta: { changes: 1 } })
   Object.assign(local, { DB: { prepare: () => ({ bind: () => ({ run }) }) } })
-  Object.assign(local, { MAIL_INBOX_DEV: '1', CONTACT_FROM_EMAIL: 'sender@example.test' })
+  Object.assign(local, { MAIL_INBOX_DEV: '1' })
   const relay = vi.fn<typeof fetch>()
   vi.stubGlobal('fetch', relay)
   const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -56,7 +56,6 @@ test('invalid form fields stop before the mail provider even after a successful 
   const send = vi.fn()
   const limit = vi.fn<RateLimit['limit']>().mockResolvedValue({ success: true })
   const local: Partial<Env> = { EMAIL: { send }, CONTACT_RATE_LIMIT: { limit } }
-  Object.assign(local, { CONTACT_FROM_EMAIL: 'sender@example.test' })
   const challenge = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ success: true }))
   vi.stubGlobal('fetch', challenge)
   const origin = 'http://localhost:8787'
@@ -89,7 +88,6 @@ test('contact rejects repeated fields instead of sending the first value', async
   const send = vi.fn()
   const limit = vi.fn<RateLimit['limit']>().mockResolvedValue({ success: true })
   const local: Partial<Env> = { EMAIL: { send }, CONTACT_RATE_LIMIT: { limit } }
-  Object.assign(local, { CONTACT_FROM_EMAIL: 'sender@example.test' })
   const challenge = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ success: true }))
   vi.stubGlobal('fetch', challenge)
   const origin = 'http://localhost:8787'
@@ -118,11 +116,10 @@ test('contact rejects repeated fields instead of sending the first value', async
   expect(send).not.toHaveBeenCalled()
 })
 
-test('invalid configured sender fails before reserving a contact submission', async () => {
-  const send = vi.fn()
+test('missing email binding fails before reserving a contact submission', async () => {
   const prepare = vi.fn()
-  const local: Partial<Env> = { EMAIL: { send }, CONTACT_RATE_LIMIT: { limit: async () => ({ success: true }) } }
-  Object.assign(local, { CONTACT_FROM_EMAIL: 'sender@example.test\r\n', DB: { prepare } })
+  const local: Partial<Env> = { CONTACT_RATE_LIMIT: { limit: async () => ({ success: true }) } }
+  Object.assign(local, { DB: { prepare } })
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: true })))
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   const origin = 'http://localhost:8787'
@@ -139,5 +136,4 @@ test('invalid configured sender fails before reserving a contact submission', as
   expect(response.status).toBe(502)
   expect(await response.json()).toMatchObject({ code: 'failed' })
   expect(prepare).not.toHaveBeenCalled()
-  expect(send).not.toHaveBeenCalled()
 })
