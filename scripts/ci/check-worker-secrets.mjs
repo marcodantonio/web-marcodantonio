@@ -39,20 +39,21 @@ export async function checkWorkerSecrets() {
     throw new Error('Unknown Worker profile')
   }
 
-  const optional =
+  const manifest =
     name === 'ameliepetrillo'
-      ? Object.values(
-          JSON.parse(readFileSync(new URL('../../config/runtime-env.json', import.meta.url), 'utf8')).secrets
-        ).flat()
-      : []
+      ? JSON.parse(readFileSync(new URL('../../config/runtime-env.json', import.meta.url), 'utf8'))
+      : null
+  const optional = Object.values(manifest?.secrets ?? {}).flat()
+  /** @type {string[]} */
+  const flexible = manifest?.runtime.secretOrText ?? []
   const { default: config } = await import('../../cloudflare.config.ts')
   const modes = name === 'aircheck-saas' ? ['production', 'staging'] : ['production']
   const counts = {}
 
   for (const mode of modes) {
     const { worker } = typeof config === 'function' ? config({ mode, isPreview: false }) : config
-    const senderSecret = name === 'ameliepetrillo' && worker.env.MAIL_FROM?.type === 'secret'
-    counts[mode] = checkBindings(worker.env, required, senderSecret ? [...optional, 'MAIL_FROM'] : optional)
+    const configuredSecrets = flexible.filter((key) => worker.env[key]?.type === 'secret')
+    counts[mode] = checkBindings(worker.env, required, [...optional, ...configuredSecrets])
   }
 
   return counts
