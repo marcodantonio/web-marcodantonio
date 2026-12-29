@@ -89,6 +89,9 @@ test('opens once and batches captured clicks and active seconds by chapter every
     '/api/visits',
     {
       method: 'POST',
+      mode: 'same-origin',
+      credentials: 'same-origin',
+      redirect: 'error',
       keepalive: true,
       referrerPolicy: 'origin',
       body: expect.any(String),
@@ -97,7 +100,7 @@ test('opens once and batches captured clicks and active seconds by chapter every
   ])
   expect(batch(0)).toStrictEqual({
     page: '/en',
-    lang: 'en',
+    language: 'en',
     theme: 'dark',
     source: 'launch',
     events: [{ kind: 'open', name: '/en' }],
@@ -138,7 +141,7 @@ test('skips empty space, identifies the active project and keeps mail addresses 
   await vi.advanceTimersByTimeAsync(10_000)
   const place = `projects: ${dictionary.en.projects.items[0].short}`
   expect(batch(1)).toMatchObject({
-    lang: 'it',
+    language: 'it',
     events: [
       { kind: 'click', name: 'mailto', place },
       { kind: 'click', name: 'Send message', place },
@@ -362,7 +365,14 @@ test('a revoked cookie blocks a pending batch even before the page calls stop', 
   expect(request.callCount()).toBe(2)
   expect(request.calls[1].arguments).toStrictEqual([
     '/api/visits',
-    { method: 'DELETE', keepalive: true, referrerPolicy: 'origin' },
+    {
+      method: 'DELETE',
+      keepalive: true,
+      referrerPolicy: 'origin',
+      credentials: 'same-origin',
+      mode: 'same-origin',
+      redirect: 'error',
+    },
   ])
   expect(vi.getTimerCount()).toBe(0)
   stop()

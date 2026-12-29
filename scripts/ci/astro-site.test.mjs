@@ -4,11 +4,15 @@ import { test } from 'node:test'
 import { createAstroConfig } from '../../config/astro-base.ts'
 import { locale } from '../../src/i18n/locales.ts'
 import config from '../../astro.config.ts'
+import { developmentPort } from '../../config/local-ports.ts'
 
 test('the site uses the same browser baseline and external styles for every Astro route', () => {
   assert.deepEqual(config.vite.build.cssTarget, ['safari18', 'ios18', 'chrome125', 'firefox128'])
   assert.equal(config.vite.build.assetsInlineLimit, 0)
   assert.equal(config.build.inlineStylesheets, 'never')
+  assert.equal(createAstroConfig({}).server.port, developmentPort)
+  assert.equal(config.server.port, developmentPort)
+  assert.ok(['localhost', '127.0.0.1'].includes(config.server.host))
   assert.equal(config.vite.server.strictPort, true)
   assert.deepEqual(config.vite.server.watch.ignored, ['**/.cloudflare/**', '**/.wrangler/**', '**/.playwright-cli/**'])
   assert.equal(config.vite.resolve?.alias?.['@'], undefined)

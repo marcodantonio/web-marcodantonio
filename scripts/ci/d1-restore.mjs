@@ -170,8 +170,9 @@ export function loadMigrationBaseline(db) {
  * @template T
  * @param {string} file
  * @param {(db: DatabaseSync) => T} inspect
+ * @param {string} [expectedDigest]
  */
-export function withLocalRestore(file, inspect) {
+export function withLocalRestore(file, inspect, expectedDigest) {
   const db = new DatabaseSync(':memory:', {
     allowExtension: false,
     defensive: true,
@@ -180,7 +181,13 @@ export function withLocalRestore(file, inspect) {
 
   try {
     restrictSql(db)
-    db.exec(readSqlFile(file).sql)
+    const { bytes, sql } = readSqlFile(file)
+
+    if (expectedDigest !== undefined && hash('sha256', bytes) !== expectedDigest) {
+      throw new RestoreError('export digest mismatch')
+    }
+
+    db.exec(sql)
     assertDatabaseIntegrity(db)
 
     return inspect(db)
@@ -189,8 +196,8 @@ export function withLocalRestore(file, inspect) {
   }
 }
 
-/** Rehearse a trusted SQL export without creating local D1 state. @param {string} file */
-export function inspectRestore(file) {
+/** Rehearse a trusted SQL export without creating local D1 state. @param {string} file @param {string} [expectedDigest] */
+export function inspectRestore(file, expectedDigest) {
   const baseline = new DatabaseSync(':memory:', { allowExtension: false, defensive: true })
 
   try {
@@ -202,20 +209,24 @@ export function inspectRestore(file) {
       throw new RestoreError('has no reference schema')
     }
 
-    return withLocalRestore(file, (db) => {
-      if (!isDeepStrictEqual(schema(db), expected)) {
-        throw new RestoreError('does not match the migration schema')
-      }
+    return withLocalRestore(
+      file,
+      (db) => {
+        if (!isDeepStrictEqual(schema(db), expected)) {
+          throw new RestoreError('does not match the migration schema')
+        }
 
-      assertRestoreHistory(db, names)
+        assertRestoreHistory(db, names)
 
-      return {
-        migrations: names,
-        migrationDigest: digest,
-        applicationTableCount: tables.length,
-        canary: countTables(db, tables),
-      }
-    })
+        return {
+          migrations: names,
+          migrationDigest: digest,
+          applicationTableCount: tables.length,
+          canary: countTables(db, tables),
+        }
+      },
+      expectedDigest
+    )
   } catch (error) {
     // SQLite and filesystem errors can include the export path or private SQL.
     throw error instanceof RestoreError ? error : new RestoreError('could not read or apply a local SQL file')
@@ -226,14 +237,20 @@ export function inspectRestore(file) {
 
 /** @param {string[]} args */
 function verify(args) {
-  const [option, file] = args
+  const [option, file, digestOption, digest] = args
+  const pinned = args.length === 4 && digestOption === '--sha256' && /^[a-f0-9]{64}$/u.test(digest)
 
-  if (args.length !== 2 || option !== '--file' || !file?.endsWith('.sql') || /^-|^\/\/|[:\\]/u.test(file)) {
+  if (
+    (args.length !== 2 && !pinned) ||
+    option !== '--file' ||
+    !file?.endsWith('.sql') ||
+    /^-|^\/\/|[:\\]/u.test(file)
+  ) {
     return 'requires --file <local-export.sql>'
   }
 
   try {
-    inspectRestore(file)
+    inspectRestore(file, digest)
 
     return null
   } catch (error) {

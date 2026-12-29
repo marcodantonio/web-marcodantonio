@@ -64,3 +64,35 @@ test('only the Astro Actions entry may delegate to server modules from the actio
     assert.equal(inspectSource('src/client.ts', "import '" + path + "'", 'server').length, 1)
   }
 })
+
+test('checks static bracket access and local browser imports without reporting credential contents', () => {
+  for (const code of [
+    "env['DB'].prepare(sql)",
+    "env.AIRCHECK_DB?.['batch'](queries)",
+    "env['VISITS']['exec'](sql)",
+    '(database as D1Database).withSession()',
+  ]) {
+    assert.deepEqual(inspectSource('src/example.ts', code, 'server'), [
+      'direct database operation in presentation code',
+    ])
+  }
+
+  for (const code of [
+    "import { key } from 'astro:env/server'",
+    "const late = import('/src/lib/key.server.ts?raw')",
+    "const module = require('../worker/lib/internal')",
+    "export * from '@/lib/key.server.mts'",
+    "import '@/lib/key.server.ts#value'",
+  ]) {
+    assert.equal(inspectSource('src/client.ts', code, 'server').length, 1, code)
+  }
+
+  for (const code of ['process.env.JWT_SECRET', "import.meta.env['TURNSTILE_SECRET_KEY']", 'env.TOTP_ENCRYPTION_KEY']) {
+    assert.deepEqual(inspectSource('src/client.ts', code, 'server'), ['client code reads a private binding'])
+    assert.deepEqual(inspectSource('src/client.server.ts', code, 'server'), [])
+  }
+
+  assert.deepEqual(inspectSource('src/client.ts', 'import.meta.env.PUBLIC_TURNSTILE_SITE_KEY', 'server'), [])
+  assert.deepEqual(inspectSource('src/client.ts', "editor['prepare']()", 'server'), [])
+  assert.deepEqual(inspectSource('src/client.ts', "import type { Env } from 'astro:env/server'", 'server'), [])
+})

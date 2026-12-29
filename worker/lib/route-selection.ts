@@ -67,28 +67,109 @@ export function routingPath(pathname: string) {
     .join('/')
 }
 
-function effectiveMethod(requested: string, head: RoutePolicy['head'], hasHead: () => boolean) {
-  return head === 'explicit' ? requested : routeMethod(requested, hasHead)
+/** Choose the verb only within the winning path. ALL is a fallback, never an advertised method. */
+function selectMethod(methods: readonly string[], requested: string, head: RoutePolicy['head']) {
+  const method = head === 'explicit' ? requested : routeMethod(requested, () => methods.includes('HEAD'))
+  const target = methods.includes(method) ? method : 'ALL'
+
+  return { method, target }
 }
 
-/** The predicate also exposes the selected method for quotas and dispatch. */
+function specificity(segment: string | undefined) {
+  if (segment === '*') {
+    return 0
+  }
+
+  return segment?.startsWith(':') ? 1 : 2
+}
+
+/** Compare left to right. A completed path wins over a trailing wildcard matching zero segments. */
+function comparePaths(left: readonly string[], right: readonly string[]) {
+  for (let index = 0; index < Math.max(left.length, right.length); index++) {
+    const difference = specificity(left[index]) - specificity(right[index])
+
+    if (difference) {
+      return difference
+    }
+  }
+
+  return 0
+}
+
+function matchingEndpoints(routes: readonly Registration[], path: readonly string[], excludeHead = false) {
+  const endpoints = new Set<Registration>()
+  const methods: string[] = []
+  let best: readonly string[] | undefined
+
+  for (const route of routes) {
+    if (
+      route.middleware ||
+      !route.method ||
+      (excludeHead && route.method === 'HEAD') ||
+      !matches(route.segments, path)
+    ) {
+      continue
+    }
+
+    const order = best ? comparePaths(route.segments, best) : 1
+
+    if (order < 0) {
+      continue
+    }
+
+    if (order > 0) {
+      best = route.segments
+      endpoints.clear()
+      methods.length = 0
+    }
+
+    endpoints.add(route)
+    methods.push(route.method)
+  }
+
+  // A page renderer does not declare every unknown API path as GET-only.
+  const page = best?.length === 1 && best[0] === '*' && methods.every((verb) => verb === 'GET')
+
+  return { endpoints, methods, page }
+}
+
+/** Keep matching guards in place and select the most specific endpoint before negotiating the verb. */
 export function routeSelector(
   routes: readonly Registration[],
   requested: string,
   path: readonly string[],
   head: RoutePolicy['head']
 ) {
-  const method = effectiveMethod(requested, head, () =>
-    routes.some((route) => route.method === 'HEAD' && matches(route.segments, path))
-  )
+  const { endpoints, methods, page } = matchingEndpoints(routes, path)
+
+  // An explicit HEAD can specialize a GET pattern without reserving its representation.
+  // Reconsider only GET at the next winning path, never a broader write or ALL handler.
+  if (methods.length && methods.every((verb): boolean => verb === 'HEAD')) {
+    const base = matchingEndpoints(routes, path, true)
+
+    if (!base.page && base.methods.includes('GET')) {
+      methods.unshift('GET')
+
+      for (const route of base.endpoints) {
+        if (route.method === 'GET') {
+          endpoints.add(route)
+        }
+      }
+    }
+  }
+
+  const { method, target } = selectMethod(methods, requested, head)
 
   function accepts(route: Registration) {
-    return (
-      (route.method === undefined || route.method === 'ALL' || route.method === method) && matches(route.segments, path)
-    )
+    if (!route.middleware && route.method) {
+      return route.method === target && endpoints.has(route)
+    }
+
+    return (!route.method || route.method === 'ALL' || route.method === method) && matches(route.segments, path)
   }
 
   accepts.method = method
+  accepts.allowed = methods.length && !page ? methods : undefined
 
   return accepts
 }
@@ -116,10 +197,6 @@ export function routeAllow(methods: readonly string[], policy: RoutePolicy) {
   return [...allowed].join(', ')
 }
 
-function pageFallback(route: Registration) {
-  return !route.middleware && route.method === 'GET' && route.segments.length === 1 && route.segments[0] === '*'
-}
-
 function miss(policy: RoutePolicy, allowed: string[] | undefined): Failure {
   if (allowed && policy.methodMismatch === 'method-not-allowed') {
     return { status: 405, allow: routeAllow(allowed, policy) }
@@ -141,12 +218,9 @@ export function resolveRoute<T>(
   if (source.kind === 'exact') {
     url.pathname = routingPath(url.pathname)
     const methods = own(source.routes, url.pathname)
-    const method = effectiveMethod(
-      request.method,
-      policy.head,
-      () => methods !== undefined && Object.hasOwn(methods, 'HEAD')
-    )
-    const route = methods && (own(methods, method) ?? own(methods, 'ALL'))
+    const verbs = methods && Object.keys(methods)
+    const { method, target } = selectMethod(verbs ?? [], request.method, policy.head)
+    const route = methods && own(methods, target)
 
     if (route !== undefined) {
       endpoint = { route, params: new Map() }
@@ -159,7 +233,7 @@ export function resolveRoute<T>(
       method,
       chain,
       endpoint,
-      failure: endpoint ? null : miss(policy, methods && Object.keys(methods)),
+      failure: endpoint ? null : miss(policy, verbs),
     }
   }
 
@@ -173,40 +247,15 @@ export function resolveRoute<T>(
       continue
     }
 
-    // A catch-all page renderer must not swallow a method mismatch on a concrete API path.
-    if (
-      !endpoint &&
-      pageFallback(route) &&
-      source.routes.some((item) => !item.middleware && !pageFallback(item) && matches(item.segments, path))
-    ) {
-      continue
-    }
-
     const match = { route, params: routeParams(route.segments, raw) }
     chain.push(match)
 
-    if (!route.middleware) {
+    if (!route.middleware && route.method) {
       endpoint ??= match
 
       if (source.kind === 'first') {
         break
       }
-    }
-  }
-
-  let allowed: string[] | undefined
-
-  if (!endpoint && policy.methodMismatch === 'method-not-allowed') {
-    const methods = new Set<string>()
-
-    for (const route of source.routes) {
-      if (!route.middleware && !pageFallback(route) && route.method && matches(route.segments, path)) {
-        methods.add(route.method)
-      }
-    }
-
-    if (methods.size) {
-      allowed = [...methods]
     }
   }
 
@@ -216,6 +265,6 @@ export function resolveRoute<T>(
     method: accepts.method,
     chain,
     endpoint,
-    failure: endpoint ? null : miss(policy, allowed),
+    failure: endpoint ? null : miss(policy, accepts.allowed),
   }
 }

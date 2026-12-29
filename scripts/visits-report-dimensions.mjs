@@ -3,7 +3,7 @@ import { anchors, externalTargets, pages, pathsAndDownloads, places, visitLocale
 /** The historical table, grouping columns and public labels for this site. */
 export const dimensions = {
   table: 'events',
-  language: visitLocale.languageKey,
+  language: 'lang',
   languages: visitLocale.languages,
   stripLabelSuffix: true,
   allowButtonText: true,

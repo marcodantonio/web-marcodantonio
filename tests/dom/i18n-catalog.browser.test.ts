@@ -90,7 +90,7 @@ test('tracks the first Italian click without English and applies only the latest
     await navigator.locks.request('visit-cookies', () => undefined)
     expect(calls.send).toHaveBeenCalledTimes(2)
     expect(JSON.parse(String(calls.send.mock.calls[1]?.[1].body))).toMatchObject({
-      lang: 'en',
+      language: 'en',
       events: Array.from({ length: 3 }, () => ({ kind: 'click', name: 'Send message' })),
     })
     await act(async () => choose?.('it'))

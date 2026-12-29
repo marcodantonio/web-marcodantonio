@@ -1,6 +1,15 @@
 import { visitSource } from '../../worker/modules/visit-source.ts'
 import type { VisitWireEvent } from './visit-data.ts'
 
+/** Both visit methods use same-origin cookies and reject redirects, including during page exit. */
+export const visitTransport = {
+  mode: 'same-origin',
+  credentials: 'same-origin',
+  redirect: 'error',
+  keepalive: true,
+  referrerPolicy: 'origin',
+} as const satisfies RequestInit
+
 /** Only site code resolves page and control names. Never infer them from arbitrary URLs or text. */
 export type VisitAdapter = {
   page: () => string

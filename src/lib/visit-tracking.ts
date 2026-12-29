@@ -1,4 +1,5 @@
-import { visitAdapter, type VisitAdapter } from './visit-adapter.ts'
+import { readHttpError } from './http-client.ts'
+import { visitAdapter, visitTransport, type VisitAdapter } from './visit-adapter.ts'
 import { readChoice } from './consent-policy.ts'
 import { markVisitRemoval, visitCookies, visitRemovalPending } from './consent-state.ts'
 import {
@@ -243,16 +244,16 @@ type SiteVisits = VisitAdapter & {
 }
 
 const endpoint = '/api/visits'
-const options = { keepalive: true, referrerPolicy: 'origin' } as const
 
 /** Capture public dimensions together, then recheck permission and route at dispatch. */
 export function startSiteVisits(site: SiteVisits) {
   const { eligible, clock, language: readLanguage, theme } = visitAdapter(site)
+  let refused = false
 
   return runClock(
     clock,
     ({ source, events }) => {
-      if (!eligible()) {
+      if (refused || !eligible()) {
         return
       }
 
@@ -271,25 +272,37 @@ export function startSiteVisits(site: SiteVisits) {
         return
       }
 
-      const body = JSON.stringify({ page, [site.languageKey]: language, theme: theme(), source, events: batch })
+      const body = JSON.stringify({ page, language, theme: theme(), source, events: batch })
 
       return async () => {
-        if (!eligible()) {
+        if (refused || !eligible()) {
           return
         }
 
         site.onDispatch?.(events)
 
-        return site.request(endpoint, { ...options, method: 'POST', body })
+        const response = await site.request(endpoint, {
+          ...visitTransport,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+        })
+
+        if (response.status === 403) {
+          const code = (await readHttpError(response))?.code?.toLowerCase()
+          refused = !code || code === 'no_consent' || code === 'forbidden'
+        }
+
+        return response
       }
     },
-    () => site.request(endpoint, { ...options, method: 'DELETE' })
+    () => site.request(endpoint, { ...visitTransport, method: 'DELETE' })
   )
 }
 
 /** Order deletion with every send, including requests still setting their cookies. */
 export function forgetSiteVisits(request: VisitRequest) {
-  return revokeVisits(() => request(endpoint, { ...options, method: 'DELETE' }))
+  return revokeVisits(() => request(endpoint, { ...visitTransport, method: 'DELETE' }))
 }
 
 /** Bind both methods to the same site transport and language contract. */

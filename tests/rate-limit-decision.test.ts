@@ -12,7 +12,8 @@ import {
   rateWindowRetryAfter,
   readRateLimitRetry,
 } from '../worker/lib/rate-limit-decision'
-import { nativeRateLimit } from '../worker/lib/rate-limit-policy'
+import { nativeRateLimit } from '../config/rate-limit.ts'
+import { nativeRateLimitPeriod } from '../worker/lib/rate-limit-policy'
 
 test('the last attempt is allowed and the next one is rejected', () => {
   expect(rateLimitAllows({ attempt: 3, limit: 3 })).toBe(true)
@@ -182,6 +183,13 @@ test('a denial without a delay clears a stale retry hint without changing the si
   expect(response.headers.has('Retry-After')).toBe(false)
   expect(response.headers.get('Cache-Control')).toBe('no-store')
   expect(await response.json()).toEqual({ error: 'limited' })
+})
+
+test.each([3, 5, 30, 60, 120, 200])('config keeps quota %i and the Worker retry window', (limit) => {
+  expect(nativeRateLimit('1112', limit)).toEqual({
+    namespace: '1112',
+    simple: { limit, period: nativeRateLimitPeriod },
+  })
 })
 
 test('the configured binding period matches the delay on a native denial', async () => {

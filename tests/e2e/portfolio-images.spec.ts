@@ -97,5 +97,9 @@ test('the timeline retains its selected tracks across a language change', async 
   const { bsc, thesis, netsons } = dictionary.en.path.items
   await expect(active.locator('h3')).toHaveText([bsc.title, thesis.title, netsons.title])
   await expect(active.first()).toHaveAttribute('data-brief', '')
+  // Axe reads the blended text color while newly active moments fade in.
+  await expect
+    .poll(() => active.evaluateAll((items) => items.map((item) => getComputedStyle(item).opacity)))
+    .toEqual(['1', '1', '1'])
   await expectAccessible(page, { include: ['#home', '#experience'] })
 })

@@ -3,10 +3,10 @@
   "coverage": {
     "include": ["src/**/*.{ts,tsx}", "worker/**/*.ts", "public/**/*.js"],
     "thresholds": {
-      "statements": 41,
-      "branches": 45,
-      "functions": 45,
-      "lines": 40.25,
+      "statements": 62,
+      "branches": 62,
+      "functions": 62,
+      "lines": 62,
       "worker/**/*.ts": {
         "statements": 100,
         "branches": 100,

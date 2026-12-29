@@ -56,6 +56,11 @@ test('delegating a page to the site skips dispatch, even if a route exists', asy
   expect(handler).not.toHaveBeenCalled()
 })
 
+test('table registrations use the same rooted paths and verbs as mounted routers', async () => {
+  const dispatch = createRouter<typeof bindings>({ item: { get: () => new Response('ok') } })
+  expect(await (await dispatch(request('/item'), bindings))?.text()).toBe('ok')
+})
+
 test('a 405 from ALL gains the concrete Allow list and retains the handler response', async () => {
   const dispatch = createRouter<typeof bindings>({
     '/item': {

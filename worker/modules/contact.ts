@@ -4,7 +4,7 @@ import { failure, json } from '../lib/http-response'
 import { logFailure } from '../lib/safe-log'
 import { rateLimitKey } from '../lib/rate-limit-decision'
 import { bindingFailure, limitFailure } from '../lib/rate-limit'
-import { localInbox, prepareMailDelivery, type InboxEnv } from './mail-contract'
+import { localInbox, prepareMailDelivery, resolveMailSender, type InboxEnv } from './mail-contract'
 import type { ErrorCode } from '@/i18n'
 import { siteProfile } from '@/site'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
@@ -22,19 +22,18 @@ async function deliverContact(env: Env & InboxEnv, url: URL, fields: z.infer<typ
   const { submissionId, senderEmail, message } = fields
   const local = !import.meta.env.PROD && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
   const inbox = localInbox(env, local)
-  const email = env.CONTACT_FROM_EMAIL?.trim()
+  const from = resolveMailSender({ name: 'Portfolio Contact', email: env.CONTACT_FROM_EMAIL })
 
-  if (!email || (!inbox && !env.EMAIL)) {
+  if (!from || (!inbox && typeof env.EMAIL?.send !== 'function')) {
     return 'failed' as const
   }
 
-  const from = { name: 'Portfolio Contact', email }
   const content = contactMail(senderEmail, message)
   const deliver = prepareMailDelivery(
     { from, to: siteProfile.email, replyTo: senderEmail, ...content },
     { inbox, binding: env.EMAIL }
   )
-  const db = env.VISITS
+  const db = env.DB
   const fingerprint = await contactFingerprint(senderEmail, message, submissionId)
   const claim = await db
     .prepare('INSERT INTO contact_delivery (submission_id, fingerprint) VALUES (?, ?) ON CONFLICT DO NOTHING')

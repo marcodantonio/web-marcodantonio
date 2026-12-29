@@ -1,6 +1,7 @@
 import { preflight } from './cloudflare-release.mjs'
 import { d1Failed } from './d1-result.mjs'
 import { spawnSync } from 'node:child_process'
+import { hash } from 'node:crypto'
 import { linkSync, lstatSync, mkdtempDisposableSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import process from 'node:process'
@@ -70,7 +71,20 @@ async function poll(options, signal) {
         throw new ExportError(`D1 export download failed with HTTP ${file.status}`)
       }
 
-      const sql = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+      const bytes = await file.arrayBuffer()
+      const length = file.headers.get('content-length')
+      const encoding = file.headers.get('content-encoding')?.toLowerCase()
+
+      // Fetch decodes compressed bodies but retains their wire length.
+      if (
+        length !== null &&
+        (!encoding || encoding === 'identity') &&
+        (!/^[0-9]+$/u.test(length) || Number(length) !== bytes.byteLength)
+      ) {
+        throw new ExportError('D1 export download failed')
+      }
+
+      const sql = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
 
       if (!sql.trim() || sql.includes('\0')) {
         throw new ExportError('D1 export download failed')
@@ -172,8 +186,8 @@ export function privateDirectory(path) {
   }
 }
 
-/** @param {string} file */
-function verify(file) {
+/** @param {string} file @param {string} digest */
+function verify(file, digest) {
   const result = spawnSync(
     process.execPath,
     [
@@ -184,6 +198,8 @@ function verify(file) {
       join(import.meta.dirname, 'd1-restore.mjs'),
       '--file',
       file,
+      '--sha256',
+      digest,
     ],
     { env: {}, stdio: 'ignore', timeout: 120_000, killSignal: 'SIGKILL' }
   )
@@ -204,7 +220,7 @@ export function publishVerifiedExport(destination, sql, assertUnchanged) {
     const file = join(temporary.path, 'export.sql')
     writeFileSync(file, sql, { flag: 'wx', mode: 0o600 })
     const before = lstatSync(file, { bigint: true })
-    verify(file)
+    verify(file, hash('sha256', sql))
     assertUnchanged()
     const after = lstatSync(file, { bigint: true })
 

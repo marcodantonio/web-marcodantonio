@@ -7,7 +7,7 @@ import ts from 'typescript'
 function scripts(file, source) {
   if (!file.endsWith('.astro')) {
     const server =
-      file === 'src/actions/index.ts' || /(?:\.server\.[jt]s[x]?$|^src\/(?:middleware\.|pages\/.*\.ts$))/u.test(file)
+      file === 'src/actions/index.ts' || /(?:\.server\.[cm]?[jt]sx?$|^src\/(?:middleware\.|pages\/.*\.ts$))/u.test(file)
 
     return [{ code: source, server }]
   }
@@ -50,7 +50,11 @@ function target(file, node) {
     }
 
     specifier = node.moduleSpecifier
-  } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+  } else if (
+    ts.isCallExpression(node) &&
+    (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
+  ) {
     specifier = node.arguments[0]
   }
 
@@ -58,22 +62,66 @@ function target(file, node) {
     return undefined
   }
 
-  const path = specifier.text.split('?')[0]
+  const path = specifier.text.split(/[?#]/u)[0]
 
-  return path.startsWith('.') ? posix.join(posix.dirname(file), path) : path.replace(/^@\//u, 'src/')
+  if (path.startsWith('.')) {
+    return posix.join(posix.dirname(file), path)
+  }
+
+  return posix.normalize(path.replace(/^@\//u, 'src/').replace(/^\/+/u, ''))
+}
+
+function unwrap(node) {
+  while (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isTypeAssertionExpression(node) ||
+    ts.isSatisfiesExpression(node)
+  ) {
+    node = node.expression
+  }
+
+  return node
+}
+
+function member(node) {
+  if (ts.isPropertyAccessExpression(node)) {
+    return node.name.text
+  }
+
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
+    return node.argumentExpression.text
+  }
 }
 
 function databaseCall(node) {
-  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
+  if (!ts.isCallExpression(node)) {
     return false
   }
 
-  const { expression, name } = node.expression
+  const method = unwrap(node.expression)
 
-  return (
-    /^(?:prepare|exec|batch|withSession)$/u.test(name.text) &&
-    /(?:^|\.)(?:db|database|visits|aircheck_db)$/iu.test(expression.getText())
-  )
+  if (!/^(?:prepare|exec|batch|withSession)$/u.test(member(method) ?? '')) {
+    return false
+  }
+
+  const receiver = unwrap(method.expression)
+  const name = ts.isIdentifier(receiver) ? receiver.text : member(receiver)
+
+  return /^(?:db|database|visits|aircheck_db)$/iu.test(name ?? '')
+}
+
+function privateBinding(node) {
+  const name = member(node)
+
+  if (!name || !/(?:^|_)(?:SECRET|SECRET_KEY|PRIVATE_KEY|ENCRYPTION_KEY(?:_B64)?|API_TOKEN|RELAY_TOKEN)$/u.test(name)) {
+    return false
+  }
+
+  const receiver = unwrap(node.expression)
+
+  return ts.isIdentifier(receiver) ? receiver.text === 'env' : member(receiver) === 'env'
 }
 
 /** Check the shared UI boundary or data access policy in a single source file. */
@@ -91,13 +139,14 @@ export function inspectSource(file, source, scope) {
       code,
       ts.ScriptTarget.Latest,
       true,
-      file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+      /\.[jt]sx$/u.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
     )
 
     function visit(node) {
       const path = target(file, node)
       const runtime =
         path === 'cloudflare:workers' ||
+        path === 'astro:env/server' ||
         /^src\/actions(?:\/index(?:\.ts)?)?$/u.test(path ?? '') ||
         /\.server(?:\.[cm]?[jt]sx?)?$/u.test(path ?? '') ||
         (/^worker\//u.test(path ?? '') &&
@@ -111,6 +160,10 @@ export function inspectSource(file, source, scope) {
 
       if (scope === 'server' && !server && runtime) {
         violations.add('client code imports ' + path)
+      }
+
+      if (scope === 'server' && !server && privateBinding(node)) {
+        violations.add('client code reads a private binding')
       }
 
       if (scope === 'server' && databaseCall(node)) {
@@ -128,7 +181,7 @@ export function inspectSource(file, source, scope) {
 
 /** Keep site-specific restrictions in addition to the portable checks. */
 export function checkSources(scope) {
-  const files = globSync('src/**/*.{astro,ts,tsx,js,mjs}')
+  const files = globSync('src/**/*.{astro,ts,tsx,js,jsx,mjs,cjs,mts,cts}')
   const issues = []
 
   for (const file of files) {

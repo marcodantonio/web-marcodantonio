@@ -1,5 +1,9 @@
 import { cloudflare } from '@cloudflare/vite-plugin'
+import { mkdtempDisposableSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import process from 'node:process'
+import { serverEnvironment } from '../../config/playwright-startup.ts'
 import { preview } from 'vite'
 import { browserHost, browserPort } from '../../config/browser-server.ts'
 
@@ -30,7 +34,23 @@ export function previewConfig(rawPort) {
 }
 
 if (import.meta.main) {
-  const server = await preview(previewConfig(process.env.E2E_PORT))
+  const settings = previewConfig(process.env.E2E_PORT)
+  const { site } = await import('../../config/playwright-site.ts')
+  const webServer = site.options.webServer
+
+  if (!webServer || Array.isArray(webServer)) {
+    throw new Error('Missing local preview configuration')
+  }
+
+  const state = mkdtempDisposableSync(join(tmpdir(), 'web-preview-'))
+  process.once('exit', () => state.remove())
+  process.env = {
+    ...serverEnvironment(process.env),
+    ...webServer.env,
+    MINIFLARE_REGISTRY_PATH: join(state.path, 'registry'),
+  }
+
+  const server = await preview({ ...settings, cacheDir: join(state.path, 'vite-cache') })
 
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => void server.close())

@@ -66,7 +66,15 @@ it('records a public label in capture phase, even when the click removes the con
     await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2))
     const [url, options] = request.mock.calls[1]!
     expect(url).toBe('/api/visits')
-    expect(options).toMatchObject({ method: 'POST', keepalive: true, referrerPolicy: 'origin' })
+    expect(options).toMatchObject({
+      method: 'POST',
+      keepalive: true,
+      referrerPolicy: 'origin',
+      credentials: 'same-origin',
+      mode: 'same-origin',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+    })
     expect(JSON.parse(String(options.body))).toMatchObject({
       page: 'home',
       language: 'it',
@@ -96,6 +104,9 @@ it('discards queued clicks when consent disappears and sends only the deletion r
     expect(request).toHaveBeenCalledTimes(2)
     expect(request).toHaveBeenLastCalledWith('/api/visits', {
       method: 'DELETE',
+      mode: 'same-origin',
+      credentials: 'same-origin',
+      redirect: 'error',
       keepalive: true,
       referrerPolicy: 'origin',
     })

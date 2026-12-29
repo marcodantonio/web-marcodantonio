@@ -5,7 +5,7 @@ import { checkMigrations, resolveDatabase } from './check-cloudflare-config.mjs'
 
 const production = { isPreview: false, mode: 'production' }
 const { worker } = config
-const binding = 'VISITS'
+const binding = 'DB'
 const domains = worker.domains ?? []
 
 /** @param {Record<string, unknown>} change */

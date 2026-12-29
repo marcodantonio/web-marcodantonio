@@ -164,14 +164,16 @@ function pushFixture(t) {
     npm() {
       test "$#" -eq 2 && test "$1" = run && test "$2" = verify:local || exit 1
       printenv WEB_PUSH_COMMITS >&3
+      prefix=$(git rev-parse --show-prefix) || exit 1
+      echo "checked-prefix=$prefix" >&2
     }
 
     . "$2" >/dev/null
   `
-  const push = (lines, destination = 'origin') =>
+  const push = (lines, destination = 'origin', gitEnv = {}) =>
     spawnSync('sh', ['-c', script, 'pre-push', destination, hook], {
       cwd: root,
-      env,
+      env: { ...env, ...gitEnv },
       encoding: 'utf8',
       input: lines.map((line) => line.join(' ') + '\n').join(''),
     })
@@ -365,6 +367,21 @@ test('verification requires a clean checkout of the exact outgoing commit', (t) 
   assert.notEqual(attempt().status, 0)
 })
 
+test('checks from a linked worktree still know their own folder', (t) => {
+  const { root, file, git, push } = pushFixture(t)
+  writeFileSync(file, 'initial')
+  git('add', '--all')
+  git('commit', '--quiet', '-m', 'base')
+  const head = git('rev-parse', 'HEAD')
+  // Git sets this variable only for the hooks of a linked worktree.
+  const result = push([['refs/heads/main', head, 'refs/heads/main', '0'.repeat(head.length)]], 'origin', {
+    GIT_DIR: join(root, '.git'),
+  })
+  assert.equal(result.status, 0)
+  const expected = basename(join(import.meta.dirname, '../..')) === 'web' ? 'web/' : ''
+  assert.ok(result.stderr.split('\n').includes('checked-prefix=' + expected))
+})
+
 test('native changes already on a fork still need checks on the target branch', (t) => {
   const { root, file, git, push } = pushFixture(t)
   writeFileSync(file, 'initial')
@@ -387,4 +404,20 @@ test('native changes already on a fork still need checks on the target branch', 
       assert.match(result.stderr, /^test$/mu)
     }
   }
+})
+
+test('checks private Worker assignments and fine-grained provider tokens without disclosing values', () => {
+  const value = 'a'.repeat(48)
+
+  for (const key of ['JWT_SECRET', 'ATELIER_EDGE_SECRET', 'APPLE_PRIVATE_KEY', 'STRIPE_SECRET_KEY']) {
+    const source = JSON.stringify({ [key]: value })
+    const findings = scanContent(source, 'settings.json')
+    assert.deepEqual(findings, [{ name: 'worker-credential-assignment', path: 'settings.json' }])
+    assert.deepEqual(scanContent(key + ' = env.' + key, 'worker.ts'), [])
+    assert.deepEqual(scanContent(key + ': bindings.secret()', 'cloudflare.config.ts'), [])
+    assert.ok(!JSON.stringify(findings).includes(value))
+  }
+
+  const token = ['github', 'pat', value].join('_')
+  assert.deepEqual(scanContent(token, 'sample.txt'), [{ name: 'github-personal-access-token', path: 'sample.txt' }])
 })

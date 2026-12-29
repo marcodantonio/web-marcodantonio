@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { hash } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 import {
   existsSync,
@@ -225,4 +226,28 @@ test('the offline inspector validates integrity before handing data to site chec
     /site rejection/u
   )
   assert.equal(connection.isOpen, false)
+})
+
+test('pins the exact export bytes before executing SQL and keeps the digest private', () => {
+  const digest = hash('sha256', dump)
+  const args = ['--file', file, '--sha256', digest]
+  writeFileSync(file, dump)
+  const good = run(args)
+  assert.equal(good.status, 0, good.stderr)
+  assert.equal(good.stdout.trim(), 'D1 restore passed in memory.')
+
+  for (const changed of [dump + '\n', 'invalid synthetic-only SQL']) {
+    writeFileSync(file, changed)
+    const result = run(args)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /digest mismatch/u)
+    assert.ok(!result.stderr.includes(digest))
+    assert.equal(result.stdout, '')
+  }
+
+  writeFileSync(file, dump)
+
+  for (const extra of [['--sha256'], ['--sha256', 'x'], ['--sha256', digest, '--sha256', digest]]) {
+    assert.equal(run(['--file', file, ...extra]).status, 1)
+  }
 })

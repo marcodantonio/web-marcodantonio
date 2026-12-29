@@ -23,5 +23,5 @@ export const views = new Set([...pages, ...places])
 /** Public anchors in the order used by the standalone report. */
 export const anchors = ['content', 'home', 'about', 'projects', 'experience', 'skills', 'ask', 'contact']
 
-/** Browser, Worker and D1 reports share this site's language field and allowlist. */
-export const visitLocale = { languageKey: 'lang', languages: locale.languages } as const
+/** New batches use language. The report still reads the historical lang column. */
+export const visitLocale = { languageKey: 'language', languages: locale.languages } as const

@@ -39,7 +39,7 @@ test('withdrawal survives reload and a fresh opt-in opens one sanitized visit', 
     const sent = await opening
     expect(sent.postDataJSON()).toMatchObject({
       page: '/privacy',
-      lang: 'it',
+      language: 'it',
       events: [{ kind: 'open', name: '/privacy' }],
     })
     expect(sent.postData()).not.toContain('private-probe')

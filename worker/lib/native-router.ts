@@ -1,6 +1,7 @@
 import { finalizeResponse } from './http-adapters.ts'
 import { dispatchRoutes } from './native-router-core.ts'
 import { routePolicy, routeSource } from './route-policy.ts'
+import { registerTable } from './route-registration.ts'
 import { resolveRoute, routeAllow, routingPath, type RoutePolicy } from './route-selection.ts'
 
 type Result<T> = T | Promise<T>
@@ -14,9 +15,11 @@ type RoutingPolicy<Bindings> = RoutePolicy & {
 
 /** Dispatch exact Fetch routes. A miss returns null so the site can serve a page or its own 404. */
 export function createRouter<Bindings>(
-  routes: Record<string, Record<string, Handler<Bindings>>>,
+  table: Record<string, Record<string, Handler<Bindings>>>,
   policy: RoutingPolicy<Bindings> = routePolicy
 ) {
+  const routes = registerTable(table)
+
   return async function dispatch(request: Request, env: Bindings): Promise<Response | null> {
     const url = new URL(request.url)
     url.pathname = routingPath(url.pathname)

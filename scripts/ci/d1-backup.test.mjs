@@ -290,3 +290,23 @@ test('rejects a repository introduced during polling before publishing any SQL',
   await assert.rejects(backup(targets, args(dir), auth))
   assert.deepEqual(readdirSync(dir), ['.git'])
 })
+
+test('checks the byte length of identity downloads without comparing compressed wire sizes', async (t) => {
+  const sql = schema + '\n-- Café'
+  const response = t.mock.method(globalThis, 'fetch', async () => complete())
+
+  for (const length of [String(sql.length), '1', 'invalid']) {
+    response.mock.mockImplementation(async (url) =>
+      url === signed ? new Response(sql, { headers: { 'content-length': length } }) : complete()
+    )
+    await assert.rejects(downloadD1Export(options), /download failed/u)
+  }
+
+  for (const headers of [
+    { 'content-length': String(new TextEncoder().encode(sql).length) },
+    { 'content-encoding': 'gzip', 'content-length': '123' },
+  ]) {
+    response.mock.mockImplementation(async (url) => (url === signed ? new Response(sql, { headers }) : complete()))
+    assert.equal(await downloadD1Export(options), sql)
+  }
+})
