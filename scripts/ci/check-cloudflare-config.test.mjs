@@ -11,6 +11,11 @@ const domains = worker.domains ?? []
 /** @param {Record<string, unknown>} change */
 const withWorker = (change) => ({ worker: { ...worker, ...change } })
 
+test('production uses the existing Worker and its own Crowd namespace', () => {
+  assert.equal(worker.name, 'web-marcodantonio')
+  assert.equal(worker.env.CROWD.worker, worker.name)
+})
+
 test('resolves the configured production D1 ID from a static or callable config', () => {
   assert.ok(resolveDatabase().id === worker.env[binding].id)
   const id = 'aabababa-1234-4abc-8123-aabababababa'
@@ -31,6 +36,10 @@ test('refuses other publication targets, public previews and missing API routing
     { domains: [...domains, 'other.invalid'] },
     { domains: domains.map(() => 'other.invalid') },
     { workersDev: true },
+    { observability: { ...worker.observability, enabled: true } },
+    { observability: { ...worker.observability, logs: { ...worker.observability?.logs, persist: true } } },
+    { observability: { ...worker.observability, traces: { ...worker.observability?.traces, persist: true } } },
+    { observability: { enabled: false, logs: { enabled: true } } },
     { previewUrls: true },
     { assets: { ...worker.assets, notFoundHandling: 'single-page-application' } },
     { assets: { ...worker.assets, runWorkerFirst: [] } },
@@ -62,6 +71,7 @@ test('checks the bindings used by the published Worker', () => {
     { MAIL_INBOX_DEV: { type: 'text', value: '1' } },
     { PUBLIC_RATE_LIMIT: undefined },
     { CONTACT_RATE_LIMIT: undefined },
+    { CROWD: { ...worker.env.CROWD, worker: 'other' } },
     { CROWD: { type: 'durable-object', exportName: 'Missing' } },
   ]) {
     const env = { ...worker.env, ...change }

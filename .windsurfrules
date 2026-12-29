@@ -1,4 +1,4 @@
-# web-portfolio — Windsurf Rules
+# web-marcodantonio - Windsurf Rules
 
 One-page portfolio and personAI for Marco D'Antonio.
 Stack: Astro 7, React 19, Three.js, Lenis, Cloudflare Workers AI.
@@ -6,12 +6,12 @@ Deployed on Cloudflare Workers with the `cf` CLI.
 
 ## Read first
 
-- README.md — stack, commands, section map
-- AGENTS.md — working rules
-- docs/CODEBASE.md — architecture and file map
-- docs/DESIGN-SYSTEM.md — tokens, primitives, reuse checklist
-- docs/COMPONENTS.md — component catalog
-- docs/ANIMATION-GUIDE.md — scroll-signal pattern, motion tokens
+- README.md - stack, commands, section map
+- AGENTS.md - working rules
+- docs/CODEBASE.md - architecture and file map
+- docs/DESIGN-SYSTEM.md - tokens, primitives, reuse checklist
+- docs/COMPONENTS.md - component catalog
+- docs/ANIMATION-GUIDE.md - scroll-signal pattern, motion tokens
 
 ## Architecture
 
@@ -27,7 +27,7 @@ Never hardcode UI strings in components.
 
 ## Scroll animation
 
-Subscribe to `src/lib/scroll-signal` — NEVER add your own scroll listeners:
+Subscribe to `src/lib/scroll-signal` - NEVER add your own scroll listeners:
 ```tsx
 useEffect(() => {
   return subscribeScroll(() => { /* your animation */ });

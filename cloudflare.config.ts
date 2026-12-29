@@ -3,7 +3,7 @@ import { bindings, defineConfig, exports, triggers } from 'cf/config'
 import { hosts } from './worker/lib/hosts.ts'
 import { nativeRateLimit } from './config/rate-limit.ts'
 
-const NAME = 'web-portfolio'
+const NAME = 'web-marcodantonio'
 const contactSender = 'contact@marcodantonio.it'
 
 export default defineConfig({
@@ -16,7 +16,12 @@ export default defineConfig({
     triggers: [triggers.scheduled({ schedule: '17 3 * * *' })],
     workersDev: false,
     previewUrls: false,
-    observability: { enabled: false },
+    observability: {
+      enabled: false,
+      redactQueryString: true,
+      logs: { enabled: false, invocationLogs: false, persist: false },
+      traces: { enabled: false, persist: false },
+    },
     assets: {
       notFoundHandling: '404-page',
       // The Worker chooses the language of the first page and answers the API. All the rest is static.

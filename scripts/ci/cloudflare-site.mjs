@@ -4,7 +4,7 @@ export { hosts as domains } from '../../worker/lib/hosts.ts'
 /** D1 binding on the production Worker. */
 export const binding = 'DB'
 /** Expected production Worker. */
-export const workerName = 'web-portfolio'
+export const workerName = 'web-marcodantonio'
 
 export { cloudflareConfig }
 
@@ -12,9 +12,16 @@ export { cloudflareConfig }
 
 /** Check the bindings specific to this site. @param {NonNullable<SiteConfig['worker']>} worker */
 export function hasSiteBindings(worker) {
-  const { env } = worker
+  const { env, observability } = worker
 
   return (
+    observability?.enabled === false &&
+    observability.redactQueryString === true &&
+    observability.logs?.enabled === false &&
+    observability.logs.invocationLogs === false &&
+    observability.logs.persist === false &&
+    observability.traces?.enabled === false &&
+    observability.traces.persist === false &&
     env.AI?.type === 'ai' &&
     env.CONTACT_FROM_EMAIL?.value === 'contact@marcodantonio.it' &&
     env.EMAIL?.type === 'send-email' &&
@@ -32,6 +39,7 @@ export function hasSiteBindings(worker) {
     env.CONTACT_RATE_LIMIT.simple.limit === 3 &&
     env.CONTACT_RATE_LIMIT.simple.period === 60 &&
     env.CROWD?.type === 'durable-object' &&
+    env.CROWD.worker === workerName &&
     env.CROWD.exportName === 'Crowd' &&
     worker.exports?.Crowd?.storage === 'sqlite'
   )
