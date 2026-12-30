@@ -313,7 +313,7 @@ it.each([
 it('freezes batch metadata before waiting for a lock and rechecks page eligibility on dispatch', async () => {
   const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok)
   let page = 'home'
-  let language = 'it'
+  let language = 'IT-CH'
   let theme: 'light' | 'dark' = 'dark'
   let eligible = true
   const onDispatch = vi.fn()
@@ -346,7 +346,7 @@ it('freezes batch metadata before waiting for a lock and rechecks page eligibili
   })
   await drain()
   eligible = true
-  language = 'private'
+  language = 'fr-CA'
   vi.advanceTimersByTime(15_000)
   await drain()
   expect(request).toHaveBeenCalledOnce()

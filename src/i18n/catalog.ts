@@ -18,13 +18,19 @@ export function initializeCatalog(
   supportedLngs: readonly string[],
   options: CatalogOptions = {}
 ): i18n {
+  const fallback = options.fallback
+
+  if (!supportedLngs.includes(language) || (fallback !== undefined && !supportedLngs.includes(fallback))) {
+    throw new RangeError('Unsupported catalog language')
+  }
+
   const instance = options.instance ?? createInstance()
   void instance.init({
     initAsync: false,
     resources: {},
     lng: language,
     supportedLngs,
-    fallbackLng: options.fallback ?? false,
+    fallbackLng: fallback ?? false,
     ...(options.onMissing && {
       parseMissingKeyHandler(key: string, value?: string) {
         options.onMissing?.()
@@ -222,6 +228,11 @@ export async function prepareCatalog<L extends string, T extends TranslationReso
     const catalog =
       defaults === 'source' ? resourceStore(loaders, (_, source) => source) : createDeferredCatalog(loaders, defaults)
     const languages = initial ?? (Object.keys(loaders) as L[])
+
+    for (const language of languages) {
+      checkLanguage(loaders, language, 'Unsupported catalog language')
+    }
+
     await Promise.all(languages.map(catalog.load))
 
     return catalog
@@ -262,4 +273,24 @@ export function createCatalogInstaller<L extends string>(
   }, false)
 
   return (language: L) => (engine.hasResourceBundle(language, namespace) ? Promise.resolve() : install(language))
+}
+
+type CatalogPage = {
+  documentElement: { lang: string }
+  querySelector: (selector: string) => unknown
+}
+
+/** Undefined prepares all languages on the server. An empty list defers loading to app bootstrap. */
+export function initialLanguages<L extends string>(
+  ...args:
+    | [mode: 'deferred', select?: undefined, page?: CatalogPage | null]
+    | [mode: 'document' | 'astro', select: (tag: string) => L[], page?: CatalogPage | null]
+) {
+  const [mode, select, page = (globalThis as { document?: CatalogPage }).document] = args
+
+  if (!page || (mode === 'astro' && !page.querySelector('astro-island, meta[name="astro-view-transitions-enabled"]'))) {
+    return undefined
+  }
+
+  return mode === 'deferred' ? [] : select(page.documentElement.lang)
 }

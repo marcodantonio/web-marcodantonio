@@ -25,6 +25,7 @@ export type RouteResolution<T> = {
   method: string
   chain: Match<T>[]
   endpoint: Match<T> | undefined
+  allowed?: readonly string[] | undefined
   failure: Failure | null
 }
 
@@ -233,6 +234,7 @@ export function resolveRoute<T>(
       method,
       chain,
       endpoint,
+      allowed: verbs,
       failure: endpoint ? null : miss(policy, verbs),
     }
   }
@@ -265,6 +267,7 @@ export function resolveRoute<T>(
     method: accepts.method,
     chain,
     endpoint,
+    allowed: accepts.allowed,
     failure: endpoint ? null : miss(policy, accepts.allowed),
   }
 }

@@ -1,6 +1,6 @@
 import { agentDiscoveryLinks } from '@/lib/agent-discovery'
 import { alternates, exploreAlternates, privacyAlternates } from '@/lib/seo'
-import { buildSitemapXml, type SitemapEntry } from '@/lib/sitemap'
+import { sitemapResponse, type SitemapEntry } from '@/lib/sitemap'
 import { absoluteUrl } from '@/site'
 
 /** Build this endpoint with the static site. */
@@ -13,7 +13,5 @@ export function GET() {
   )
   entries.push({ loc: absoluteUrl(agentDiscoveryLinks.serviceDoc) })
 
-  return new Response(buildSitemapXml(entries) + '\n', {
-    headers: { 'Content-Type': 'application/xml; charset=utf-8' },
-  })
+  return sitemapResponse(entries)
 }

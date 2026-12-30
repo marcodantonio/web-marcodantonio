@@ -36,6 +36,13 @@ test('production and staging require assets and exclude local mail bindings', ()
   }
 })
 
+test('a valid release database cannot mask a second D1 binding', () => {
+  const env = { ...worker.env, OTHER: { ...database, name: 'other-db' } }
+  assert.throws(() => releaseDatabase({ ...worker, env }, policy), /D1/u)
+  const queue = { type: 'queue' }
+  assert.deepEqual(releaseDatabase({ ...worker, env: { ...worker.env, QUEUE: queue } }, policy), database)
+})
+
 test('only the named D1 binding with a safe name and valid UUID qualifies', () => {
   for (const change of [
     { type: 'kv' },

@@ -14,7 +14,12 @@ test('the site uses the same browser baseline and external styles for every Astr
   assert.equal(config.server.port, developmentPort)
   assert.ok(['localhost', '127.0.0.1'].includes(config.server.host))
   assert.equal(config.vite.server.strictPort, true)
-  assert.deepEqual(config.vite.server.watch.ignored, ['**/.cloudflare/**', '**/.wrangler/**', '**/.playwright-cli/**'])
+  assert.deepEqual(config.vite.server.watch.ignored, [
+    '**/.cloudflare/**',
+    '**/.wrangler/**',
+    '**/.playwright-cli/**',
+    '**/.playwright/**',
+  ])
   assert.equal(config.vite.resolve?.alias?.['@'], undefined)
   assert.equal(config.prerenderConflictBehavior, 'error')
   assert.equal(config.output, 'server')

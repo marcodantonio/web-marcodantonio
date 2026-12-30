@@ -18,3 +18,9 @@ test('keeps the site default for missing and unsupported document languages', ()
   expect(toastLabels('pt-BR')).toEqual(toastLabels('it'))
   expect(toastLabels('constructor')).toEqual(toastLabels('it'))
 })
+
+test('treats the document language as a single tag, never an Accept-Language list', () => {
+  for (const tag of ['en-US, it;q=0.5', 'IT-CH, en', 'it;q=1', 'en;q=1']) {
+    expect(toastLabels(tag)).toBe(toastLabels(locale.fallback))
+  }
+})

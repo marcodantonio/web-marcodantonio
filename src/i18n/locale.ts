@@ -1,5 +1,10 @@
 const tags = { it: 'it-IT', en: 'en-US', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' } as const
 
+/** Parse the primary subtag without mapping unknown languages to the project default. */
+export function primaryLanguage(value: string | null | undefined) {
+  return /^([a-z]{1,8})(?:-[a-z0-9]{1,8})*$/iu.exec(value?.trim() ?? '')?.[1]?.toLowerCase()
+}
+
 /** Keep URL and stored values strict. Only browser preferences accept regional language tags. */
 export function createLocale<L extends keyof typeof tags>(languages: readonly L[], fallback: NoInfer<L>) {
   const supported = new Set<string>(languages)
@@ -50,9 +55,7 @@ export function createLocale<L extends keyof typeof tags>(languages: readonly L[
       return input.stored
     }
 
-    const language = /^([a-z]{1,8})(?:-[a-z0-9]{1,8})*$/iu
-      .exec(input.documentLanguage?.trim() ?? '')?.[1]
-      ?.toLowerCase()
+    const language = primaryLanguage(input.documentLanguage)
 
     return isLocale(language) ? language : detect(input.accepted)
   }

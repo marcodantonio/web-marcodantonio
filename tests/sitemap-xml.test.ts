@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { buildSitemapXml } from '../src/lib/sitemap'
+import { buildSitemapXml, sitemapResponse } from '../src/lib/sitemap'
 
 it('emits an empty URL set without a language namespace', () => {
   expect(buildSitemapXml([])).toBe(
@@ -30,4 +30,21 @@ it('escapes localized links and writes optional metadata only for the correspond
   expect(xml).toContain('<changefreq>weekly</changefreq>')
   expect(xml).toContain('<priority>0.5</priority>')
   expect(xml).toContain('<url>\n    <loc>https://example.test/plain</loc>\n  </url>\n</urlset>')
+})
+
+it('omits the XHTML namespace when there are no alternate links', () => {
+  expect(buildSitemapXml([{ loc: 'https://example.test/', alternates: {} }])).not.toContain('xhtml')
+})
+
+it('serves ordered UTF-8 XML with one final newline and preserves route cache headers', async () => {
+  const entries = [{ loc: 'https://example.test/é' }, { loc: 'https://example.test/a' }]
+  const headers = new Headers({ 'Cache-Control': 'public, max-age=3600', 'Cache-Tag': 'catalog' })
+  const response = sitemapResponse(entries, headers)
+
+  expect(response.headers.get('Content-Type')).toBe('application/xml; charset=utf-8')
+  expect(response.headers.get('Cache-Control')).toBe('public, max-age=3600')
+  expect(response.headers.get('Cache-Tag')).toBe('catalog')
+  expect(headers.has('Content-Type')).toBe(false)
+  expect(await response.text()).toBe(buildSitemapXml(entries) + '\n')
+  expect(sitemapResponse(entries).headers.has('Cache-Control')).toBe(false)
 })

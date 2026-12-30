@@ -5,8 +5,12 @@ import { executeRelease, publish } from './publish.mjs'
 export { publish }
 
 /** Explicit programmatic release. Synchronous sites still report failures to the caller immediately. */
-export function deploy(target, stripeImportTree) {
-  return executeRelease({ target, stripeImportTree, dryRun: false }, releaseSite)
+export function deploy(target, ...extra) {
+  if (extra.length > 0) {
+    throw new Error('Unexpected deployment arguments')
+  }
+
+  return executeRelease({ target, dryRun: false }, releaseSite)
 }
 
 if (import.meta.main) {

@@ -62,6 +62,27 @@ test('security headers preserve application policy, cookies and response metadat
   expect(headers.get('Strict-Transport-Security')).toBe('max-age=31536000; includeSubDomains; preload')
 })
 
+test('empty CSP falls back to denial without weakening an existing private referrer policy', () => {
+  const headers = new Headers({ 'Content-Security-Policy': '', 'Referrer-Policy': 'no-referrer' })
+  applyHttpSecurity(headers, { secure: true })
+  expect(headers.get('Content-Security-Policy')).toContain("default-src 'none'")
+  expect(headers.get('Referrer-Policy')).toBe('no-referrer')
+})
+
+test('issuing cookies excludes public and edge storage while anonymous assets retain their lifetime', () => {
+  const headers = new Headers({ 'Cache-Control': 'public, max-age=600', 'CDN-Cache-Control': 'max-age=900' })
+  applyHttpSecurity(headers, { secure: true })
+  expect(headers.get('Cache-Control')).toBe('public, max-age=600')
+  expect(headers.get('CDN-Cache-Control')).toBe('max-age=900')
+
+  headers.append('Set-Cookie', 'session=a; HttpOnly')
+  headers.append('Set-Cookie', 'csrf=b; Secure')
+  applyHttpSecurity(headers, { secure: true })
+  expect(headers.get('Cache-Control')).toBe('no-store')
+  expect(headers.has('CDN-Cache-Control')).toBe(false)
+  expect(headers.getSetCookie()).toEqual(['session=a; HttpOnly', 'csrf=b; Secure'])
+})
+
 test('Worker replies without an application CSP deny active content and embedding', () => {
   const headers = new Headers()
   applyHttpSecurity(headers, { secure: true })

@@ -35,6 +35,7 @@ export function releaseDatabase(worker, { name, domains, binding, entrypoint = '
 
   if (
     database?.type !== 'd1' ||
+    Object.entries(env).some(([key, value]) => key !== binding && value?.type === 'd1') ||
     typeof database.name !== 'string' ||
     typeof database.id !== 'string' ||
     !uuid.test(database.id)

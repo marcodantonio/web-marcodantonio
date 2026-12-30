@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dispatchRoutes } from '../worker/lib/native-router-core.ts'
+import { createRouteResolver, dispatchRoutes } from '../worker/lib/native-router-core.ts'
 
 test('handlers unwind in registration order and can replace a downstream response', async () => {
   const calls: string[] = []
@@ -101,4 +101,23 @@ test('an empty selection delegates to the site while a failed endpoint retains i
 
   expect(await dispatch([])).toBeNull()
   expect((await dispatch([endpoint]))?.status).toBe(500)
+})
+
+test('router policies stay isolated and resolve late registrations against the inspected URL', () => {
+  const routes: Record<string, Record<string, string>> = {}
+  const source = { kind: 'exact', routes } as const
+  const strict = createRouteResolver<string>(source, { head: 'explicit', methodMismatch: 'not-found' })
+  const implicit = createRouteResolver<string>(source, { head: 'implicit', methodMismatch: 'method-not-allowed' })
+  const request = new Request('https://router.test/original', { method: 'HEAD' })
+  const url = new URL('/items', request.url)
+  routes['/items'] = { GET: 'read' }
+
+  expect(strict(request, url).endpoint).toBeUndefined()
+  expect(implicit(request, url).endpoint?.route).toBe('read')
+  expect(implicit(request).endpoint).toBeUndefined()
+  expect(strict(request, url).failure).toEqual({ status: 404 })
+  const denied = implicit(new Request(url, { method: 'DELETE' })).methodFailure()
+  expect(denied?.status).toBe(405)
+  expect(denied?.headers.get('Allow')).toBe('GET, HEAD')
+  expect(strict(request, url).methodFailure()).toBeNull()
 })

@@ -54,9 +54,12 @@ test('rejects inconsistent targets, tags, options and missing release actions be
     [{ ...staged, tree: '' }, true],
     [{ ...staged, dryRun: true }, true],
     [{ ...staged, mode: 'production' }, true],
+    [{ ...production, mode: 'unsupported', tree }, true],
     [{ ...staged, stripeImportTree: tree }, true],
     [{ ...production, mode: 'production-stripe-migration', tree }, true],
     [{ ...production, mode: 'production-stripe-migration', tree, stripeImportTree: 'b'.repeat(40) }, true],
+    [{ ...production, mode: 'production-stripe-migration', tree, stripeImportTree: tree }, true],
+    [{ ...production, stripeImportTree: tree }, false],
   ]) {
     const actions = observe()
     assert.throws(() => run(options, actions, stagedSite))
@@ -69,15 +72,6 @@ test('rejects inconsistent targets, tags, options and missing release actions be
     assert.throws(() => run(staged, actions, true))
     assert.deepEqual(actions.calls, [])
   }
-})
-
-test('a production import requires its exact tree and the staged release policy', () => {
-  const options = { ...production, mode: 'production-stripe-migration', tree, stripeImportTree: tree }
-  const actions = observe()
-  assert.throws(() => run(options, actions, false))
-  assert.deepEqual(actions.calls, [])
-  run(options, actions, true)
-  assert.equal(actions.calls.at(-2), 'deploy --mode production-stripe-migration --no-provision --tag ' + tree)
 })
 
 test('a staged release preserves recovery, provisioning, migration and probe order and stops on failure', () => {

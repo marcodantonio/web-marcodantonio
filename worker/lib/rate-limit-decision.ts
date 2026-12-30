@@ -21,8 +21,15 @@ export function rateLimitKey(subject: string | null | undefined, scope?: string)
 }
 
 /** Consume the native quota once and propagate binding errors to the caller. */
-export const consumeBinding = async (binding: Binding, key: string) =>
-  (await binding.limit({ key: rateLimitKey(key) })).success
+export async function consumeBinding(binding: Binding, key: string) {
+  const result = await binding.limit({ key: rateLimitKey(key) })
+
+  if (!Object.hasOwn(result, 'success') || typeof result.success !== 'boolean') {
+    throw new TypeError('Invalid rate limit result')
+  }
+
+  return result.success
+}
 
 export type RateLimitDecision =
   { allowed: true } | { allowed: false; status: 429; retryAfterSeconds: number } | { allowed: false; status: 503 }
@@ -82,6 +89,14 @@ export async function bindingLimitResponse(binding: Binding, key: string, render
   const decision = await decideBinding(binding, key)
 
   return decision.allowed ? undefined : rateLimitResponse(decision, render)
+}
+
+/** Each request supplies its own context. Stateless renderers only need the status. */
+export function createBindingFailure<Context = void>(
+  render: (status: LimitFailure['status'], context: Context) => Response
+) {
+  return (binding: Binding, key: string, context: Context) =>
+    bindingLimitResponse(binding, key, (status) => render(status, context))
 }
 
 type RateWindow = { count: number; expiresAt: number }

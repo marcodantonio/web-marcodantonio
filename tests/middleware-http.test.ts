@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { finalizeHttp } from '../src/middleware-http.server'
+import { finalizeHttp, isHtmlResponse } from '../src/middleware-http.server'
 
 test('leaves prerendered responses and ordinary page streams untouched', async () => {
   const request = new Request('https://example.test/page')
@@ -21,4 +21,43 @@ test('strips the final HEAD body only after page middleware has added its header
   expect(response.body).toBeNull()
   expect(response.status).toBe(404)
   expect(response.headers.get('Content-Language')).toBe('it')
+})
+
+test('does not access a request during prerendering', async () => {
+  const page = new Response('static')
+  const context = {
+    isPrerendered: true,
+    get request(): Request {
+      throw new Error('No incoming request')
+    },
+  }
+
+  expect(await finalizeHttp(context, async () => page)).toBe(page)
+})
+
+test('keeps the incoming HEAD method across a downstream rewrite and cancels the stream', async () => {
+  const context = { request: new Request('https://example.test/', { method: 'HEAD' }), isPrerendered: false }
+  const cancel = vi.fn()
+  const response = await finalizeHttp(context, async () => {
+    context.request = new Request('https://example.test/rewritten')
+
+    return new Response(new ReadableStream({ cancel }), {
+      status: 200,
+      statusText: 'Rendered',
+      headers: { 'Content-Length': '42', ETag: '"page"' },
+    })
+  })
+
+  expect(response.body).toBeNull()
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(response.statusText).toBe('Rendered')
+  expect(response.headers.get('Content-Length')).toBe('42')
+  expect(response.headers.get('ETag')).toBe('"page"')
+})
+
+test('recognizes HTML independently of casing and parameters, without matching other types', () => {
+  const page = (type: string) => new Response(null, { headers: { 'Content-Type': type } })
+  expect(isHtmlResponse(page('Text/HTML ; charset=utf-8'))).toBe(true)
+  expect(isHtmlResponse(page('text/html-preview'))).toBe(false)
+  expect(isHtmlResponse(new Response(null))).toBe(false)
 })

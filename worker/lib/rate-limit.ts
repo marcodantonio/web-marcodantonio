@@ -1,5 +1,5 @@
 import { failure } from './http-response'
-import { bindingLimitResponse, rateLimitResponse } from './rate-limit-decision'
+import { createBindingFailure, rateLimitResponse } from './rate-limit-decision'
 
 /** Contact and chat use the same compact error for native and per-isolate limits. */
 export function limitFailure(retryAfterSeconds: number) {
@@ -12,6 +12,4 @@ export function emptyLimitFailure(retryAfterSeconds: number) {
 }
 
 /** Stop before the local counter and provider calls if the native quota cannot allow this request. */
-export function bindingFailure(binding: RateLimit, key: string) {
-  return bindingLimitResponse(binding, key, (status) => failure(status === 503 ? 'failed' : 'limit', status))
-}
+export const bindingFailure = createBindingFailure((status) => failure(status === 503 ? 'failed' : 'limit', status))

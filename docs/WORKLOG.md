@@ -1,5 +1,9 @@
 # Worklog
 
+## Portfolio behavior checks
+
+Separate the Fetch adapter from the router entry point. Exercise routing, HTTP policy, translated catalogs, delivery failures, theme and consent through site fixtures. Check the built site with the local browser journey before publishing.
+
 ## Private Worker replies and chat validation
 
 Use the same storage policy for JSON and rate limit failures. Router-generated 405 replies retain Allow and forbid caching. Exercise explicit invalid origins and malformed model output through the local chat route with simulated Turnstile and Workers AI. Raise the project statement floor to 63% after measuring the full suite.

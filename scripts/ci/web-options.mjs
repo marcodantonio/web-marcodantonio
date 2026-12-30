@@ -1,8 +1,12 @@
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 
-/** @param {string[]} [args] */
-export function developmentPort(args) {
+/** @param {string[]} [args] @param {NodeJS.ProcessEnv} [env] */
+export function developmentPort(args, env = process.env) {
+  if (Object.keys(env).some((key) => /^npm_config_port$/iu.test(key))) {
+    throw new Error('Pass --port after the npm separator.')
+  }
+
   const { values, tokens } = parseArgs({ args, tokens: true, options: { port: { type: 'string' } } })
   const port = values.port
 
@@ -29,7 +33,6 @@ export function releaseOptions(args, staged, env = process.env) {
     tokens: true,
     options: {
       target: { type: 'string' },
-      'stripe-import-tree': { type: 'string' },
       'dry-run': { type: 'boolean' },
     },
   })
@@ -45,7 +48,7 @@ export function releaseOptions(args, staged, env = process.env) {
     throw new Error('Pass all deployment options after the npm separator.')
   }
 
-  const npmFlags = keys.filter((key) => /^npm_config_dry_?run$/iu.test(key))
+  const npmFlags = keys.filter((key) => /^npm_config_dry[_-]*run$/iu.test(key))
 
   if (npmFlags.some((key) => key.toLowerCase() !== 'npm_config_dry_run' || env[key] !== 'true')) {
     throw new Error('Invalid npm dry-run option. Use npm run deploy -- --dry-run.')
@@ -58,15 +61,10 @@ export function releaseOptions(args, staged, env = process.env) {
   }
 
   const target = values.target ?? (staged ? undefined : 'production')
-  const stripeImportTree = values['stripe-import-tree']
 
   if (target !== 'production' && !(staged && target === 'staging')) {
     throw new Error('Invalid or missing deployment target.')
   }
 
-  if (stripeImportTree !== undefined && (!staged || target !== 'production' || !stripeImportTree)) {
-    throw new Error('Invalid Stripe import target.')
-  }
-
-  return { target, dryRun, stripeImportTree }
+  return { target, dryRun }
 }

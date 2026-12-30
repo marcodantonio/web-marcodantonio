@@ -107,6 +107,8 @@ i18n, `src/middleware.ts` passes the resulting path to Astro without a second re
 
 ## Data flow
 
+The Worker exposes the router through `worker/lib/native-router.ts`. The Fetch adapter in `worker/lib/native-router-adapter.ts` applies site policy and finalizes responses around route selection and dispatch.
+
 - `src/i18n/` contains the site copy and localized descriptions. `dictionary[lang]` keeps the typed shape used by components and visit reports.
 - `src/lib/seo.ts` builds the head for Astro and the current page. `src/lib/update-head.ts` updates the title, canonical URL, language links, social tags and structured data after a language change or in-page navigation. The missing page keeps its requested URL.
 - **Metadata helper**: `src/lib/seo.ts` centralizes locale metadata, `hreflang`, JSON-LD, and shared SEO constants

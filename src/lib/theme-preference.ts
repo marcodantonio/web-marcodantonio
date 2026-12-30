@@ -97,6 +97,18 @@ export function resolveTheme(preference: ExplicitTheme | 'auto' | 'system', dark
   return explicitTheme(preference) ?? (dark ? 'dark' : 'light')
 }
 
+/** Native color-scheme can resolve a palette even without an explicit document preference. */
+export function documentTheme(mode: 'attribute' | 'native' = 'attribute'): ExplicitTheme {
+  const root = document.documentElement
+  const selected = explicitTheme(root.dataset['theme'])
+
+  if (mode === 'attribute') {
+    return selected ?? 'light'
+  }
+
+  return explicitTheme(getComputedStyle(root).colorScheme) ?? selected ?? resolveTheme('system', systemDark())
+}
+
 /** A missing attribute lets CSS follow the system. Only opt-in browser chrome follows the palette. */
 export function applyDocumentTheme(theme: ExplicitTheme | null) {
   const { dataset } = document.documentElement

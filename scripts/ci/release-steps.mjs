@@ -1,8 +1,9 @@
 import { deployArgs } from './cloudflare-release.mjs'
 
 /** Validate the whole plan before any provisioning, D1 mutation or publication. */
-export function releaseSteps({ target, dryRun, mode, tree, stripeImportTree }, actions, stagedSite) {
+export function releaseSteps({ target, dryRun, mode, tree, ...unknown }, actions, stagedSite) {
   if (
+    Object.keys(unknown).length > 0 ||
     typeof stagedSite !== 'boolean' ||
     typeof dryRun !== 'boolean' ||
     (target !== 'production' && !(stagedSite && target === 'staging'))
@@ -11,19 +12,10 @@ export function releaseSteps({ target, dryRun, mode, tree, stripeImportTree }, a
   }
 
   if (stagedSite) {
-    const importing = stripeImportTree !== undefined
-    const expectedMode = importing ? 'production-stripe-migration' : target
-
-    if (
-      dryRun ||
-      mode !== expectedMode ||
-      typeof tree !== 'string' ||
-      !/^[a-f0-9]{40}$/u.test(tree) ||
-      (importing && (target !== 'production' || stripeImportTree !== tree))
-    ) {
+    if (dryRun || mode !== target || typeof tree !== 'string' || !/^[a-f0-9]{40}$/u.test(tree)) {
       throw new Error('Tagged releases require the exact target mode and tree without dry-run')
     }
-  } else if (mode !== undefined || tree !== undefined || stripeImportTree !== undefined) {
+  } else if (mode !== undefined || tree !== undefined) {
     throw new Error('Production-only releases cannot use a tagged mode')
   }
 

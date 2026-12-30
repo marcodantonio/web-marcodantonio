@@ -1,4 +1,5 @@
 import { visitSource } from '../../worker/modules/visit-source.ts'
+import { documentTheme } from './theme-preference.ts'
 import type { VisitWireEvent } from './visit-data.ts'
 
 /** Both visit methods use same-origin cookies and reject redirects, including during page exit. */
@@ -68,7 +69,7 @@ export function visitAdapter(site: VisitAdapter) {
   return {
     eligible,
     language: site.language ?? (() => document.documentElement.lang),
-    theme: site.theme ?? (() => (document.documentElement.dataset['theme'] === 'dark' ? 'dark' : 'light')),
+    theme: site.theme ?? documentTheme,
     clock: {
       openingName: site.page,
       sourceNow: () => (eligible() ? sourceNow() : ''),

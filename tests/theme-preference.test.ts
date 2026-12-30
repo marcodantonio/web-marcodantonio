@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
+  documentTheme,
   explicitTheme,
   resolveTheme,
   themeWithDefault,
@@ -87,4 +88,20 @@ test('resolves both automatic preferences without changing explicit colors or co
   expect(resolveTheme('light', true)).toBe('light')
   expect(themeWithDefault('invalid', 'light')).toBe('light')
   expect(themeWithDefault('dark', 'system')).toBe('dark')
+})
+
+test('reads the document palette without a media query unless CSS delegates to the system', () => {
+  const matchMedia = vi.fn(() => ({ matches: true }))
+  vi.stubGlobal('window', { matchMedia })
+  const root = { dataset: { theme: 'dark' } }
+  vi.stubGlobal('document', { documentElement: root })
+  expect(documentTheme()).toBe('dark')
+  vi.stubGlobal('getComputedStyle', () => ({ colorScheme: 'light' }))
+  expect(documentTheme('native')).toBe('light')
+  root.dataset.theme = ''
+  expect(documentTheme()).toBe('light')
+  expect(matchMedia).not.toHaveBeenCalled()
+  vi.stubGlobal('getComputedStyle', () => ({ colorScheme: 'light dark' }))
+  expect(documentTheme('native')).toBe('dark')
+  expect(matchMedia).toHaveBeenCalledOnce()
 })

@@ -1,13 +1,46 @@
+import type { Page } from '@playwright/test'
 import { localBrowser } from '../../config/playwright-base.ts'
 import { expectAccessible } from './axe.ts'
 import { expect, test } from './browser-fixtures.ts'
+import { journey } from './journey-site.ts'
 
 const { baseURL } = localBrowser()
-const path = '/privacy'
-const panelSelector = '#consent'
-const triggerSelector = 'button[popovertarget="consent"]'
+const { path, panelSelector, triggerSelector, openingName, hydration } = journey
+
+async function waitForHydration(page: Page) {
+  if (hydration) {
+    await expect(page.locator(hydration.selector)).toHaveCount(hydration.count)
+  }
+}
 
 test.use({ baseURL, locale: 'it-IT', reducedMotion: 'reduce' })
+
+test.beforeEach(async ({ page }) => {
+  await journey.prepare?.(page, baseURL)
+})
+
+test.describe('public Astro document', () => {
+  test.use({ javaScriptEnabled: false, serviceWorkers: 'block' })
+
+  test('keeps content and links usable without hydration or analytics', async ({ page, context, visitMethods }) => {
+    await context.addCookies([{ name: 'consent', value: 'no', url: baseURL }])
+    const response = await page.goto(path)
+
+    expect(response?.status()).toBe(200)
+    await expect(page.locator('html')).toHaveAttribute('lang', /^it(?:-|$)/iu)
+    await expect(page).toHaveTitle(/\S/u)
+    await expect(page.getByRole('main')).toBeVisible()
+    const heading = page.getByRole('heading', { level: 1 }).first()
+    await expect(heading).toBeVisible()
+    await expect(heading).toHaveAccessibleName(/\S/u)
+
+    const link = page.getByRole('link').first()
+    await expect(link).toHaveAttribute('href', /\S/u)
+    await link.focus()
+    await expect(link).toBeFocused()
+    expect(visitMethods).toEqual([])
+  })
+})
 
 test('withdrawal survives reload and a fresh opt-in opens one sanitized visit', async ({
   page,
@@ -18,7 +51,8 @@ test('withdrawal survives reload and a fresh opt-in opens one sanitized visit', 
   page.on('pageerror', (error) => errors.push(error.message))
   await context.addCookies([{ name: 'consent', value: 'no', url: baseURL }])
   await page.goto(path + '?trace=private-probe#private-probe')
-  await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
+  await waitForHydration(page)
+
   const panel = page.locator(panelSelector)
   const settings = page.locator(triggerSelector)
   const accept = panel.getByRole('button', { name: 'Accetta', exact: true })
@@ -38,9 +72,9 @@ test('withdrawal survives reload and a fresh opt-in opens one sanitized visit', 
     await accept.press('Enter')
     const sent = await opening
     expect(sent.postDataJSON()).toMatchObject({
-      page: '/privacy',
+      page: openingName,
       language: 'it',
-      events: [{ kind: 'open', name: '/privacy' }],
+      events: [{ kind: 'open', name: openingName }],
     })
     expect(sent.postData()).not.toContain('private-probe')
     expect(sent.headers()['referer'] ?? '').not.toContain('private-probe')
@@ -62,7 +96,8 @@ test('withdrawal survives reload and a fresh opt-in opens one sanitized visit', 
 
     if (round === 1) {
       await page.reload()
-      await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
+      await waitForHydration(page)
+
       await expect(settings).toBeVisible()
       await expect(panel).toBeHidden()
       await settings.click()
@@ -77,6 +112,8 @@ test('withdrawal survives reload and a fresh opt-in opens one sanitized visit', 
 test('a failed removal resumes on reload without collecting a new visit', async ({ context, page, visitMethods }) => {
   await context.addCookies([{ name: 'consent', value: 'yes', url: baseURL }])
   await page.goto(path)
+  await waitForHydration(page)
+
   await expect.poll(() => visitMethods).toEqual(['POST'])
 
   const endpoint = baseURL + '/api/visits'
@@ -100,6 +137,8 @@ test('a failed removal resumes on reload without collecting a new visit', async 
 
   await page.unroute(endpoint)
   await page.reload()
+  await waitForHydration(page)
+
   await expect.poll(() => visitMethods).toEqual(['POST', 'DELETE'])
   await expect.poll(pending).toBeNull()
   await expect(page.locator(panelSelector)).toBeHidden()

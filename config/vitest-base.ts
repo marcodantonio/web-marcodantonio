@@ -30,7 +30,12 @@ export function coverageForRun(args: string[]) {
     selected.size > 0 && selected.size < projects.size && [...selected].every((name) => projects.has(name))
   const { thresholds, ...sources } = coverage
 
-  return thresholds && (fileSubset || options.testNamePattern || projectSubset) ? sources : coverage
+  // A match-all expression still runs the entire suite.
+  const pattern = options.testNamePattern
+  const source = pattern instanceof RegExp ? pattern.source : pattern
+  const nameSubset = source && !['.*', '^', '$', '(?:)'].includes(source)
+
+  return thresholds && (fileSubset || nameSubset || projectSubset) ? sources : coverage
 }
 
 /** Keep local environment files out of every test project and report coverage consistently. */

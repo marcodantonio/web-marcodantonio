@@ -25,6 +25,20 @@ test('rejects unknown, unavailable, unsafe and aliased D1 targets', () => {
   )
 })
 
+test('both release directions reject shared D1 names or UUIDs before remote work', () => {
+  const distinct = { name: 'site-staging', id: 'abcdef02-1234-4234-8234-123456789012' }
+
+  for (const target of ['production', 'staging']) {
+    for (const alias of [{ name: production().name }, { id: production().id.toUpperCase() }]) {
+      const staging = () => ({ ...distinct, ...alias })
+      assert.throws(() => preflight({ production, staging }, target), /distinct D1 databases/u)
+    }
+
+    const binding = preflight({ production, staging: () => distinct }, target)
+    assert.deepEqual(binding, target === 'production' ? production() : distinct)
+  }
+})
+
 test('deploy never provisions resources and tagged releases cannot dry run', () => {
   assert.deepEqual(deployArgs(false), ['deploy', '--no-provision'])
   assert.deepEqual(deployArgs(true), ['deploy', '--no-provision', '--dry-run'])

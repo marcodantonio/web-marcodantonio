@@ -1,3 +1,5 @@
+import { preventStorage } from './cache-storage.ts'
+
 type SecurityPolicy = {
   secure: boolean
   hsts?: string
@@ -7,7 +9,11 @@ type SecurityPolicy = {
 
 /** Set common response protections without replacing application-specific CSP or cookies. */
 export function applyHttpSecurity(headers: Headers, policy: SecurityPolicy) {
-  if (!headers.has('Content-Security-Policy')) {
+  if (headers.has('Set-Cookie')) {
+    preventStorage(headers)
+  }
+
+  if (!headers.get('Content-Security-Policy')?.trim()) {
     headers.set(
       'Content-Security-Policy',
       "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
@@ -18,7 +24,8 @@ export function applyHttpSecurity(headers: Headers, policy: SecurityPolicy) {
   headers.set('X-Frame-Options', 'DENY')
   headers.set('Cross-Origin-Opener-Policy', 'same-origin')
   headers.set('Cross-Origin-Resource-Policy', 'same-origin')
-  headers.set('Referrer-Policy', policy.privateReferrer ? 'no-referrer' : 'strict-origin-when-cross-origin')
+  const privateReferrer = policy.privateReferrer || headers.get('Referrer-Policy')?.toLowerCase() === 'no-referrer'
+  headers.set('Referrer-Policy', privateReferrer ? 'no-referrer' : 'strict-origin-when-cross-origin')
   headers.set('Permissions-Policy', policy.permissions ?? 'camera=(), microphone=(), geolocation=()')
 
   if (policy.secure) {

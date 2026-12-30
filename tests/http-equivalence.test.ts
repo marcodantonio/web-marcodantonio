@@ -1,19 +1,7 @@
-import { createContext } from 'astro/middleware'
 import { expect, it, vi } from 'vitest'
-import { onRequest } from '../src/middleware'
 import { envelopeError, flatError } from '../worker/lib/http-adapters'
 import { failure, json, respondError, secureResponse } from '../worker/lib/http-response'
-
-async function render(request: Request, next: () => Promise<Response>) {
-  const context = createContext({ request, defaultLocale: 'it' })
-  const response = await onRequest(context, next)
-
-  if (!response) {
-    throw new Error('Missing middleware response')
-  }
-
-  return response
-}
+import { render, sitemapHeaders } from './http.fixture'
 
 it.each(['GET', 'HEAD'])('preserves the same failure metadata through Worker and Astro for %s', async (method) => {
   const request = new Request('https://example.test/api/items', { method })
@@ -46,6 +34,7 @@ it.each(['GET', 'HEAD'])('preserves the same failure metadata through Worker and
 it.each(['GET', 'HEAD'])('keeps public cache directives and validators for %s', async (method) => {
   const request = new Request('https://example.test/sitemap.xml', { method })
   const headers = {
+    ...sitemapHeaders,
     'Content-Type': 'application/xml',
     'Cache-Control': 'public, max-age=60',
     ETag: '"v1"',

@@ -10,5 +10,5 @@ const labels = createCatalog<(typeof locale.languages)[number], ToastLabels>({
 
 /** The document may carry a regional language tag, unlike a stored preference. */
 export function toastLabels(language: string) {
-  return labels(locale.detect(language))
+  return labels(locale.preferred({ documentLanguage: language }))
 }
