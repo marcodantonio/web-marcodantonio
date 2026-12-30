@@ -1,3 +1,4 @@
+import { preventStorage } from './cache-storage.ts'
 import { nativeRateLimitPeriod } from './rate-limit-policy.ts'
 
 type Counter = { attempt: number; limit: number }
@@ -65,7 +66,7 @@ export function rateLimitResponse(failure: LimitFailure, render: RenderFailure) 
   const response = render(failure.status)
   const seconds = failure.status === 429 ? readRateLimitRetry(failure) : undefined
 
-  response.headers.set('Cache-Control', 'no-store')
+  preventStorage(response.headers)
 
   if (seconds === undefined) {
     response.headers.delete('Retry-After')

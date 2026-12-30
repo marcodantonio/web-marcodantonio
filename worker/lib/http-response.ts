@@ -1,3 +1,4 @@
+import { preventStorage } from './cache-storage.ts'
 import { compactError, finalizeResponse } from './http-adapters'
 import { applyHttpSecurity } from './http-security'
 
@@ -9,11 +10,7 @@ type JsonContext<S extends number> = {
 type ResponsePolicy = Omit<Parameters<typeof applyHttpSecurity>[1], 'secure'>
 
 function privateJson(response: Response) {
-  const { headers } = response
-  headers.set('Cache-Control', 'no-store')
-  headers.delete('CDN-Cache-Control')
-  headers.delete('Cloudflare-CDN-Cache-Control')
-  headers.delete('Surrogate-Control')
+  preventStorage(response.headers)
 
   return response
 }
@@ -48,4 +45,9 @@ export function secureResponse(request: Request, response: Response, policy: Res
   applyHttpSecurity(headers, { ...policy, secure: request.url.startsWith('https://') })
 
   return finalizeResponse(request, response, headers)
+}
+
+/** A method mismatch identifies a known path but never carries a cacheable representation. */
+export function methodNotAllowed(allow: string) {
+  return new Response(null, { status: 405, headers: { Allow: allow, 'Cache-Control': 'no-store' } })
 }

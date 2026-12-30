@@ -60,6 +60,7 @@ test.each(policies)('HEAD follows $head selection and preserves the original met
     expect(mismatch).toBeNull()
   } else {
     expect(mismatch?.status).toBe(405)
+    expect(mismatch?.headers.get('Cache-Control')).toBe('no-store')
     expect(mismatch?.headers.get('Allow')).toBe('GET, HEAD')
   }
 })

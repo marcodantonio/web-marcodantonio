@@ -27,7 +27,7 @@ Visitors can ask about Marco's experience, skills, projects or availability.
 2. All of them go into the prompt. They are small, about 10 KB
 3. Prompt built with `messages` format (system + user) + `response_format: { type: "json_schema" }`
 4. Cloudflare Workers AI (`@cf/google/gemma-4-26b-a4b-it`) returns `{ "answer": "..." }`
-5. The Worker reads `answer` or accepts a plain text reply. If the model truncates the JSON, the Worker keeps the readable part of `answer`. If the object has no usable answer, the Worker returns `failed`.
+5. The Worker reads `answer` or accepts a plain text reply. If the model truncates the JSON, the Worker keeps the readable part of `answer`. Unknown model envelopes and non-text output blocks return the same `failed` error as an empty answer. The Worker never coerces provider objects into display text.
 
 ## Language
 

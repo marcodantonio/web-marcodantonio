@@ -509,6 +509,11 @@ test.each([
   ['wrong answer type', '{"answer":123}'],
   ['missing answer', '{"unexpected":"diagnostic"}'],
   ['missing response', null],
+  ['unsupported envelope', { error: 'provider diagnostic' }],
+  ['non-text output', { output: [{ content: { internal: true } }] }],
+  ['numeric output', 123],
+  ['invalid block', { output: [null] }],
+  ['primitive block', { output: ['diagnostic'] }],
   ['truncated empty answer', '{"answer":"   '],
   ['truncated envelope', '{"answer":'],
   ['blank text', '   '],
@@ -524,6 +529,16 @@ test.each([
   })
   expect(runModel).toHaveBeenCalledOnce()
 })
+
+test.each(['null', '', ORIGIN + '/', ORIGIN + ', ' + ORIGIN, ORIGIN + ':443'])(
+  'the chat never replaces explicit Origin %j with a trusted Referer',
+  async (origin) => {
+    const response = await post('/api/personai', question, { origin, referer: ORIGIN + '/en' })
+    expect(response.status).toBe(403)
+    expect(asked).toHaveLength(0)
+    expect(runModel).not.toHaveBeenCalled()
+  }
+)
 
 test('the chat answers in plain text, and never reads a phone number', async () => {
   const ask = (headers = {}) => post('/api/personai', question, headers)
