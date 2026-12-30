@@ -259,3 +259,7 @@ Run `npm run imports:check` with a current local TokenSave index to compare its
 full report against the Astro parser. Missing stylesheets, unused bindings,
 unmatched entries and lint diagnostics remain visible. This optional diagnostic
 uses the Git checkout root, including when the web app lives in a subdirectory.
+
+## Local test feedback
+
+Use `npm run test:changed` for uncommitted changes or `npm run test:changed -- origin/main` for a branch diff. Vitest selects related tests using the dependency graph. Run the relevant browser spec explicitly for UI changes. Generated bundles, configuration and dynamic imports can escape dependency selection, so a focused run never qualifies a release. The pre-push hook runs `npm run verify:local` on the committed candidate, including coverage and Playwright. Avoid running that full sequence twice on the same candidate.

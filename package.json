@@ -26,6 +26,7 @@
     "typecheck:tests": "node scripts/ci/web-checks.mjs types-tests",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:changed": "vitest run --changed",
     "test:tooling": "node --test \"scripts/ci/*.test.mjs\"",
     "test:coverage": "node scripts/ci/coverage-runner.mjs",
     "test:e2e": "playwright test",
