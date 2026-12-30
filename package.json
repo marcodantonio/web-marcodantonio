@@ -114,6 +114,7 @@
     },
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
-    }
+    },
+    "ws": "8.23.4"
   }
 }
