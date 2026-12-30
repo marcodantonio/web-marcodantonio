@@ -1,17 +1,11 @@
 import { getEventListeners } from 'node:events'
-import { useEffect } from 'react'
 import { afterEach, assert, expect, test, vi } from 'vitest'
-import WebMCPTools from '../src/components/webmcp-tools.tsx'
+import { bindTools } from '../src/components/webmcp-tools'
 import { agentCatalog } from '../src/lib/agent-discovery.ts'
 import { explorePath, homePath } from '../src/lib/locale.ts'
 import type { ModelContextTool } from '../src/lib/model-context.ts'
 import type { Lang } from '../src/i18n/index.ts'
 import { siteProfile } from '../src/site.ts'
-
-const view = vi.hoisted(() => ({ lang: 'it', path: '/' }))
-vi.mock('react', () => ({ useEffect: vi.fn() }))
-vi.mock('@/contexts/language-context', () => ({ useLanguage: () => view }))
-vi.mock('@/contexts/navigation-context', () => ({ useNavigation: () => view }))
 
 function browser() {
   const tab = Object.assign(new EventTarget(), { open: vi.fn() })
@@ -26,14 +20,7 @@ function browser() {
 }
 
 function mount(lang: Lang, path: string = homePath(lang)) {
-  view.lang = lang
-  view.path = path
-  const effect = vi.mocked(useEffect)
-  effect.mockClear()
-  WebMCPTools()
-  const [setup, dependencies] = effect.mock.calls[0]
-
-  return { stop: setup(), dependencies }
+  return { stop: bindTools(lang, path) }
 }
 
 afterEach(() => {
@@ -59,7 +46,7 @@ test('the document owns exactly the advertised tools until the home page is left
   expect(getEventListeners(tab, 'pagehide')).toHaveLength(0)
 
   const map = mount('it', explorePath('it'))
-  expect(map.dependencies).not.toEqual(home.dependencies)
+  expect(map.stop).toBeUndefined()
   expect(registerTool).toHaveBeenCalledTimes(4)
   const back = mount('it')
   expect(registerTool).toHaveBeenCalledTimes(8)

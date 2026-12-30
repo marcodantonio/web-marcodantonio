@@ -1,13 +1,12 @@
 import { expect, test } from 'vitest'
-import { finalizeResponse, flatError } from '../worker/lib/http-adapters'
+import { finalizeResponse, httpFailure } from '../worker/lib/http-adapters'
 import { isApiPath, routeParams, routeSegments } from '../worker/lib/route-path'
 
 const request = (method: string) => new Request('https://example.test/api/items', { method })
 
-test('matches only the literal API mount and its descendants under the selected slash policy', () => {
+test('reserves both the exact API mount and its descendants', () => {
   expect(isApiPath('/api')).toBe(true)
-  expect(isApiPath('/api', 'descendants')).toBe(false)
-  expect(isApiPath('/api/', 'descendants')).toBe(true)
+  expect(isApiPath('/api/')).toBe(true)
   expect(isApiPath('/api//items')).toBe(true)
 
   for (const other of ['/apiary', '//api/items', '/%61pi/items', '/api%2Fitems']) {
@@ -34,9 +33,8 @@ test('distinguishes malformed captures from literal percent signs and encoded se
 })
 
 test('keeps absent request metadata out of the flat error before serialization', () => {
-  expect(flatError(400, 'invalid', 'Invalid').body).toStrictEqual({
+  expect(httpFailure(400, 'invalid', 'Invalid').body).toStrictEqual({
     code: 'invalid',
-    error: 'Invalid',
     message: 'Invalid',
   })
 })

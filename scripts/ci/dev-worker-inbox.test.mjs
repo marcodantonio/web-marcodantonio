@@ -9,7 +9,7 @@ const migration = `
       throw new Error('Expected only the local database command')
     }
 
-    console.log('local', Boolean(env.DEV_INBOX_LAUNCH || env.RELAY_TOKEN))
+    console.log('local', Boolean(env.DEV_INBOX_LAUNCH || env.MAIL_INBOX_TOKEN))
 
     if (env.FAIL_SETUP) {
       throw new Error('setup failed')
@@ -19,7 +19,7 @@ const migration = `
 `
 const astro = `
   export async function dev({server, vite}) {
-    console.log('dev', server.port, vite.server.strictPort, process.env.DEV_INBOX_LAUNCH, Boolean(process.env.RELAY_TOKEN))
+    console.log('dev', server.port, vite.server.strictPort, process.env.DEV_INBOX_LAUNCH, Boolean(process.env.MAIL_INBOX_TOKEN))
     setImmediate(() => process.emit(process.env.SIGNAL))
 
     return { stop: async () => console.log('stopped') }
@@ -56,7 +56,7 @@ function launch(script, environment) {
     process.execPath,
     ['--import', 'data:text/javascript,' + encodeURIComponent(preload), script, '--port', '8799'],
     {
-      env: { PATH: '', DEV_INBOX_LAUNCH: '1', RELAY_TOKEN: 'fixture', ...environment },
+      env: { PATH: '', DEV_INBOX_LAUNCH: '1', MAIL_INBOX_TOKEN: 'fixture', ...environment },
       encoding: 'utf8',
       timeout: 5000,
     }

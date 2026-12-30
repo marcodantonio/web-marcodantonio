@@ -75,6 +75,18 @@ test('the real local gate rejects missing tools, late checks and omitted browser
     devDependencies[tool] = current
   }
 
+  for (const renderer of [
+    'react',
+    'react-dom',
+    '@astrojs/react',
+    '@types/react',
+    '@types/react-dom',
+    '@vitejs/plugin-react',
+  ]) {
+    const next = { ...manifest, devDependencies: { ...devDependencies, [renderer]: '1.0.0' } }
+    assert.throws(() => checkWebBaseline({ ...project, manifest: next }), /native Astro UI/u)
+  }
+
   const axe = devDependencies['@axe-core/playwright']
   delete devDependencies['@axe-core/playwright']
   assert.throws(() => checkWebBaseline(project), /@axe-core\/playwright/u)
@@ -87,13 +99,10 @@ test('the real local gate rejects missing tools, late checks and omitted browser
   assert.throws(() => checkWebBaseline(project), /Playwright/u)
 })
 
-test('reserves the larger ESLint heap for the dashboard while retaining the zero-warning gate', () => {
+test('uses the same ESLint heap limit across sites while retaining the zero-warning gate', () => {
   const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
   const project = { name: 'site', manifest, has }
-  manifest.scripts['lint:code'] =
-    manifest.name === 'aircheck-saas'
-      ? 'eslint . --max-warnings 0'
-      : 'node --max-old-space-size=8192 ./node_modules/eslint/bin/eslint.js . --max-warnings 0'
+  manifest.scripts['lint:code'] = 'eslint . --max-warnings 0'
   assert.throws(() => checkWebBaseline(project), /lint:code/u)
 })
 
@@ -123,6 +132,8 @@ test('rejects partial test suites, empty bundle checks, no coverage and repeated
     ['prepare', 'node unrelated.mjs'],
     ['deploy', 'node unsafe.mjs'],
     ['cloudflare:config:check', 'node --version'],
+    ['start', 'node wrong.mjs'],
+    ['database', 'node wrong.mjs'],
     ['db:migrate:local', 'node wrong.mjs'],
     ['build', 'vite build'],
     ['stack:check', 'node --version'],
@@ -183,6 +194,32 @@ test('checks the import rules on all sites and the shared modules on sites that 
     'src/lib/phone-prefixes.ts',
     'worker/lib/cache-storage.ts',
     'worker/lib/cache-public.ts',
+    'scripts/ai-orchestrator.mjs',
+    'scripts/ci/check-design-system.mjs',
+    'scripts/ci/fetch-transport.mjs',
+    'scripts/openapi/common-schemas.mjs',
+    'scripts/openapi/worker-contract.mjs',
+    'scripts/visits-report-chapters.mjs',
+    'scripts/visits-report-pages.mjs',
+    'worker/lib/document-csp.ts',
+    'worker/lib/execution-context.ts',
+    'worker/lib/audit-metadata.ts',
+    'tests/audit-metadata.test.ts',
+    'tests/session-credentials.ts',
+    'worker/lib/scheduled-recovery.ts',
+    'tests/scheduled-recovery.test.ts',
+    'worker/lib/queue-delivery.ts',
+    'tests/queue-delivery.test.ts',
+    'worker/lib/scheduled-time.ts',
+    'worker/lib/password-compute.ts',
+    'worker/lib/turnstile-transport.ts',
+    'src/lib/verification-code.ts',
+    'src/components/ui/password-icon.astro',
+    'src/lib/password-visibility.ts',
+    'worker/lib/rate-limit-http.ts',
+    'worker/lib/turnstile-response.ts',
+    'src/lib/visit-request.ts',
+    'src/components/ui/icon.astro',
     'scripts/ai-workflow.mjs',
     'scripts/ci/d1-schema-sql.mjs',
     'src/lib/webauthn-support.ts',
@@ -192,7 +229,6 @@ test('checks the import rules on all sites and the shared modules on sites that 
     'tests/login-action.test.ts',
     'src/lib/login-response.ts',
     'tests/login-response.test.ts',
-    'src/components/theme-icon.tsx',
     'src/components/theme-icon.astro',
   ]
   const first = { name: 'first', read: (path) => path, has: (file) => shared.includes(file) }
@@ -227,6 +263,7 @@ test('checks optional shared files only between sites using the corresponding to
     ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/generate-openapi.mjs'],
     ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/validate-openapi.mjs'],
     ['dependencies', 'astro', 'scripts/ci/astro-fetch.mjs'],
+    ['dependencies', 'astro', 'scripts/ci/astro-source.ts'],
     ['dependencies', 'astro', 'scripts/dev.mjs'],
     ['dependencies', 'astro', 'scripts/dev-worker-inbox.mjs'],
   ]) {
@@ -301,6 +338,15 @@ test('checks common tooling and release scripts for drift', () => {
     'worker/lib/route-registration.ts',
     'scripts/ci/web-behavior.test.mjs',
     'worker/lib/native-router-core.ts',
+    'src/lib/theme-controls.ts',
+    'src/i18n/language-cookie.ts',
+    'src/i18n/preference.ts',
+    'worker/lib/home-language.ts',
+    'worker/lib/edge-address.ts',
+    'tests/edge-address.test.ts',
+    'worker/lib/request-view.ts',
+    'worker/lib/request-query.ts',
+    'src/lib/document-navigation.ts',
     'src/middleware-http.server.ts',
     'scripts/ci/generate-api-catalog.mjs',
     'scripts/ci/generate-api-catalog.test.mjs',
@@ -371,15 +417,19 @@ test('compares Turnstile, the menu and the statistics implementation only where 
 
   for (const file of [
     'src/lib/turnstile-script.ts',
-    'src/components/ui/button.tsx',
-    'src/components/ui/dropdown-menu.tsx',
-    'src/components/ui/slot.tsx',
-    'src/components/ui/label.tsx',
+    'src/components/ui/alert-dialog-parts.ts',
     'src/components/ui/badge-parts.ts',
+    'src/components/ui/card-parts.ts',
+    'src/components/ui/dialog-parts.ts',
+    'src/components/ui/dropdown-menu-position.ts',
+    'src/components/ui/native-button.ts',
+    'src/components/ui/native-field.ts',
+    'src/components/ui/primitive-styles.ts',
+    'src/components/ui/slot-props.ts',
+    'src/components/ui/toast-host.ts',
     'src/components/ui/button.css',
     'src/components/ui/dialog.css',
     'src/components/ui/sheet.css',
-    'tests/dom/native-button-sheet.browser.test.ts',
     'src/styles/native-controls.css',
     'src/components/ui/select.css',
     'src/components/ui/card.css',
@@ -387,26 +437,8 @@ test('compares Turnstile, the menu and the statistics implementation only where 
     'src/components/ui/input.css',
     'src/components/ui/textarea.css',
     'src/components/ui/checkbox.css',
-    'tests/dom/native-card-badge.browser.test.ts',
-    'tests/dom/native-fields.browser.test.ts',
-    'tests/dom/native-checkbox.browser.test.ts',
     'src/components/ui/dropdown-menu-shortcut.css',
-    'src/components/ui/select-keyboard.ts',
-    'src/components/ui/select-popup.tsx',
-    'src/components/ui/select-position.ts',
-    'src/components/ui/select-options.tsx',
-    'src/components/ui/dropdown-menu-items.tsx',
-    'src/components/ui/dropdown-menu-position.ts',
-    'src/components/ui/dropdown-menu-state.ts',
-    'src/components/ui/dropdown-menu-keyboard.ts',
-    'src/components/ui/dropdown-menu-layer.ts',
-    'src/components/ui/modal-focus.ts',
-    'src/components/ui/modal-content.tsx',
-    'src/components/ui/use-sheet-dismissal.tsx',
-    'src/components/ui/modal.tsx',
     'src/styles/foundation.css',
-    'tests/dom/native-dialog.browser.test.ts',
-    'tests/dom/native-select.browser.test.tsx',
     'scripts/cf.mjs',
     'worker/lib/native-router.ts',
     'tests/native-router.test.ts',
@@ -426,7 +458,20 @@ test('compares Turnstile, the menu and the statistics implementation only where 
     'worker/modules/visit-source.ts',
   ]) {
     const changed = { ...enabled, name: 'changed', read: (path) => path + (path === file ? 'drift' : '') }
-    assert.ok(checkWebFiles([absent, changed]) > 0)
+    if (
+      [
+        'src/components/ui/native-button.ts',
+        'src/components/ui/native-field.ts',
+        'src/components/ui/toast-host.ts',
+      ].includes(file)
+    ) {
+      assert.throws(
+        () => checkWebFiles([absent, changed]),
+        (error) => error.message.includes(file)
+      )
+    } else {
+      assert.ok(checkWebFiles([absent, changed]) > 0)
+    }
     assert.throws(
       () => checkWebFiles([absent, enabled, changed]),
       (error) => error.message.includes(file)

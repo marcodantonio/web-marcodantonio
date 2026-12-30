@@ -1,8 +1,10 @@
 import { logFailure } from '../lib/safe-log'
 import { failure, json } from '../lib/http-response'
-import { limitFailure } from '../lib/rate-limit'
+import { limitFailure } from '../lib/rate-limit-http'
 import { readJsonObject } from '../lib/bounded-input'
-import { dictionary, type ErrorCode, isLang, type Lang } from '@/i18n'
+import { en } from '@/i18n/en'
+import { isLang, type Lang } from '@/i18n/locales'
+import type { ErrorCode } from '@/i18n/resources'
 import { projectTags, siteProfile, skillGroups, socialLinks } from '@/site'
 import { generatedCvText } from './cv-text'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
@@ -23,7 +25,7 @@ const DEFAULT_WORKERS_AI_MODEL = '@cf/google/gemma-4-26b-a4b-it'
 const DEFAULT_WORKERS_AI_MAX_TOKENS = 700
 const DEFAULT_WORKERS_AI_TEMPERATURE = 0.2
 
-const { projects, path } = dictionary.en
+const { projects, path } = en
 
 /** The assistant reads the same texts as the visitor, so the two never disagree. */
 const knowledgeDocuments: KnowledgeDocument[] = [

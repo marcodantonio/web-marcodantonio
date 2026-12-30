@@ -60,7 +60,7 @@ const Scores = record({
 export const components = { schemas: { Health, Question, Answer, Contact, ScoreInput, Scores, VisitBatch } }
 
 function errorContent(code) {
-  return json(record({ code, message: text, error: code }))
+  return json(record({ code, message: text }))
 }
 
 function error(code) {
@@ -68,8 +68,11 @@ function error(code) {
 }
 
 const quota = {
-  429: { ...error('limit'), headers: retryAfter },
-  503: error('failed'),
+  429: { ...error('rate_limited'), headers: retryAfter },
+  503: {
+    description: 'Service unavailable',
+    content: errorContent({ type: 'string', enum: ['failed', 'service_unavailable'] }),
+  },
 }
 
 const invalid = { description: 'Invalid input' }

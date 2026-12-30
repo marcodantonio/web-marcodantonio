@@ -23,7 +23,7 @@ test('renders only the public Astro route with its configured site and no enviro
   const description = '/llms.txt'
   const result = await generateApiLinkset({ site, page, documents, description }, async (path, options) => {
     assert.equal(path, './src/pages/.well-known/api-catalog.ts')
-    assert.deepEqual(options, { configFile: false, envFile: false })
+    assert.deepEqual(options, { configFile: false, envDir: false })
     function GET(context) {
       assert.deepEqual(Object.keys(context), ['site'])
       assert.equal(context.site, site)

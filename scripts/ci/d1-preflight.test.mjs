@@ -162,11 +162,7 @@ test('checks the complete local migration chain against the remote catalog and h
       : [type, name, sql]
   )
   const reject = (schema, log) => {
-    if ('assertAllowedClassification' in preflight) {
-      assert.equal(inspect(list, catalog(schema), log, bookmark).classification, 'incompatible')
-    } else {
-      assert.throws(() => inspect(list, catalog(schema), log, bookmark), /incompatible/u)
-    }
+    assert.throws(() => inspect(list, catalog(schema), log, bookmark), /incompatible/u)
   }
 
   reject(drift, history)
@@ -175,11 +171,7 @@ test('checks the complete local migration chain against the remote catalog and h
   // SQLite's ASCII-only folding keeps the Kelvin sign distinct from K.
   const lookalike = [['table', '_cf_\u212AV', 'CREATE TABLE _cf_\u212AV(k)']]
 
-  if ('assertAllowedClassification' in preflight) {
-    assert.equal(inspect(list, catalog(lookalike), bookmark).classification, 'incompatible')
-  } else {
-    assert.throws(() => inspect(list, catalog(lookalike), bookmark), /incompatible/u)
-  }
+  assert.throws(() => inspect(list, catalog(lookalike), bookmark), /incompatible/u)
 
   if (names.length > 1) {
     reject(
@@ -195,13 +187,14 @@ test('checks the complete local migration chain against the remote catalog and h
   const previous = rows.filter(([, name]) => !visits.has(name))
 
   if (previous.length !== rows.length) {
-    const pending = inspect(list, catalog(previous), history, bookmark)
-    assert.equal(pending.classification, 'pending-visits')
-    assert.deepEqual(new Set(pending.pendingVisits), visits)
-    reject(
-      rows.filter(([, name]) => name !== 'visit_events'),
-      history
-    )
+    reject(previous, history)
+    for (const name of visits) {
+      if (rows.some(([, key]) => key === name))
+        reject(
+          rows.filter(([, key]) => key !== name),
+          history
+        )
+    }
   }
 })
 

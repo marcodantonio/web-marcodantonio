@@ -47,7 +47,8 @@ test('requires the named inbox import and the original capture request', () => {
     ['fetch(inboxUrl,', 'fetch(env.SMTP_RELAY_URL,'],
     ["method: 'POST'", "method: 'GET'"],
     ["redirect: 'manual'", "redirect: 'follow'"],
-    ['AbortSignal.timeout(10_000)', 'AbortSignal.timeout(0)'],
+    ['AbortSignal.timeout(receiptTimeoutMs)', 'AbortSignal.timeout(0)'],
+    ['const receiptTimeoutMs = 10_000', 'const receiptTimeoutMs = 99_000'],
     ['JSON.stringify(letter)', 'JSON.stringify(other)'],
   ]) {
     assert.ok(checkOutboundFetch(file, source.replaceAll(before, after)).length, before)
@@ -61,6 +62,9 @@ test('requires the site-specific loopback URL as an exported string constant', (
 
   for (const changed of [
     source.replace('127.0.0.1', 'localhost'),
+    source.replace('export const inboxTitle', 'export let inboxTitle'),
+    source.replace('inboxTitle', 'otherTitle'),
+    source + "\nexport const alternate = 'http://127.0.0.1:8029/send-email'",
     source.replace(/:802[5-8]/u, ':8029'),
     source.replace('/send-email', '/send-email?next'),
     source.replace('export const inboxUrl', 'const inboxUrl'),

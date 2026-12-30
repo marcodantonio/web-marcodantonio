@@ -60,10 +60,11 @@ function collect(kept: string): Piece[] {
   return pieces
 }
 
-const restore = (pieces: readonly Piece[]) =>
-  pieces.forEach(({ node, text }) => {
+function restore(pieces: readonly Piece[]) {
+  for (const { node, text } of pieces) {
     node.data = text
-  })
+  }
+}
 
 let stop: (() => void) | null = null
 
@@ -108,7 +109,7 @@ export function decodeChange(change: () => void, before: string, after: string) 
         return
       }
 
-      // React must find its own text in the page.
+      // Restore the original text before updating localized nodes.
       restore(pieces)
       change()
       changed = true
@@ -135,5 +136,6 @@ export function decodeChange(change: () => void, before: string, after: string) 
       change()
     }
   }
+
   gsap.ticker.add(tick)
 }

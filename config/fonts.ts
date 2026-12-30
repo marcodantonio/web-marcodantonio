@@ -1,18 +1,10 @@
-import type { AstroUserConfig } from 'astro'
-import { fontProviders } from 'astro/config'
-
-type LocalProvider = ReturnType<typeof fontProviders.local>
-type LocalFonts = NonNullable<AstroUserConfig<never, never, LocalProvider[]>['fonts']>
+import { localFonts } from './font-base.ts'
 
 /** Local variable faces with the original ranges. Put Latin last per style for matching and preloads. */
-export const fonts: LocalFonts = [
+export const fonts: ReturnType<typeof localFonts> = localFonts([
   {
     name: 'Anybody Variable',
     cssVariable: '--site-display',
-    provider: fontProviders.local(),
-    display: 'swap',
-    fallbacks: [],
-    optimizedFallbacks: false,
     options: {
       variants: [
         {
@@ -57,10 +49,6 @@ export const fonts: LocalFonts = [
   {
     name: 'Instrument Sans Variable',
     cssVariable: '--site-text',
-    provider: fontProviders.local(),
-    display: 'swap',
-    fallbacks: [],
-    optimizedFallbacks: false,
     options: {
       variants: [
         {
@@ -90,4 +78,4 @@ export const fonts: LocalFonts = [
       ],
     },
   },
-]
+])

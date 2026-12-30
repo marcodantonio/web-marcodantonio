@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { routePolicy, routeSource } from '../worker/lib/route-policy.ts'
-import { registerRoute, registerTable } from '../worker/lib/route-registration.ts'
+import { registerRoute, RouteRegistry } from '../worker/lib/route-registration.ts'
 import {
   normalizeRouteInput,
   resolveRoute,
@@ -30,17 +30,27 @@ const strict = { head: 'explicit', methodMismatch: 'not-found' } as const
 const implicit = { head: 'implicit', methodMismatch: 'method-not-allowed' } as const
 const guard = common
 const ordered = { kind: 'ordered', routes: [guard, read, head], separators: 'preserve', literals: 'decoded' } as const
-const exact = { kind: 'exact', routes: { '/api/item': { GET: 'read', HEAD: 'head', POST: 'write' } } } as const
+function literal(path: string, methods: Record<string, string>) {
+  return {
+    ...routeSource,
+    routes: Object.entries(methods).map(([method, name]) => ({ ...registerRoute(method, path), name })),
+  }
+}
+const exact = literal('/api/item', { GET: 'read', HEAD: 'head', POST: 'write' })
 
 function request(path: string, method = 'GET') {
   return new Request('https://router.test' + path, { method })
 }
 
-test('table registration roots paths, normalizes methods and rejects ambiguous registrations', () => {
-  const table = registerTable({ 'api/item': { get: 'read', post: 'write' }, '/': { HEAD: 'probe' } })
-  expect(table).toEqual({ '/api/item': { GET: 'read', POST: 'write' }, '/': { HEAD: 'probe' } })
-  expect(() => registerTable({ '/item': { get: 1, GET: 2 } })).toThrow(/duplicate/iu)
-  expect(() => registerTable({ '/item': { get: 1 }, item: { get: 2 } })).toThrow(/duplicate/iu)
+test('registry keeps mounted paths and middleware in registration order', () => {
+  const registry = new RouteRegistry<{ middleware: boolean }>()
+  const source = { ...routeSource, routes: registry.entries }
+  registry.add('all', '*', { middleware: true })
+  registry.add('get', 'item', { middleware: false }, 'api')
+  expect(resolveRoute(request('/api/item'), source, implicit).chain.map(({ route }) => route.path)).toEqual([
+    '/*',
+    '/api/item',
+  ])
 })
 
 test('registrations preserve mount boundaries, repeated separators and root patterns', () => {
@@ -55,14 +65,14 @@ test('registrations preserve mount boundaries, repeated separators and root patt
   expect(registerRoute('GET', '/').segments).toEqual([''])
 })
 
-test.each(['first', 'ordered'] as const)('%s prefers concrete paths and verbs without dropping guards', (kind) => {
+test('prefers concrete paths and verbs without dropping guards', () => {
   const literal = registerRoute('get', '/api/item')
   const fallback = registerRoute('ALL', '/api/item')
   const wildcard = registerRoute('GET', '/api/*')
   const dynamic = registerRoute('GET', '/api/:id')
   const middleware = registerRoute('ALL', '/api/*', true)
   const routes = [middleware, wildcard, dynamic, fallback, literal]
-  const source = { ...ordered, kind, routes }
+  const source = { ...ordered, routes }
   const result = resolveRoute(request('/%61pi/item', 'HEAD'), source, implicit)
   expect(result.chain.map(({ route }) => route)).toEqual([middleware, literal])
   expect(result.method).toBe('GET')
@@ -108,7 +118,7 @@ test('a reserved literal cannot be written through a broad parameter or a page f
   })
 })
 
-test.each(['first', 'ordered'] as const)('%s keeps GET when HEAD specializes a parameter', (kind) => {
+test('keeps GET when HEAD specializes a parameter', () => {
   const write = registerRoute('POST', '/api/:item')
   const fallback = registerRoute('ALL', '/api/:item')
 
@@ -116,7 +126,7 @@ test.each(['first', 'ordered'] as const)('%s keeps GET when HEAD specializes a p
     [guard, head, read, write, fallback],
     [guard, fallback, write, read, head],
   ]) {
-    const source = { ...ordered, kind, routes: entries }
+    const source = { ...ordered, routes: entries }
     const get = resolveRoute(request('/api/item'), source, implicit)
     expect(get.chain.map(({ route }) => route)).toEqual([guard, read])
     expect(get.endpoint?.params?.get('item')).toBe('item')
@@ -161,20 +171,13 @@ test('explicit HEAD is path specific and guards stay in registration order', () 
   expect(fallback.chain[0]?.params).toEqual(new Map())
 })
 
-test('first-match routing collapses separators without decoding literals or repeated escapes', () => {
-  const source = {
-    kind: 'first',
-    routes: [guard, read, { ...read }, head],
-    separators: 'collapse',
-    literals: 'raw',
-  } as const
-  const result = resolveRoute(request('/api//%252F/'), source, strict)
+test('ordered matching preserves separators and decodes each capture once', () => {
+  const result = resolveRoute(request('/api/%252F'), ordered, strict)
   expect(result.chain).toHaveLength(2)
-  expect(result.endpoint?.route).toBe(read)
   expect(result.endpoint?.params?.get('item')).toBe('%2F')
-  expect(resolveRoute(request('/%61pi/item'), source, strict).failure).toEqual({ status: 404 })
+  expect(resolveRoute(request('/%61pi/item'), ordered, strict).endpoint?.route).toBe(read)
   expect(resolveRoute(request('/api//item/'), ordered, implicit).failure).toEqual({ status: 404 })
-  const miss = resolveRoute(request('/api/other', 'HEAD'), source, strict)
+  const miss = resolveRoute(request('/api/other', 'HEAD'), ordered, strict)
   expect(miss.failure).toEqual({ status: 404 })
   expect(miss.chain.map((match) => match.route)).toEqual([guard])
 })
@@ -198,7 +201,7 @@ test('ordered routes preserve all matching handlers and compute Allow from endpo
 
 test('exact routes distinguish a missing path from a method mismatch without leaking prototype methods', () => {
   const input = request('/api/item', 'HEAD')
-  expect(resolveRoute(input, exact, implicit).endpoint?.route).toBe('head')
+  expect(resolveRoute(input, exact, implicit).endpoint?.route.name).toBe('head')
   expect(resolveRoute(input, exact, strict).method).toBe('HEAD')
   expect(resolveRoute(request('/api/item', 'DELETE'), exact, strict).failure).toEqual({ status: 404 })
 
@@ -210,7 +213,7 @@ test('exact routes distinguish a missing path from a method mismatch without lea
     })
   }
 
-  expect(resolveRoute(request('/%61pi/item'), exact, implicit).endpoint?.route).toBe('read')
+  expect(resolveRoute(request('/%61pi/item'), exact, implicit).endpoint?.route.name).toBe('read')
 
   for (const path of ['/api/item/', '/api//item', '/api/%FF', '/api%2Fitem', '/api%5Citem', '/%2561pi/item']) {
     expect(resolveRoute(request(path), exact, implicit).failure).toEqual({ status: 404 })
@@ -220,26 +223,26 @@ test('exact routes distinguish a missing path from a method mismatch without lea
 test('exact lookup respects the pre-match URL, prefers an own method and leaves the body unread', () => {
   const input = new Request('https://router.test/from', { method: 'POST', body: 'payload' })
   const url = new URL('/api/item?q=%2B', input.url)
-  const source = { kind: 'exact', routes: { '/api/item': { GET: 'read', ALL: 'fallback' } } } as const
+  const source = literal('/api/item', { GET: 'read', ALL: 'fallback' })
   const result = resolveRoute(input, source, strict, url)
   expect(result.url).toBe(url)
-  expect(result.endpoint?.route).toBe('fallback')
+  expect(result.endpoint?.route.name).toBe('fallback')
   expect(result.endpoint?.params).toEqual(new Map())
   expect(input.bodyUsed).toBe(false)
   const fallback = resolveRoute(request('/api/item', 'HEAD'), source, implicit)
   expect(fallback.method).toBe('GET')
-  expect(fallback.endpoint?.route).toBe('read')
-  expect(resolveRoute(request('/api/item', 'HEAD'), source, strict).endpoint?.route).toBe('fallback')
+  expect(fallback.endpoint?.route.name).toBe('read')
+  expect(resolveRoute(request('/api/item', 'HEAD'), source, strict).endpoint?.route.name).toBe('fallback')
 })
 
 test('site policy resolves HEAD and method misses without mutating the original request', () => {
-  const source = { kind: 'exact', routes: { '/item': { GET: 'read' } } } as const
+  const source = literal('/item', { GET: 'read' })
   const input = request('/item?q=%2F', 'HEAD')
   const result = resolveRoute(input, source, routePolicy)
   const mismatch = resolveRoute(request('/item', 'POST'), source, routePolicy)
   const expected = {
     explicit: { method: 'HEAD', endpoint: undefined, failure: { status: 404 } },
-    implicit: { method: 'GET', endpoint: { route: 'read' }, failure: null },
+    implicit: { method: 'GET', endpoint: { route: { name: 'read' } }, failure: null },
   }
 
   const failures = { 'not-found': { status: 404 }, 'method-not-allowed': { status: 405, allow: 'GET, HEAD' } }
@@ -251,23 +254,14 @@ test('site policy resolves HEAD and method misses without mutating the original 
 })
 
 test('site registration keeps its literal encoding and separator boundaries', () => {
-  const tables = {
-    exact: { '/api/item': { GET: read } },
-    first: [read],
-    ordered: [read],
-  }
-
-  const source = { ...routeSource, routes: tables[routeSource.kind] }
+  const source = { ...routeSource, routes: [read] }
   const paths = ['/api/item', '/%61pi/item', '/api//item/', '/api/a%2Fb']
-  const expected = {
-    exact: [true, true, false, false],
-    first: [true, true, false, true],
-    ordered: [true, true, false, true],
-  }
-
-  expect(paths.map((path) => Boolean(resolveRoute(request(path), source, routePolicy).endpoint))).toEqual(
-    expected[routeSource.kind]
-  )
+  expect(paths.map((path) => Boolean(resolveRoute(request(path), source, routePolicy).endpoint))).toEqual([
+    true,
+    true,
+    false,
+    true,
+  ])
 })
 
 test('a page fallback neither masks a known method mismatch nor advertises unknown paths', () => {
@@ -283,14 +277,14 @@ test('a page fallback neither masks a known method mismatch nor advertises unkno
 
 test('local URL policies preserve absolute URLs, query bytes and existing requests', () => {
   const input = request('/api/item?q=%2F')
-  expect(normalizeRouteInput(input, 'local')).toBe(input)
-  expect(normalizeRouteInput(input.url, 'local')).toBe(input.url)
-  expect(normalizeRouteInput(new URL(input.url), 'rooted')).toEqual(new URL(input.url))
-  expect(normalizeRouteInput('api/item?q=%2F', 'local')).toBe('http://localhost/api/item?q=%2F')
-  expect(normalizeRouteInput('/api/item?q=%2F', 'rooted')).toBe('http://localhost/api/item?q=%2F')
-  expect(normalizeRouteInput('relative', 'rooted')).toBe('relative')
-  expect(normalizeRouteInput('//api/item', 'local')).toBe('http://localhost//api/item')
-  expect(normalizeRouteInput('//api/item', 'rooted')).toBe('http://localhost//api/item')
+  expect(normalizeRouteInput(input)).toBe(input)
+  expect(normalizeRouteInput(input.url)).toBe(input.url)
+  expect(normalizeRouteInput(new URL(input.url))).toEqual(new URL(input.url))
+  expect(normalizeRouteInput('api/item?q=%2F')).toBe('http://localhost/api/item?q=%2F')
+  expect(normalizeRouteInput('/api/item?q=%2F')).toBe('http://localhost/api/item?q=%2F')
+  expect(normalizeRouteInput('relative')).toBe('http://localhost/relative')
+  expect(normalizeRouteInput('//api/item')).toBe('http://localhost//api/item')
+  expect(normalizeRouteInput('//api/item')).toBe('http://localhost//api/item')
   expect(routingPath('/%61pi/a%5Cb/%2F/%3F/%23/%25')).toBe('/api/a%5Cb/%2F/%3F/%23/%25')
 })
 

@@ -39,12 +39,31 @@ test('the official adapter compiles local images without a site-specific service
 test('locale links follow the site catalog without adding redirects or automatic prefetch', () => {
   assert.deepEqual(config.i18n.locales, [...locale.languages])
   assert.equal(config.i18n.defaultLocale, locale.fallback)
-  assert.equal(config.i18n.routing, 'manual')
-
+  assert.equal(config.i18n.routing.redirectToDefaultLocale, false)
+  assert.equal(config.i18n.routing.prefixDefaultLocale, true)
+  assert.ok(!config.integrations?.some((integration) => integration.name === 'site-locale-routing'))
   assert.deepEqual(config.prefetch, { prefetchAll: false, defaultStrategy: 'tap' })
+})
+
+test('Astro uses prefixed file routes and leaves root language selection to the Worker', () => {
+  for (const site of [createAstroConfig({}), config]) {
+    assert.deepEqual(site.i18n.routing, { prefixDefaultLocale: true, redirectToDefaultLocale: false })
+    assert.equal(site.build.format, 'file')
+    assert.equal(site.trailingSlash, 'never')
+  }
 })
 
 test('the base preserves the native Astro policy selected by a site', () => {
   const security = { csp: { algorithm: 'SHA-256' } }
   assert.deepEqual(createAstroConfig({ security }).security, security)
+})
+
+test('client build fields require explicit opt-in and never create Worker secrets', () => {
+  assert.equal(createAstroConfig({}).env, undefined)
+  const { env } = createAstroConfig({ publicBuildFields: ['PUBLIC_LABEL'] })
+  assert.deepEqual(Object.keys(env.schema), ['PUBLIC_LABEL'])
+  const field = env.schema.PUBLIC_LABEL
+  assert.equal(field.context, 'client')
+  assert.equal(field.access, 'public')
+  assert.equal(field.optional, true)
 })

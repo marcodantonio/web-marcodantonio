@@ -34,7 +34,7 @@ test('inbox mode needs only the local flag and always submits to the fixed loopb
 
 test('inbox mode rejects conflicting settings and cannot be enabled outside development', () => {
   expect(localInbox({}, true)).toBeNull()
-  expect(localInbox({ MAIL_INBOX_DEV: '1', SMTP_RELAY_URL: inboxUrl }, true)?.mode).toBe('local')
+  expect(() => localInbox({ MAIL_INBOX_DEV: '1', SMTP_RELAY_URL: inboxUrl }, true)).toThrow('Invalid development')
   expect(() => localInbox({ MAIL_INBOX_DEV: '1' }, false)).toThrow('Invalid development')
   expect(() => localInbox({ MAIL_INBOX_DEV: '0' }, true)).toThrow('Invalid development')
   expect(() => localInbox({ SMTP_RELAY_URL: inboxUrl }, true)).toThrow('Invalid development')
@@ -154,13 +154,13 @@ test('the configured local token is attached only to the loopback request', asyn
   vi.stubGlobal('fetch', transport)
 
   try {
-    const inbox = localInbox({ MAIL_INBOX_DEV: '1', SMTP_RELAY_TOKEN: token }, true)
+    const inbox = localInbox({ MAIL_INBOX_DEV: '1', MAIL_INBOX_TOKEN: token }, true)
     const send = vi.fn()
     const deliver = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { inbox, binding: { send } })
     await expect(deliver()).resolves.toEqual({ action: 'complete', messageId: null })
     expect(transport).toHaveBeenCalledExactlyOnceWith(
       inboxUrl,
-      expect.objectContaining({ headers: expect.objectContaining({ 'x-relay-token': token }) })
+      expect.objectContaining({ headers: expect.objectContaining({ 'x-inbox-token': token }) })
     )
     expect(transport.mock.calls[0]?.[1]?.body).not.toContain(token)
     expect(send).not.toHaveBeenCalled()
@@ -469,4 +469,15 @@ test('conflicting or unsafe provider receipts require reconciliation without a s
     expect(await attempt()).toEqual(uncertain)
     expect(send).toHaveBeenCalledOnce()
   }
+})
+
+test('rejects line breaks before delivery or inbox capture', () => {
+  const options = { binding: { send: vi.fn() }, inbox: null }
+  const message = { from: 'sender@example.test', to: 'recipient@example.test', subject: 'Hello', text: 'Example' }
+
+  for (const change of [{ subject: 'Hello\r\nBcc: other@example.test' }, { replyTo: 'reply@example.test\n' }]) {
+    expect(() => prepareMailDelivery({ ...message, ...change }, options)).toThrow('Invalid mail header')
+  }
+
+  expect(options.binding.send).not.toHaveBeenCalled()
 })

@@ -1,78 +1,13 @@
 ---
-import { getImage, Image, type LocalImageProps } from 'astro:assets'
-import mapSource from '@/assets/map.webp'
-import portraitSource from '@/assets/portrait.jpg'
-import Biography from '@/features/home/biography.astro'
-import HeroActions from '@/features/home/hero-actions.astro'
-import Lettering from '@/features/home/lettering.astro'
-import Moments from '@/features/home/moments.astro'
-import ProjectList from '@/features/home/project-list.astro'
-import SkillList from '@/features/home/skill-list.astro'
+import SiteShell from '@/layouts/site-shell.astro'
 import type { Lang } from '@/i18n'
 import LanguageLinks from '@/i18n/language-links.astro'
-import Explore from '@/islands/explore'
-import Home from '@/islands/home'
-
 interface Props {
   lang: Lang
   page: 'home' | 'explore'
 }
-
 const { lang, page } = Astro.props
-const portrait = {
-  src: portraitSource,
-  alt: "Marco D'Antonio",
-  widths: [240, 320, 480, 640, portraitSource.width],
-  sizes: 'auto, (min-width: 900px) 34vw, (min-width: 640px) and (max-height: 480px) 34vw, min(74vw, 44svh)',
-  format: 'webp',
-  loading: 'lazy',
-  decoding: 'async',
-} satisfies LocalImageProps
-
-// Keep the full-size WebP intact. Only the smaller versions need encoding.
-const mapUrl = '/explore/map.webp'
-const { srcSet } = await getImage({
-  src: mapSource,
-  widths: [400, 640, 960, 1200].filter((width) => width < mapSource.width),
-  format: 'webp',
-})
-const map = {
-  src: mapUrl,
-  width: mapSource.width,
-  height: mapSource.height,
-  srcSet: [srcSet.attribute, `${mapUrl} ${mapSource.width}w`].filter(Boolean).join(', '),
-  sizes: '(max-width: 899px) and (orientation: portrait) 100vw, calc(100vw - 22rem - clamp(20px, 5vw, 88px))',
-}
 ---
 
 <LanguageLinks />
-{/* Both entry points can switch scenes without loading another document. */}
-{page === 'home' ? (
-  <Home client:load {lang} {map}>
-    <Lettering slot="lettering" />
-    <HeroActions slot="actionsIt" lang="it" />
-    <HeroActions slot="actionsEn" lang="en" />
-    <ProjectList slot="projectsIt" lang="it" />
-    <ProjectList slot="projectsEn" lang="en" />
-    <Moments slot="momentsIt" lang="it" />
-    <Moments slot="momentsEn" lang="en" />
-    <Biography slot="italian" lang="it" />
-    <Biography slot="english" lang="en" />
-    <SkillList slot="skills" {lang} />
-    <Image data-part="portrait" {...portrait} />
-  </Home>
-) : (
-  <Explore client:load {lang} {map}>
-    <Lettering slot="lettering" />
-    <HeroActions slot="actionsIt" lang="it" />
-    <HeroActions slot="actionsEn" lang="en" />
-    <ProjectList slot="projectsIt" lang="it" />
-    <ProjectList slot="projectsEn" lang="en" />
-    <Moments slot="momentsIt" lang="it" />
-    <Moments slot="momentsEn" lang="en" />
-    <Biography slot="italian" lang="it" />
-    <Biography slot="english" lang="en" />
-    <SkillList slot="skills" {lang} />
-    <Image data-part="portrait" {...portrait} />
-  </Explore>
-)}
+<SiteShell {lang} {page} />

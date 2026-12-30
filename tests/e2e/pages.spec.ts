@@ -6,12 +6,12 @@ import { expect, readSidewaysScroll, test } from './fixture'
 async function open(page: Page, path: string) {
   const response = await page.goto(path)
   expect(response?.status()).toBe(200)
-  await waitForReact(page)
+  await waitForSite(page)
 }
 
-const waitForReact = (page: Page) => expect(page.locator('astro-island[ssr]')).toHaveCount(0)
+const waitForSite = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-site-ready', '')
 
-for (const path of ['/', '/en']) {
+for (const path of ['/it', '/en']) {
   test(`${path} has no sideways scroll in any chapter`, async ({ page }) => {
     await open(page, path)
     const chapters = await page.locator('main [data-chapter]').all()
@@ -25,7 +25,7 @@ for (const path of ['/', '/en']) {
   })
 }
 
-for (const path of ['/esplora', '/en/explore']) {
+for (const path of ['/it/explore', '/en/explore']) {
   test(`${path} starts the map`, async ({ page }) => {
     const frames: unknown[] = []
     page.on('websocket', (socket) => {
@@ -43,7 +43,7 @@ for (const path of ['/esplora', '/en/explore']) {
 
 test('the language and the theme change and stay', async ({ page }) => {
   const root = page.locator('html')
-  await open(page, '/')
+  await open(page, '/it')
 
   await expect(page.getByRole('link', { name: "MD, Marco D'Antonio, home", exact: true })).toHaveText('MD')
   await page.getByRole('button', { name: 'EN, English', exact: true }).click()
@@ -55,7 +55,7 @@ test('the language and the theme change and stay', async ({ page }) => {
   await expect(root).toHaveAttribute('data-theme', 'dark')
   await page.reload()
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  await waitForReact(page)
+  await waitForSite(page)
   await expect(root).toHaveAttribute('data-stage', 'on')
   // Hydration changes the active timeline entries. Measure contrast once the fades end.
   await page.evaluate(async () => {
@@ -71,5 +71,5 @@ test('the language and the theme change and stay', async ({ page }) => {
 
   await page.getByRole('button', { name: 'IT, Italiano', exact: true }).click()
   await expect(root).toHaveAttribute('lang', 'it')
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/it')
 })

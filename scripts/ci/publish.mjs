@@ -1,3 +1,4 @@
+import { assertReleaseConfiguration } from './cloudflare-config.mjs'
 import { preflight } from './cloudflare-release.mjs'
 import { targets } from './d1-bindings.mjs'
 import { releaseSteps } from './release-steps.mjs'
@@ -36,6 +37,7 @@ export function executeRelease(options, site) {
     throw new Error('Only the site may supply deployment tags')
   }
 
+  assertReleaseConfiguration()
   const database = preflight(targets, target)
   const { mode, tree, actions } = staged ? site(options, database) : { actions: site }
   const plan = { ...actions }

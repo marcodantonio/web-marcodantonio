@@ -4,7 +4,6 @@ import '@/styles/reset.css'
 import '@/styles/site.css'
 import type { Lang } from '@/i18n'
 import { type PageHead, socialTags, themeColors } from '@/lib/seo'
-import { THEME_SCRIPT } from '@/lib/theme'
 import { SITE_URL, siteProfile } from '@/site'
 
 type Props = PageHead & { lang: Lang }
@@ -13,7 +12,7 @@ const { lang, title, description, canonical, languages = {}, indexed = true, fac
 ---
 
 <!doctype html>
-<html lang={lang} data-theme="dark">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <SiteFonts />
@@ -24,7 +23,7 @@ const { lang, title, description, canonical, languages = {}, indexed = true, fac
       data-light={themeColors[0]?.color}
       data-dark={themeColors[1]?.color}
     />
-    <script is:inline set:html={THEME_SCRIPT} />
+    <script is:inline src="/theme.js"></script>
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     <meta name="application-name" content={siteProfile.name} />

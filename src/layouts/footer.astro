@@ -1,0 +1,30 @@
+---
+import Icon from '@/components/ui/icon.astro'
+import { getTranslations, type Lang } from '@/i18n'
+import { CONSENT_PANEL } from '@/components/consent-id'
+import { explorePath, privacyPath } from '@/lib/locale'
+interface Props {
+  lang: Lang
+  home: boolean
+}
+const { lang, home } = Astro.props
+const t = getTranslations(lang)
+---
+
+<footer data-part="site-footer">
+  <p>
+    &copy; {new Date().getFullYear()} Marco D'Antonio<span>, Astro + Three.js</span>
+  </p>
+  {home && (
+    <a href={explorePath(lang)} data-part="drop">
+      {t.explore.enter}
+      <Icon name="ArrowDown" />
+    </a>
+  )}
+  <nav aria-label={t.privacy.title}>
+    <a href={privacyPath(lang)}>{t.privacy.link}</a>
+    <button type="button" popovertarget={CONSENT_PANEL}>
+      {t.consent.settings}
+    </button>
+  </nav>
+</footer>

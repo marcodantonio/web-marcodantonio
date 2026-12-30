@@ -1,7 +1,7 @@
 /** The portfolio must keep its responsive fallbacks across a change of scene. */
 import type { Locator, Page } from '@playwright/test'
 import { TRACKS } from '../../src/features/stage/lib/timeline'
-import { dictionary } from '../../src/i18n'
+import { getTranslations } from '../../src/i18n'
 import { explorePath, homePath } from '../../src/lib/locale'
 import { expectAccessible } from './axe.ts'
 import { expect, test } from './fixture'
@@ -20,21 +20,21 @@ async function expectPicture(image: Locator, alt: string) {
 
 /** Static fragments must survive hydration and the return from a different scene. */
 async function expectHomeContent(page: Page, lang: 'it' | 'en') {
-  const copy = dictionary[lang]
-  const lines = page.locator('#home h1 astro-slot [data-part="line"]')
+  const copy = getTranslations(lang)
+  const lines = page.locator('#home h1 [data-part="line"]')
   await expect(lines).toHaveText(['Marco', 'D\u2019Antonio'])
   await expect(lines.locator('[data-part="glyph"]')).toHaveCount(14)
-  const actions = page.locator('#home astro-slot [data-part="hero-foot"]')
+  const actions = page.locator('#home [data-part="hero-foot"]')
   await expect(actions.locator('p')).toHaveText(copy.hero.roles.join(', ') + '.')
   await expect(actions.locator('a[href="#contact"]')).toHaveText(copy.hero.ctaWork)
   await expect(actions.locator('a[download]')).toHaveAttribute('href', '/cv/' + lang)
-  const moments = page.locator('#experience astro-slot [data-part="moment"]')
+  const moments = page.locator('#experience [data-part="moment"]')
   await expect(moments.locator('h3')).toHaveText(TRACKS.map(({ id }) => copy.path.items[id].title))
   await expect(moments.locator('[data-part="detail"]')).toHaveText(TRACKS.map(({ id }) => copy.path.items[id].text))
-  const bio = page.locator('#about [data-part="copy"] astro-slot p')
+  const bio = page.locator('#about [data-part="copy"] p')
   await expect(bio).toHaveCount(copy.about.bio.length)
   await expect(bio.nth(1)).toHaveText(copy.about.bio[1]!)
-  const groups = page.locator('#skills astro-slot [data-group]')
+  const groups = page.locator('#skills [data-group]')
   await expect(groups.locator('h3')).toHaveText(Object.values(copy.skills.categories))
   const ids = await groups
     .locator('[data-skill]')
@@ -58,19 +58,21 @@ test.describe('prerendered portrait', () => {
   }
 })
 
-test('the fallback map follows the language and the same island can return to the portrait', async ({ page }) => {
+test('the fallback map follows the language and the same scene container can return to the portrait', async ({
+  page,
+}) => {
   await page.route('**/_astro/three-core.*.js', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: 'export {}' })
   )
   await page.goto(explorePath('it'))
-  const island = await page.locator('astro-island').elementHandle()
+  const island = await page.locator('[data-scene]').elementHandle()
   const map = page.locator('main[data-state="off"] > img')
-  await expectPicture(map, dictionary.it.explore.picture)
+  await expectPicture(map, getTranslations('it').explore.picture)
   await expect(map).toHaveAttribute('src', '/explore/map.webp')
   await expect(map).toHaveAttribute('srcset', /, \/explore\/map\.webp \d+w$/)
   await expect(page.locator('[data-part="descent"]')).toHaveAttribute('data-act', 'off')
   await page.locator('header button[lang="en"]').press('Enter')
-  await expect(map).toHaveAttribute('alt', dictionary.en.explore.picture)
+  await expect(map).toHaveAttribute('alt', getTranslations('en').explore.picture)
   await page.locator('header [data-part="mark"]').click()
   await expectPicture(page.locator('#about img[data-part="portrait"]'), "Marco D'Antonio")
   await expectHomeContent(page, 'en')
@@ -82,7 +84,7 @@ test('the fallback map follows the language and the same island can return to th
 test('the timeline retains its selected tracks across a language change', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(homePath('it'))
-  const active = page.locator('#experience astro-slot [data-state="active"]')
+  const active = page.locator('#experience [data-state="active"]')
   await expect
     .poll(async () => {
       await page.evaluate(() => {
@@ -94,7 +96,7 @@ test('the timeline retains its selected tracks across a language change', async 
     .toBe(3)
   await expect(active.first()).toHaveAttribute('data-brief', '')
   await page.locator('header button[lang="en"]').press('Enter')
-  const { bsc, thesis, netsons } = dictionary.en.path.items
+  const { bsc, thesis, netsons } = getTranslations('en').path.items
   await expect(active.locator('h3')).toHaveText([bsc.title, thesis.title, netsons.title])
   await expect(active.first()).toHaveAttribute('data-brief', '')
   // Axe reads the blended text color while newly active moments fade in.

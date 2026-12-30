@@ -241,7 +241,12 @@ test('the gate rejects filters and the runner owns coverage options', () => {
 test('each site requires separate evidence for locale, notifications, visits and Worker limits', () => {
   const { thresholds } = coverageForRun(['run', '--coverage'])
 
-  for (const file of ['src/i18n/locales.ts', 'src/i18n/toast.ts', 'src/lib/visits.ts', 'worker/lib/rate-limit.ts']) {
+  for (const file of [
+    'src/i18n/locales.ts',
+    'src/i18n/toast.ts',
+    'src/lib/visits.ts',
+    'worker/lib/rate-limit-http.ts',
+  ]) {
     assert.ok(sharedModules.includes(file), file)
     assert.deepEqual(thresholds[file], { statements: 100, branches: 100, functions: 100, lines: 100 }, file)
   }

@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
 import { translationKeys } from './translation-keys'
-import { dictionary, getHomeSeo } from '../src/i18n/index.ts'
+import { getTranslations, getHomeSeo } from '../src/i18n/index.ts'
 
 test('matches copy and metadata keys', () => {
-  expect(translationKeys(dictionary.en)).toEqual(translationKeys(dictionary.it))
+  expect(translationKeys(getTranslations('en'))).toEqual(translationKeys(getTranslations('it')))
   expect(translationKeys(getHomeSeo('en'))).toEqual(translationKeys(getHomeSeo('it')))
 })
 

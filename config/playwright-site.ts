@@ -4,7 +4,7 @@ import { defineBrowserSite } from './playwright-base.ts'
 export const site = defineBrowserSite({
   desktop: { width: 1360, height: 850 },
   fullPhone: true,
-  responsive: { path: '/privacy' },
+  responsive: { path: '/it/privacy' },
   server: {
     kind: 'preview',
     ready: '/en',

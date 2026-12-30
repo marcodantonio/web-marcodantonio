@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test, vi } from 'vitest'
-import { dictionary } from '@/i18n'
+import { getTranslations } from '@/i18n'
 import { askPersonAI } from '../worker/modules/personai'
 
 // Simulate a project published before its list of tools is ready.
@@ -26,7 +26,7 @@ test('a project without stack tags still contributes its description and outcome
   const response = await askPersonAI(request, bindings)
   expect(response.status).toBe(200)
   expect(run).toHaveBeenCalledOnce()
-  const project = dictionary.en.projects.items.at(-1)!
+  const project = getTranslations('en').projects.items.at(-1)!
   const prompt: string = run.mock.calls[0][1].messages[0].content
   expect(prompt.includes(project.description)).toBe(true)
   expect(prompt.includes(project.output)).toBe(true)

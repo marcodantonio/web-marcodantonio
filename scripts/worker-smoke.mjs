@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 import { runCf } from './ci/cf-command.mjs'
 
 const { values } = parseArgs({ options: { build: { type: 'boolean' } } })
-const mode = ['--mode', 'production']
+const mode = ['--mode', values.build ? 'production' : 'verification']
 // A dry run must work without the operator's login or API credentials.
 const home = mkdtempSync(join(tmpdir(), 'worker-smoke-'))
 /** @type {NodeJS.ProcessEnv} */
@@ -25,7 +25,7 @@ try {
   }
 
   runCf(['deploy', '--prebuilt', '--dry-run', ...mode], { label: 'Worker deploy check', env })
-  console.log('Worker production bundle passed the offline deploy check.')
+  console.log('Worker bundle passed the offline deploy check for its build mode.')
 } finally {
   rmSync(home, { recursive: true, force: true })
 }

@@ -1,4 +1,5 @@
 /// <reference types="@cloudflare/vitest-plugin/types" />
+import { matchesErrorLog } from './diagnostic'
 import { createScheduledController, createExecutionContext, runInDurableObject } from 'cloudflare:test'
 import { env as local } from 'cloudflare:workers'
 import { expect, afterAll, beforeAll, beforeEach, onTestFinished, test, vi } from 'vitest'
@@ -113,8 +114,10 @@ test('the first page sends a visitor who prefers English to the English page, an
 
   expect(moved?.status).toBe(307)
   expect(moved?.headers.get('location')).toBe('/en?utm_source=cv')
-  expect(await home({ 'accept-language': 'it-IT' })).toBe(null)
-  expect(await home({ 'accept-language': 'en-US', cookie: 'a=1; lang=it' })).toBe(null)
+  expect((await home({ 'accept-language': 'it-IT' }))?.headers.get('location')).toBe('/it?utm_source=cv')
+  expect((await home({ 'accept-language': 'en-US', cookie: 'a=1; lang=it' }))?.headers.get('location')).toBe(
+    '/it?utm_source=cv'
+  )
 })
 
 test('the public quota blocks before the handler, separates routes and fails closed', async () => {
@@ -123,7 +126,7 @@ test('the public quota blocks before the handler, separates routes and fails clo
   const blocked = await post('/api/contact', {}, headers)
   expect(blocked.status).toBe(429)
   expect(blocked.headers.get('retry-after')).toBe('60')
-  expect(await blocked.json()).toEqual({ error: 'limit', code: 'limit', message: expect.stringMatching(/\S/u) })
+  expect(await blocked.json()).toEqual({ code: 'rate_limited', message: expect.stringMatching(/\S/u) })
   expect(contactLimit).not.toHaveBeenCalled()
   expect((await post('/api/personai', {}, headers)).status).toBe(503)
   expect((await call('/api/health')).status).toBe(200)
@@ -215,27 +218,23 @@ test('the contact form sends a safe message, and says what went wrong', async ()
   const invalid = await send({ ...good, senderEmail: 'a' })
   expect(invalid.status).toBe(400)
   expect(await invalid.json()).toStrictEqual({
-    error: 'invalid',
     code: 'invalid',
     message: expect.stringMatching(/\S/u),
   })
   const untrusted = await send(good, { origin: 'https://other.example' })
   expect(untrusted.status).toBe(403)
   expect(await untrusted.json()).toStrictEqual({
-    error: 'security',
     code: 'security',
     message: expect.stringMatching(/\S/u),
   })
   expect(sendMail).toHaveBeenCalledOnce()
   sendMail.mockRejectedValueOnce(new Error('E_VALIDATION_ERROR'))
   expect(await (await send(good)).json()).toStrictEqual({
-    error: 'failed',
     code: 'failed',
     message: expect.stringMatching(/\S/u),
   })
   checkPasses = false
   expect(await (await send(good)).json()).toStrictEqual({
-    error: 'security',
     code: 'security',
     message: expect.stringMatching(/\S/u),
   })
@@ -251,7 +250,6 @@ test('Turnstile refuses an error status even if the body contains a success flag
 
   expect(response.status).toBe(403)
   expect(await response.json()).toStrictEqual({
-    error: 'security',
     code: 'security',
     message: expect.stringMatching(/\S/u),
   })
@@ -265,7 +263,6 @@ test('a malformed form or an empty challenge fails before contacting the provide
     const response = await call('/api/contact', { method: 'POST', body })
     expect(response.status).toBe(403)
     expect(await response.json()).toStrictEqual({
-      error: 'security',
       code: 'security',
       message: expect.stringMatching(/\S/u),
     })
@@ -286,7 +283,6 @@ test.each([
   const response = await call('/api/contact', { method: 'POST', body: form(contact) })
   expect(response.status).toBe(403)
   expect(await response.json()).toStrictEqual({
-    error: 'security',
     code: 'security',
     message: expect.stringMatching(/\S/u),
   })
@@ -303,7 +299,7 @@ test('the fourth contact attempt is rate limited before any provider call', asyn
 
   const limited = await send()
   expect(limited.status).toBe(429)
-  expect(await limited.json()).toStrictEqual({ error: 'limit', code: 'limit', message: expect.stringMatching(/\S/u) })
+  expect(await limited.json()).toStrictEqual({ code: 'rate_limited', message: expect.stringMatching(/\S/u) })
   expect(asked).toHaveLength(3)
   expect(sendMail).toHaveBeenCalledTimes(3)
 })
@@ -416,13 +412,13 @@ test.each([
 
   expect(response.status).toBe(502)
   expect(await response.json()).toStrictEqual({
-    error: 'uncertain',
     code: 'uncertain',
     message: expect.stringMatching(/\S/u),
   })
   expect(asked).toHaveLength(1)
   expect(sendMail).toHaveBeenCalledOnce()
-  expect(errors.mock.calls).toStrictEqual([['contact: delivery failed']])
+  expect(errors.mock.calls).toHaveLength(1)
+  expect(matchesErrorLog(errors.mock.calls[0]!, 'contact: delivery failed')).toBe(true)
 })
 
 test('a hosted request cannot opt into the development inbox or fall back to a real send', async () => {
@@ -495,7 +491,6 @@ test.each(['{', '', 'null', '[]', '"text"'])('invalid chat request %# fails befo
   const response = await call('/api/personai', { method: 'POST', body })
   expect(response.status).toBe(400)
   expect(await response.json()).toStrictEqual({
-    error: 'invalid',
     code: 'invalid',
     message: expect.stringMatching(/\S/u),
   })
@@ -523,7 +518,6 @@ test.each([
   const response = await post('/api/personai', question)
   expect(response.status).toBe(500)
   expect(await response.json()).toStrictEqual({
-    error: 'failed',
     code: 'failed',
     message: expect.stringMatching(/\S/u),
   })
@@ -557,7 +551,7 @@ test('the chat answers in plain text, and never reads a phone number', async () 
   const limited = await ask(same)
   expect(limited.status).toBe(429)
   expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
-  expect(await limited.json()).toEqual({ error: 'limit', code: 'limit', message: expect.stringMatching(/\S/u) })
+  expect(await limited.json()).toEqual({ code: 'rate_limited', message: expect.stringMatching(/\S/u) })
   expect(runModel).toHaveBeenCalledTimes(9)
 })
 
@@ -569,7 +563,7 @@ test.each([
 ] as const)('the chat rejects %s before asking the model', async (_label, fields, headers, status, error) => {
   const response = await post('/api/personai', { ...question, ...fields }, headers)
   expect(response.status).toBe(status)
-  expect(await response.json()).toStrictEqual({ error, code: error, message: expect.stringMatching(/\S/u) })
+  expect(await response.json()).toStrictEqual({ code: error, message: expect.stringMatching(/\S/u) })
   expect(runModel).not.toHaveBeenCalled()
 })
 
@@ -601,14 +595,13 @@ test('a provider exception returns a generic chat error', async () => {
   const response = await post('/api/personai', question)
   expect(response.status).toBe(500)
   expect(await response.json()).toStrictEqual({
-    error: 'failed',
     code: 'failed',
     message: expect.stringMatching(/\S/u),
   })
   expect(runModel).toHaveBeenCalledOnce()
 })
 
-const batch = { page: '/', lang: 'it', theme: 'dark', events: [{ kind: 'open', name: '/' }] }
+const batch = { page: '/it', language: 'it', theme: 'dark', source: '', events: [{ kind: 'open', name: '/it' }] }
 const score = { game: 'dance', name: 'ABC', value: 10 }
 
 test('the statistics need a yes, keep the codes of the visitor, and go away on request', async () => {
@@ -647,7 +640,7 @@ test('click targets discard private URL data before storage', async () => {
   const links = [
     ['/profile?email=reader@example.test', 'other'],
     ['/cv/en?source=private#reader', '/cv/en'],
-    ['/privacy#reader', '/privacy'],
+    ['/it/privacy#reader', '/it/privacy'],
     ['https://github.com/marcodantonio?ref=private', 'https://github.com/marcodantonio'],
     ['https://reader:pass@example.test/account', 'other'],
     ['//example.test/reader', 'other'],
@@ -690,7 +683,7 @@ test('click targets discard private URL data before storage', async () => {
 test('views and opens store public categories even if the client submits raw URLs', async () => {
   const headers = { cookie: 'consent=yes; visitor=views' }
   const events = [
-    { kind: 'open', name: '/en?email=private', place: 'private#reader' },
+    { kind: 'open', name: '/en?email=private' },
     { kind: 'view', name: 'projects: Vision', seconds: 4 },
     { kind: 'view', name: 'projects: Vision#private', seconds: 5 },
     { kind: 'view', name: '/en/privacy?private#reader', seconds: 6 },
@@ -707,7 +700,7 @@ test('views and opens store public categories even if the client submits raw URL
   const report = await env.DB.prepare(reportSql.split(';')[2]).all()
   expect((await call('/api/visits', { method: 'DELETE', headers })).status).toBe(204)
   expect(saved.results).toEqual([
-    { name: '/en', place: 'other', page: '/en/explore' },
+    { name: '/en', place: '', page: '/en/explore' },
     ...['projects: Vision', 'projects: Vision', '/en/privacy', 'other', 'other', 'home', 'other'].map((name) => ({
       name,
       place: '',
@@ -794,7 +787,7 @@ test.each([
   const response = await post(path, {}, headers)
   expect(response.status).toBe(429)
   expect(Number(response.headers.get('retry-after'))).toBeGreaterThan(0)
-  expect(response.body).toBeNull()
+  expect(await response.json()).toMatchObject({ code: 'rate_limited' })
   expect(response.headers.getSetCookie()).toEqual([])
 })
 
@@ -803,7 +796,7 @@ test('the scheduled cleanup expires old events without a new visit', async () =>
 
   for (const at of [cutoff - 1, cutoff]) {
     await env.DB.prepare(
-      "INSERT INTO events (at, visitor, visit, kind, name, place, seconds, page, lang, theme, device, country, source) VALUES (?, 'guest', 'session', 'open', 'home', '', 0, '/', 'it', 'light', 'desktop', 'IT', 'other')"
+      "INSERT INTO events (at, visitor, visit, kind, name, place, seconds, page, language, theme, device, country, source) VALUES (?, 'guest', 'session', 'open', 'home', '', 0, '/', 'it', 'light', 'desktop', 'IT', 'other')"
     )
       .bind(at)
       .run()
@@ -949,7 +942,7 @@ test('the live map distinguishes full capacity from too many connection attempts
   const limited = await join()
   expect(limited.status).toBe(429)
   expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
-  expect(limited.body).toBeNull()
+  expect(await limited.json()).toMatchObject({ code: 'rate_limited' })
 })
 
 test('the Worker accepts a request that rejects provider redirects', () => {
@@ -981,17 +974,14 @@ test('only a definite rejection releases a contact claim', async () => {
   const submit = () => call('/api/contact', { method: 'POST', body: form({ ...contact, submissionId }) })
   sendMail.mockRejectedValueOnce(new Error('E_VALIDATION_ERROR')).mockResolvedValueOnce({})
   expect(await (await submit()).json()).toEqual({
-    error: 'failed',
     code: 'failed',
     message: expect.stringMatching(/\S/u),
   })
   expect(await (await submit()).json()).toEqual({
-    error: 'uncertain',
     code: 'uncertain',
     message: expect.stringMatching(/\S/u),
   })
   expect(await (await submit()).json()).toEqual({
-    error: 'uncertain',
     code: 'uncertain',
     message: expect.stringMatching(/\S/u),
   })

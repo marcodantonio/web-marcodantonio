@@ -73,6 +73,7 @@ test('catches quoted bindings and provider assignments without logging their val
     'SMTP_PASSWORD',
     'RELAY_TOKEN',
     'SMTP_RELAY_TOKEN',
+    'MAIL_INBOX_TOKEN',
     'GOOGLE_CLIENT_SECRET',
     'META_APP_SECRET',
   ]) {

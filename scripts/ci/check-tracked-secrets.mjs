@@ -54,7 +54,7 @@ const SECRET_PATTERNS = [
   {
     name: 'service-credential-assignment',
     pattern: assignment(
-      /\b(?:TURNSTILE_SECRET_KEY|SMTP_PASS(?:WORD)?|(?:SMTP_)?RELAY_TOKEN|(?:GOOGLE|APPLE|META|FACEBOOK)_(?:APP|CLIENT)_SECRET)/iu,
+      /\b(?:TURNSTILE_SECRET_KEY|SMTP_PASS(?:WORD)?|(?:SMTP_)?RELAY_TOKEN|MAIL_INBOX_TOKEN|(?:GOOGLE|APPLE|META|FACEBOOK)_(?:APP|CLIENT)_SECRET)/iu,
       /(?!\$|<)[^\s"',`<>;$(){}]{16,}/u
     ),
   },

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { disposeInstances } from './dispose-instances'
 import type { Scene } from '@/features/explore/lib/scene'
 import { CELL, type World } from '@/features/explore/lib/world'
 
@@ -95,10 +96,6 @@ export function createUpdraft(
         )
       }
     },
-    dispose() {
-      geometry.dispose()
-      material.dispose()
-      mesh.dispose()
-    },
+    dispose: () => disposeInstances(mesh),
   }
 }

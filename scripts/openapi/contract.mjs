@@ -1,41 +1,17 @@
+import { buildWorkerContract } from './worker-contract.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { runnerImport } from 'vite'
-import { operations, components } from './operation.mjs'
+import { operations } from './operation.mjs'
 import { readWorkerRoutes } from './routes.mjs'
 import { generateApiCatalog } from '../ci/generate-api-catalog.mjs'
 import { generateApiLinkset } from '../ci/generate-api-linkset.mjs'
 import { assertApiCoverage, indexApiCatalog } from '../ci/validate-api-catalog.mjs'
 import { localPath } from '../ci/validate-api-linkset.mjs'
 
-/** Independently index registrations and documented operations before constructing path objects. */
-export async function buildContract(source) {
-  const workerSource = source ?? (await readFile(new URL('../../worker/api.ts', import.meta.url), 'utf8'))
-  const worker = await readWorkerRoutes(workerSource)
-  const entries = generateApiCatalog(operations)
-  assertApiCoverage(worker, entries)
-  const catalog = []
-  const paths = {}
-
-  for (const { method, path } of worker.values()) {
-    const operationId = method + path.replaceAll('/', '_')
-    catalog.push({ method, path, operationId })
-    paths[path] ??= {}
-    paths[path][method] = { operationId, ...entries.get(method + ' ' + path).operation }
-  }
-
-  const openapi = {
-    openapi: '3.1.0',
-    info: {
-      title: "Marco D'Antonio portfolio",
-      version: '1.0.0',
-      description: 'Local contract for explicit Worker operations. Discovery is limited to the public linkset.',
-    },
-    paths,
-    components,
-  }
-
-  return { openapi, catalog }
+/** Build the local contract independently of public link discovery. */
+export function buildContract(source) {
+  return buildWorkerContract(source, "Marco D'Antonio portfolio")
 }
 
 // Publication is opt-in. The Worker also serves endpoints outside the discovery contract.
@@ -128,7 +104,7 @@ export function assertPublicCatalog(result) {
 
 /** Compare the portfolio's published catalog with its page and Worker sources. */
 export async function checkDiscovery() {
-  const { module: profile } = await runnerImport('./src/site.ts', { configFile: false, envFile: false })
+  const { module: profile } = await runnerImport('./src/site.ts', { configFile: false, envDir: false })
   const site = new URL(profile.SITE_URL)
   const result = await generateApiLinkset({ site, page: 'src/pages/docs/api.astro', documents: ['/docs/api'] })
   assertPublicCatalog(result)

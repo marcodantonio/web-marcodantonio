@@ -102,28 +102,17 @@ describe('site DOM equivalence', () => {
     document.head.append(meta)
     localStorage.setItem(THEME_KEY, 'dark')
 
-    if (site.mode === 'server') {
-      root.dataset['theme'] = 'dark'
-    }
-
     const script = document.createElement('script')
-    script.dataset['themeMode'] = site.mode
     script.textContent = firstPaint
     document.head.append(script)
     script.remove()
     expect(root.dataset['theme']).toBe('dark')
     expect(meta.content).toBe('#000000')
-    const preference = createThemePreference('auto')
+    const preference = createThemePreference()
 
-    const sync = () => {
-      const current = preference.getSnapshot()
-      applyDocumentTheme(current === 'auto' ? null : current)
-    }
-
-    const unsubscribe = preference.subscribe(sync)
+    const unsubscribe = preference.bind(() => {})
 
     try {
-      sync()
       expect(root.dataset['theme']).toBe('dark')
       expect(meta.content).toBe('#000000')
       localStorage.setItem(THEME_KEY, 'light')
@@ -191,7 +180,7 @@ describe('site DOM equivalence', () => {
     await drain()
     expect(methods()).toEqual(['POST', 'POST', 'DELETE'])
     expect(request.mock.calls[2]?.[0]).toBe('/api/visits')
-    expect(request.mock.calls[2]?.[1].body).toBeUndefined()
+    expect(request.mock.calls[2]?.[1].body).toBeNull()
   })
 
   it('honors a saved refusal and starts only after a new explicit choice', async () => {

@@ -9,6 +9,16 @@
     --focus-offset: 2px;
   }
 
+  /* Navigation state remains distinguishable without color or animation. */
+  :where(header, footer) a:is([aria-current='page'], [aria-current='location']) {
+    text-decoration-line: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  button[aria-pressed='false'] [data-when-pressed] {
+    display: none;
+  }
+
   /* Follow keyboard focus, including custom controls in the tab order. */
   :focus-visible {
     outline: var(--focus-width) solid var(--focus-color, currentColor);

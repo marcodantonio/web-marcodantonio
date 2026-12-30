@@ -26,7 +26,7 @@ export function importChecks(workerTests) {
   return [
     {
       ...flatConfigs.recommended,
-      ...importProject(['**/*.{ts,tsx}'], './tsconfig.json'),
+      ...importProject(['**/*.ts'], './tsconfig.json'),
     },
     {
       files: ['worker/**/*.ts'],

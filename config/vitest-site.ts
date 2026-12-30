@@ -1,13 +1,8 @@
-import { fileURLToPath } from 'node:url'
-import { reactBrowserVite, type SiteTests } from './vitest-base.ts'
+import { sourceAlias, type SiteTests } from './vitest-base.ts'
 
-const resolve = { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } }
-
-/** All three projects resolve site imports. Only browser components need React transforms. */
+/** All suites inherit the common source alias. */
 export const site: SiteTests = {
-  node: { resolve },
-  worker: { resolve },
-  browser: { vite: reactBrowserVite(resolve.alias) },
+  vite: { resolve: { alias: sourceAlias } },
 }
 
 const bindings = { TURNSTILE_SECRET_KEY: crypto.randomUUID() }

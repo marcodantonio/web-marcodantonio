@@ -1,5 +1,5 @@
 ---
-import { ArrowDownToLine, ArrowRight } from '@/components/ui/icons'
+import Icon from '@/components/ui/icon.astro'
 import { getTranslations, type Lang } from '@/i18n'
 import { getCvDownloadPath } from '@/lib/cv'
 
@@ -16,11 +16,11 @@ const { hero } = getTranslations(lang)
   <nav aria-label={hero.ctaWork}>
     <a data-part="action" href="#contact">
       {hero.ctaWork}
-      <ArrowRight />
+      <Icon name="ArrowRight" />
     </a>
     <a data-part="action" data-tone="quiet" href={getCvDownloadPath(lang)} download>
       {hero.ctaCV}
-      <ArrowDownToLine />
+      <Icon name="ArrowDownToLine" />
     </a>
   </nav>
 </div>

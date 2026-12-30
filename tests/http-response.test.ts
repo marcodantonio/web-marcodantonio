@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { envelopeError, flatError } from '../worker/lib/http-adapters'
-import { failure, json, respondError, secureResponse } from '../worker/lib/http-response'
+import { httpFailure } from '../worker/lib/http-adapters'
+import { apiNotFound, failure, json, respondError, secureResponse } from '../worker/lib/http-response'
 
 test('keeps transport metadata out of the public error', async () => {
   const response = failure('limit', 429, { 'Retry-After': '12' })
@@ -8,7 +8,7 @@ test('keeps transport metadata out of the public error', async () => {
   expect(response.status).toBe(429)
   expect(response.headers.get('Retry-After')).toBe('12')
   expect(response.headers.get('Cache-Control')).toBe('no-store')
-  expect(await response.json()).toStrictEqual({ error: 'limit', code: 'limit', message: 'Too many requests.' })
+  expect(await response.json()).toStrictEqual({ code: 'limit', message: 'Too many requests.' })
 })
 
 test('keeps response headers and defaults to no-store', async () => {
@@ -24,7 +24,7 @@ test('writes the public envelope through Fetch without leaking transport metadat
   const headers = new Headers({ 'Cache-Control': 'public', 'Retry-After': '8' })
   headers.append('Set-Cookie', 'first=a; Path=/')
   headers.append('Set-Cookie', 'second=b; Path=/')
-  const result = respondError(envelopeError(429, 'limit', 'Wait', null), { headers })
+  const result = respondError(httpFailure(429, 'limit', 'Wait', undefined, null), { headers })
 
   expect(result.status).toBe(429)
   expect(result.headers.get('Cache-Control')).toBe('no-store')
@@ -34,14 +34,13 @@ test('writes the public envelope through Fetch without leaking transport metadat
   expect(await result.json()).toStrictEqual({
     code: 'limit',
     message: 'Wait',
-    success: false,
-    error: { code: 'limit', message: 'Wait', details: null },
+    details: null,
   })
 })
 
-test('keeps router-owned headers and status on a flat error without exposing an empty details map', async () => {
+test('keeps router-owned headers and status on a flat error with explicit details', async () => {
   const headers = new Headers({ 'Cache-Control': 'public', 'X-Route': 'items' })
-  const result = respondError(flatError(403, 'denied', 'Denied', 'req', {}), {
+  const result = respondError(httpFailure(403, 'denied', 'Denied', 'req', {}), {
     header: (name, value) => headers.set(name, value),
     json: (body, status) => Response.json(body, { status, headers }),
   })
@@ -49,7 +48,7 @@ test('keeps router-owned headers and status on a flat error without exposing an 
   expect(result.status).toBe(403)
   expect(result.headers.get('Cache-Control')).toBe('no-store')
   expect(result.headers.get('X-Route')).toBe('items')
-  expect(await result.json()).toStrictEqual({ code: 'denied', error: 'Denied', message: 'Denied', requestId: 'req' })
+  expect(await result.json()).toStrictEqual({ code: 'denied', message: 'Denied', requestId: 'req', details: {} })
 })
 
 test('keeps the redirect metadata when applying the transport policy', () => {
@@ -72,7 +71,7 @@ test('removes shared cache overrides from private Fetch and router errors', asyn
   }
 
   const pending = new Headers(headers)
-  const error = flatError(503, 'unavailable', 'Wait')
+  const error = httpFailure(503, 'unavailable', 'Wait')
   const direct = respondError(error, { headers })
   const routed = respondError(error, {
     header: (name, value) => pending.set(name, value),
@@ -83,11 +82,19 @@ test('removes shared cache overrides from private Fetch and router errors', asyn
     expect(response.status).toBe(503)
     expect(response.headers.get('Cache-Control')).toBe('no-store')
     expect(response.headers.get('Retry-After')).toBe('8')
-    expect(await response.json()).toStrictEqual({ code: 'unavailable', error: 'Wait', message: 'Wait' })
+    expect(await response.json()).toStrictEqual({ code: 'unavailable', message: 'Wait' })
 
     for (const name of overrides) {
       expect(response.headers.has(name)).toBe(false)
       expect(headers.get(name)).toBe('public, max-age=600')
     }
   }
+})
+
+test('API misses keep a private JSON contract without exposing the request URL', async () => {
+  const response = apiNotFound('trace')
+  expect(response.status).toBe(404)
+  expect(response.headers.get('Cache-Control')).toBe('no-store')
+  expect(await response.json()).toStrictEqual({ code: 'not_found', message: 'Not found.', requestId: 'trace' })
+  expect(await apiNotFound().json()).toStrictEqual({ code: 'not_found', message: 'Not found.' })
 })

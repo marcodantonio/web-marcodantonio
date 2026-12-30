@@ -1,6 +1,6 @@
 import { getCvDownloadFilename } from '@/lib/cv'
 import { hosts } from './hosts'
-import { anonymousRead, publicResponse } from './cache-public'
+import { anonymousRead, eligibleForCache } from './cache-public'
 
 export { preventStorage } from './cache-storage'
 
@@ -62,7 +62,7 @@ export function cvCache(request: Request, context?: Pick<ExecutionContext, 'wait
   const key = new Request(request.url + '?cv-cache=v2')
   let refill = false
   const valid = (reply: Response) =>
-    publicResponse(reply) &&
+    eligibleForCache(request, reply, Boolean(language)) &&
     reply.headers.get('Content-Type') === 'application/pdf' &&
     reply.headers.get('Content-Disposition') === `attachment; filename="${getCvDownloadFilename(language)}"`
 

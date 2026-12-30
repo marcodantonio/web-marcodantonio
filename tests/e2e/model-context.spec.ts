@@ -1,6 +1,6 @@
 import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
-import { dictionary, type Lang } from '../../src/i18n'
+import { getTranslations, type Lang } from '../../src/i18n'
 import { explorePath, homePath } from '../../src/lib/locale'
 import type { ModelContextTool } from '../../src/lib/model-context'
 import { expect, test } from './fixture'
@@ -77,7 +77,7 @@ test('WebMCP follows the home language and releases the tools on the map', async
   await expect.poll(registrations).toEqual([...released, ...active])
   await checkCv(page, 'en')
 
-  await page.getByRole('link', { name: dictionary.en.explore.enter, exact: true }).click()
+  await page.getByRole('link', { name: getTranslations('en').explore.enter, exact: true }).click()
   await expect(page).toHaveURL(explorePath('en'))
   const transition = page.locator('[data-part="descent"]')
   await expect(page.getByRole('main')).toHaveAttribute('data-state', 'on')
@@ -89,13 +89,13 @@ test('WebMCP follows the home language and releases the tools on the map', async
   await expect(page.locator('html')).toHaveAttribute('lang', 'it')
   expect(await registrations()).toEqual([...released, ...released])
 
-  await page.getByRole('link', { name: dictionary.it.explore.up, exact: true }).click()
+  await page.getByRole('link', { name: getTranslations('it').explore.up, exact: true }).click()
   await expect(page).toHaveURL(`${homePath('it')}#contact`)
   await expect(transition).toHaveAttribute('data-act', 'off')
   await expect.poll(registrations).toEqual([...released, ...released, ...active])
   await checkCv(page, 'it')
   await execute(page, 'focus_contact_form')
-  const email = page.getByRole('textbox', { name: dictionary.it.contact.email, exact: true })
+  const email = page.getByRole('textbox', { name: getTranslations('it').contact.email, exact: true })
   await expect(email).toBeFocused()
   await expect(email).toBeInViewport()
   await expectAccessible(page, { targetSize: true })

@@ -4,23 +4,19 @@ type TranslationValue = string | readonly TranslationValue[] | TranslationResour
 export type TranslationResource = { readonly [key: string]: TranslationValue }
 type CatalogOptions = {
   instance?: i18n
-  fallback?: string
-  onMissing?: () => void
   defaults?: Record<string, string>
 }
 
 const namespace = 'translation'
 const contentKey = 'content'
 
-/** Start an empty, synchronous engine. Only the SPA supplies its own instance and fallback. */
+/** Start an empty, synchronous engine. */
 export function initializeCatalog(
   language: string,
   supportedLngs: readonly string[],
   options: CatalogOptions = {}
 ): i18n {
-  const fallback = options.fallback
-
-  if (!supportedLngs.includes(language) || (fallback !== undefined && !supportedLngs.includes(fallback))) {
+  if (!supportedLngs.includes(language)) {
     throw new RangeError('Unsupported catalog language')
   }
 
@@ -30,14 +26,7 @@ export function initializeCatalog(
     resources: {},
     lng: language,
     supportedLngs,
-    fallbackLng: fallback ?? false,
-    ...(options.onMissing && {
-      parseMissingKeyHandler(key: string, value?: string) {
-        options.onMissing?.()
-
-        return value ?? key
-      },
-    }),
+    fallbackLng: false,
     interpolation: {
       escapeValue: false,
       ...(options.defaults && { prefix: '{', suffix: '}', defaultVariables: options.defaults }),
@@ -105,7 +94,7 @@ export function serverCatalog<L extends string>(languages: Record<L, ResourceLan
   })
 }
 
-/** One lazy i18next store per catalog, including when islands import more languages later. */
+/** One lazy i18next store per catalog, including languages loaded later in the browser. */
 function dictionary<T extends TranslationResource>(supported: string[], defaults?: Record<string, string>) {
   let engine: i18n | undefined
 
@@ -209,7 +198,7 @@ export function createCatalogLoader<L extends string, T extends TranslationResou
   return Object.assign(store.load, { read: (language: L) => store.read(language).translation })
 }
 
-/** Prepare only the requested dictionaries before a synchronous island render. */
+/** Prepare only the requested dictionaries before a synchronous render. */
 export function createDeferredCatalog<L extends string, T extends TranslationResource>(
   loaders: Loaders<L, T>,
   defaults?: Record<string, string>
@@ -217,32 +206,17 @@ export function createDeferredCatalog<L extends string, T extends TranslationRes
   return resourceStore(loaders, dictionary<T>(Object.keys(loaders), defaults))
 }
 
-/** Islands opt into selected languages. Standalone renders can read any language synchronously. */
+/** Pages select the languages they need. Standalone renders can read any language synchronously. */
 export async function prepareCatalog<L extends string, T extends TranslationResource>(
   loaders: Loaders<L, T>,
   initial?: readonly NoInfer<L>[],
-  defaults?: Record<string, string> | 'source'
+  defaults?: Record<string, string>
 ) {
-  if (initial || defaults === 'source') {
-    // Consumers with their own i18next engine install the imported object directly.
-    const catalog =
-      defaults === 'source' ? resourceStore(loaders, (_, source) => source) : createDeferredCatalog(loaders, defaults)
-    const languages = initial ?? (Object.keys(loaders) as L[])
-
-    for (const language of languages) {
-      checkLanguage(loaders, language, 'Unsupported catalog language')
-    }
-
-    await Promise.all(languages.map(catalog.load))
-
-    return catalog
-  }
-
-  const languages = Object.keys(loaders) as L[]
-  const entries = await Promise.all(languages.map(async (lang) => [lang, await loaders[lang]()] as const))
-  const read = createCatalog<L, T>(() => Object.fromEntries(entries) as Record<L, T>, defaults)
-
-  return { read, load: createLanguageLoader(read) }
+  const catalog = createDeferredCatalog(loaders, defaults)
+  const languages = initial ?? (Object.keys(loaders) as L[])
+  for (const language of languages) checkLanguage(loaders, language, 'Unsupported catalog language')
+  await Promise.all(languages.map(catalog.load))
+  return catalog
 }
 
 /** Keep page metadata in the bundle while giving every consumer the same fixed dictionary. */
@@ -256,7 +230,22 @@ export function bindTranslations<L extends string, B extends { translation: Tran
     loadLanguageResources(language).then((bundle): B['translation'] => bundle.translation)
   )
 
-  return { getTranslations, loadLanguage, loadLanguageResources }
+  const installOn = (engine: i18n) => createCatalogInstaller(engine, loadLanguageResources)
+
+  function createTranslationTree(language: L, languages: readonly L[]) {
+    const instance = initializeCatalog(language, languages)
+    instance.addResourceBundle(language, namespace, getTranslations(language))
+
+    return { instance, ensure: installOn(instance) }
+  }
+
+  return {
+    getTranslations,
+    loadLanguage,
+    loadLanguageResources,
+    installOn,
+    createTranslationTree,
+  }
 }
 
 /** Reuse imported data but let each instance own its installed bundles, including removal and reloading. */
@@ -275,22 +264,21 @@ export function createCatalogInstaller<L extends string>(
   return (language: L) => (engine.hasResourceBundle(language, namespace) ? Promise.resolve() : install(language))
 }
 
-type CatalogPage = {
-  documentElement: { lang: string }
-  querySelector: (selector: string) => unknown
+type CatalogPage = { documentElement: { lang: string } }
+
+/** Server builds prepare every locale. Browsers load the document language before the first read. */
+export function initialLanguages<L extends string>(
+  select: (tag: string) => L[],
+  page: CatalogPage | null | undefined = (globalThis as { document?: CatalogPage }).document
+) {
+  return page ? select(page.documentElement.lang) : undefined
 }
 
-/** Undefined prepares all languages on the server. An empty list defers loading to app bootstrap. */
-export function initialLanguages<L extends string>(
-  ...args:
-    | [mode: 'deferred', select?: undefined, page?: CatalogPage | null]
-    | [mode: 'document' | 'astro', select: (tag: string) => L[], page?: CatalogPage | null]
+/** Preload every locale during rendering and only the selected page resources in a browser. */
+export function prepareDocumentCatalog<L extends string, T extends TranslationResource>(
+  loaders: Loaders<L, T>,
+  select: (tag: string) => NoInfer<L>[],
+  defaults?: Record<string, string>
 ) {
-  const [mode, select, page = (globalThis as { document?: CatalogPage }).document] = args
-
-  if (!page || (mode === 'astro' && !page.querySelector('astro-island, meta[name="astro-view-transitions-enabled"]'))) {
-    return undefined
-  }
-
-  return mode === 'deferred' ? [] : select(page.documentElement.lang)
+  return prepareCatalog(loaders, initialLanguages(select), defaults)
 }

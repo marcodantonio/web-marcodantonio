@@ -1,5 +1,5 @@
 import { createPainter, DEPTH } from '@/features/descent/lib/painter'
-import type { Theme } from '@/lib/theme'
+import type { ExplicitTheme as Theme } from '@/lib/theme-preference'
 
 /**
  * The site is high above the map. This module plays the way between both.

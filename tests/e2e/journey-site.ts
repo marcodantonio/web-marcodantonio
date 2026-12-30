@@ -9,11 +9,11 @@ type Journey = {
   prepare?: (page: Page, baseURL: string) => Promise<void>
 }
 
-/** Open the consent panel on the hydrated privacy page. */
+/** Open the consent panel on the native privacy page. */
 export const journey: Journey = {
-  path: '/privacy',
+  path: '/it/privacy',
   panelSelector: '#consent',
   triggerSelector: 'button[popovertarget="consent"]',
-  openingName: '/privacy',
-  hydration: { selector: 'astro-island[ssr]', count: 0 },
+  openingName: '/it/privacy',
+  hydration: { selector: 'astro-island', count: 0 },
 }

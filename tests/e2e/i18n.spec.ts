@@ -40,7 +40,7 @@ test.describe('prerendered translations', () => {
 })
 
 test('switching languages updates the same stage and preserves the address and language cookie', async ({ page }) => {
-  await page.goto('/?view=work#home')
+  await page.goto('/it?view=work#home')
   const root = page.locator('html')
   await expect(root).toHaveAttribute('data-stage', 'on')
   const stage = await page.locator('canvas[data-part="stage"]').elementHandle()
@@ -79,7 +79,7 @@ test('switching languages updates the same stage and preserves the address and l
 
 test('switching languages updates privacy and 404 titles and preserves the 404 address', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/privacy?example=1')
+  await page.goto('/it/privacy?example=1')
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
   await page.locator('header a[lang="en"]').press('Enter')
   await expect(page).toHaveURL('/en/privacy?example=1')

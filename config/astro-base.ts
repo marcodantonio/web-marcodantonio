@@ -1,14 +1,12 @@
 import cloudflare, { type Options } from '@astrojs/cloudflare'
 import type { AstroUserConfig } from 'astro'
-import { defineConfig, type fontProviders } from 'astro/config'
-import { locale } from '../src/i18n/locales.ts'
+import { envField, defineConfig, type fontProviders } from 'astro/config'
+import { astroI18n } from './astro-i18n.ts'
 import { developmentPort } from './local-ports.ts'
 import { fonts } from './fonts.ts'
 
-type SiteConfig = Pick<
-  AstroUserConfig,
-  'build' | 'env' | 'integrations' | 'security' | 'server' | 'site' | 'trailingSlash'
-> & {
+type SiteConfig = Pick<AstroUserConfig, 'integrations' | 'security' | 'server' | 'site'> & {
+  publicBuildFields?: readonly string[]
   worker?: Omit<Options, 'imageService'>
   clientGroups?: { name: string; test: RegExp }[]
   vite?: Pick<NonNullable<AstroUserConfig['vite']>, 'build' | 'optimizeDeps' | 'plugins'>
@@ -16,27 +14,46 @@ type SiteConfig = Pick<
 
 /** Expose the local font provider through Astro's public configuration types. */
 export type SiteAstroConfig = AstroUserConfig<
-  (typeof locale.languages)[number][],
+  ReturnType<typeof astroI18n>['locales'],
   never,
   ReturnType<typeof fontProviders.local>[]
 >
 
 /** Apply Worker defaults and let each site group its large browser dependencies. */
-export function createAstroConfig({ vite = {}, worker, clientGroups, ...site }: SiteConfig): SiteAstroConfig {
+export function createAstroConfig({
+  vite = {},
+  worker,
+  clientGroups,
+  publicBuildFields = [],
+  ...site
+}: SiteConfig): SiteAstroConfig {
   return defineConfig({
     ...site,
+    ...(publicBuildFields.length
+      ? {
+          env: {
+            schema: Object.fromEntries(
+              publicBuildFields.map((name) => [
+                name,
+                envField.string({ context: 'client', access: 'public', optional: true }),
+              ])
+            ),
+          },
+        }
+      : {}),
     server: { host: 'localhost', ...site.server, port: developmentPort },
     fonts,
     prerenderConflictBehavior: 'error',
     prefetch: { prefetchAll: false, defaultStrategy: 'tap' },
-    i18n: { locales: [...locale.languages], defaultLocale: locale.fallback, routing: 'manual' },
+    i18n: astroI18n(),
     // Generate static variants at build time without requiring an image service on requests.
     adapter: cloudflare({ ...worker, imageService: 'compile' }),
     // Keep the custom Worker entry even when all pages are prerendered.
     output: 'server',
     session: false,
     devToolbar: { enabled: false },
-    build: { ...site.build, inlineStylesheets: 'never' },
+    trailingSlash: 'never',
+    build: { format: 'file', inlineStylesheets: 'never' },
     vite: {
       ...vite,
       server: {

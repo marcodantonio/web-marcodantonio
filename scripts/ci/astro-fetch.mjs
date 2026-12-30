@@ -1,14 +1,5 @@
-import astro from 'eslint-plugin-astro'
+import { parseComponent } from './astro-source.ts'
 import ts from 'typescript'
-
-// Astro exposes frontmatter and browser scripts as programs. Wrap expressions and spreads at their original offsets.
-const parseTemplate = astro.configs.base
-  .map(({ languageOptions }) => {
-    const parser = languageOptions?.parser
-
-    return parser && typeof parser === 'object' && 'parseTemplate' in parser ? parser.parseTemplate : undefined
-  })
-  .find((value) => typeof value === 'function')
 
 /**
  * Keep offsets aligned with the original component, including expressions embedded in markup.
@@ -23,14 +14,10 @@ export function scanRuntimeFile(file, source, { scan, issues }) {
     return issues
   }
 
-  if (typeof parseTemplate !== 'function') {
-    throw new Error('Astro template parser unavailable')
-  }
-
   let template
 
   try {
-    template = parseTemplate(source)
+    template = parseComponent(source)
   } catch {
     return [file + ' cannot be parsed for the outbound fetch audit']
   }

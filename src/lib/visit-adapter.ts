@@ -1,6 +1,5 @@
 import { visitSource } from '../../worker/modules/visit-source.ts'
 import { documentTheme } from './theme-preference.ts'
-import type { VisitWireEvent } from './visit-data.ts'
 
 /** Both visit methods use same-origin cookies and reject redirects, including during page exit. */
 export const visitTransport = {
@@ -19,8 +18,6 @@ export type VisitAdapter = {
   language?: (() => string) | undefined
   theme?: () => 'dark' | 'light'
   canSend?: () => boolean
-  previousPage?: () => string | undefined
-  onDispatch?: (events: readonly VisitWireEvent[]) => void
   onConsentLost?: (() => void) | undefined
 }
 
@@ -76,6 +73,15 @@ export function visitAdapter(site: VisitAdapter) {
       placeNow: () => (eligible() ? place() : ''),
       nameOf(target: Element) {
         if (!eligible() || target.closest(consentControls)) {
+          return undefined
+        }
+
+        // Never derive analytics labels from credential controls, even in a public document.
+        if (
+          target.closest(
+            'input[type="password"], [autocomplete="one-time-code"], [autocomplete="current-password"], [autocomplete="new-password"]'
+          )
+        ) {
           return undefined
         }
 

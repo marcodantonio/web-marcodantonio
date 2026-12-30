@@ -5,11 +5,11 @@ import { isInputChoice, isInputList, isInputNumber, isInputObject, isInputString
 export const maxVisitEvents = 50
 /** Maximum length of a page, name or source on the wire. */
 export const maxVisitText = 200
-/** One day is the upper bound for legacy clients. */
-export const maxVisitSeconds = 86_400
+/** Bound the elapsed time reported by each view. */
+export const maxVisitSeconds = 15
 
 /** A view covers at most one clock interval on strict public pages. */
-export const visitIntervalSeconds = 15
+export const visitIntervalSeconds = maxVisitSeconds
 /** Each event carries only the fields needed for its kind. */
 export type VisitWireEvent =
   | { kind: 'open'; name: string }
@@ -32,9 +32,9 @@ export type VisitData<Language extends string> = {
 type Label = (value: string, page: string) => string
 type VisitRules<Language extends string> = {
   languages: readonly Language[]
-  languageKey: 'language' | 'lang'
   maxPlace?: number
-  defaultLight?: boolean
+  pages?: readonly string[]
+  clickTargets?: readonly string[]
   matchPage?: boolean
   page?: (value: string) => string
   open?: Label
@@ -65,30 +65,29 @@ function isVisitEventList(value: unknown, maxPlace?: number): value is RawVisitE
   return isInputList(value, maxVisitEvents, (item) => isVisitEvent(item, maxPlace))
 }
 
-/** Keep the original wire shape and give queued events priority over the optional navigation click. */
-export function visitEventsForSend(events: readonly RawVisitEvent[], page: string, previousPage?: string) {
+/** Send only events observed on this page. */
+export function visitEventsForSend(events: readonly RawVisitEvent[], page: string) {
   if (!isInputString(page, maxVisitText) || !isVisitEventList(events)) {
     return undefined
   }
 
+  if (
+    events.some(
+      ({ kind, seconds, place }) =>
+        (kind === 'view' && (seconds === undefined || Math.round(seconds) < 1)) ||
+        (kind === 'click' && place === undefined)
+    )
+  )
+    return undefined
+
   // Avoid serializing incidental properties from a browser event or a site adapter.
-  const projected = events.map(({ kind, name, place, seconds }) => {
+  return events.map(({ kind, name, place, seconds }) => {
     if (kind === 'click') {
       return { kind, name, place }
     }
 
-    return kind === 'view' ? { kind, name, seconds } : { kind, name }
+    return kind === 'view' ? { kind, name, seconds: Math.round(seconds!) } : { kind, name }
   })
-
-  if (events.length < maxVisitEvents && events[0]?.kind === 'open' && previousPage) {
-    const click = { kind: 'click', name: page, place: previousPage } as const
-
-    if (isVisitEvent(click)) {
-      projected.push(click)
-    }
-  }
-
-  return projected
 }
 
 /** Project only bounded, public fields. A malformed event invalidates the entire batch. */
@@ -100,14 +99,14 @@ export function parseVisitData<Language extends string>(
     return undefined
   }
 
-  const { page: rawPage, source = '', events } = input
-  // Prefer the site's wire key even when its value is invalid. Only a missing key permits the alias.
-  const alias = rules.languageKey === 'language' ? 'lang' : 'language'
-  const language = Object.hasOwn(input, rules.languageKey) ? input[rules.languageKey] : input[alias]
-  const theme = rules.defaultLight && input['theme'] !== 'dark' ? 'light' : input['theme']
+  const { page: rawPage, source, events, language, theme } = input
+  if (Object.keys(input).some((key) => !['page', 'language', 'theme', 'source', 'events'].includes(key)))
+    return undefined
 
   if (
     !isInputString(rawPage, maxVisitText) ||
+    !rawPage ||
+    (rules.pages && !rules.pages.includes(rawPage)) ||
     !language ||
     !isInputChoice(language, rules.languages) ||
     !isInputChoice(theme, visitThemes) ||
@@ -120,7 +119,14 @@ export function parseVisitData<Language extends string>(
   const page = rules.page?.(rawPage) ?? rawPage
   const parsed: VisitEvent[] = []
 
-  for (const { kind, name, place = '', seconds = 0 } of events) {
+  for (const event of events) {
+    const { kind, name, place = '', seconds = 0 } = event
+    if (Object.keys(event).length !== (kind === 'open' ? 2 : 3)) return undefined
+    if (kind === 'view' && (!Number.isInteger(seconds) || seconds < 1)) return undefined
+    if (kind === 'click') {
+      if (!Object.hasOwn(event, 'place') || (rules.pages && !rules.pages.includes(place))) return undefined
+      if (rules.clickTargets && !rules.clickTargets.includes(name)) return undefined
+    } else if (rules.pages && !rules.pages.includes(name)) return undefined
     if (rules.matchPage && (kind === 'click' ? place : name) !== page) {
       return undefined
     }

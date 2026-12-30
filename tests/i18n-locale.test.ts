@@ -1,3 +1,4 @@
+import { localReturnPath } from '../src/i18n/language-paths'
 import { expect, test } from 'vitest'
 import { createLocale, primaryLanguage } from '../src/i18n/locale'
 
@@ -13,9 +14,9 @@ test('keeps strict stored locales separate from browser language ranges', () => 
   expect(locale.detect('de, EN-gb;q=0.8, it;q=0.7')).toBe('en')
   expect(locale.detect('english')).toBe('it')
   expect(locale.detect('en;q=0,it')).toBe('it')
-  expect(locale.detect('fr, it', 'en')).toBe('en')
-  expect(locale.detect('*', 'en')).toBe('it')
-  expect(locale.detect('', 'en')).toBe('it')
+  expect(locale.detect('fr, it')).toBe('it')
+  expect(locale.detect('*')).toBe('it')
+  expect(locale.detect('')).toBe('it')
   expect(createLocale(['en', 'it'], 'en').detect('fr')).toBe('en')
 })
 
@@ -36,8 +37,8 @@ test('orders accepted languages by positive quality, keeping the first equally p
   expect(locale.detect('en;q=bad, it;q=0.3')).toBe('it')
   expect(locale.detect('en;q=1.1, it;q=0.8')).toBe('it')
   expect(locale.detect('en;Q=0.000, it')).toBe('it')
-  expect(locale.detect('de;q=0.1, it;q=0.9', 'en')).toBe('it')
-  expect(locale.detect('de, it;q=0.9', 'en')).toBe('en')
+  expect(locale.detect('de;q=0.1, it;q=0.9')).toBe('it')
+  expect(locale.detect('de, it;q=0.9')).toBe('it')
   expect(locale.detect('*, en;q=0.5')).toBe('en')
   expect(locale.detect('en-;q=1, it')).toBe('it')
 })
@@ -60,4 +61,12 @@ test('reads only a complete document language tag without guessing a fallback', 
   expect(primaryLanguage('it-')).toBeUndefined()
   expect(primaryLanguage('en,fr')).toBeUndefined()
   expect(primaryLanguage(null)).toBeUndefined()
+})
+
+test('return destinations are local and role checks use the decoded workspace segment', () => {
+  const path = '/en/%61dmin?section=profile#settings'
+  expect(localReturnPath(path)).toEqual({ path, area: 'admin', pathname: '/en/admin' })
+  for (const invalid of ['//example.test', '/\\example.test', '/x/..//example.test', '/it/admin%2Fsettings', '/en/%']) {
+    expect(localReturnPath(invalid)).toBeNull()
+  }
 })

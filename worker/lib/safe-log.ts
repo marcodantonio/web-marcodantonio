@@ -10,10 +10,11 @@ export function sanitizeLogMessage(message: string): string {
       .slice(0, MAX_MESSAGE_LENGTH)
       .replaceAll(/[\r\n\u2028\u2029]+/g, ' ')
       .replaceAll(/\b(?:set-cookie|cookie|authorization)["']?\s*[:=].*/gi, REDACTED)
+      .replaceAll(/\b(?:(?:sk|rk)_(?:test|live)|whsec)_[A-Za-z0-9_-]+/gu, REDACTED)
       .replaceAll(/\bBearer\s+[^\s,;]+/gi, `Bearer ${REDACTED}`)
       .replaceAll(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, REDACTED)
       .replaceAll(
-        /((?:token|challenge|signature|secret|password|credential|api[-_ ]?key|csrf)["']?\s*[:=]\s*)(?:["'{[].*|[^\s,;]+)/gi,
+        /((?:token|challenge|(?:verification|recovery|backup)[-_ ]?code|totp|otp|passcode|signature|secret|password|credential|api[-_ ]?key|csrf)["']?\s*[:=]\s*)(?:["'{[].*|[^\s,;]+)/gi,
         `$1${REDACTED}`
       )
       .replaceAll(
@@ -36,9 +37,26 @@ export function applicationLog(
   output[level === 'info' ? 'log' : level](...format(sanitizeLogMessage(message)))
 }
 
+// Never let diagnostic metadata impersonate an event or its exception.
+export function diagnosticFields<T extends Record<string, unknown>>(context: T) {
+  const fields = { ...context }
+  for (const key of ['level', 'message', 'timestamp', 'error']) delete fields[key]
+  return fields
+}
+
+export function structuredLog(level: LogLevel, message: string, fields: Record<string, unknown>, error?: unknown) {
+  applicationLog(level, message, (label) => [
+    JSON.stringify({
+      ...diagnosticFields(fields),
+      ...(error === undefined ? {} : { error }),
+      level,
+      message: label,
+      timestamp: new Date().toISOString(),
+    }),
+  ])
+}
+
 /** Emit fixed labels only. Never pass a caught exception or a response body. */
 export function logFailure(operation: string, ...category: [] | [string]) {
-  applicationLog('error', operation, (message) =>
-    category.length ? [message, sanitizeLogMessage(category[0])] : [message]
-  )
+  structuredLog('error', operation, category.length ? { category: sanitizeLogMessage(category[0]) } : {})
 }

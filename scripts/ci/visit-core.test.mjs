@@ -7,13 +7,15 @@ import { visitContext, visitSessionSeconds } from '../../worker/modules/visit-co
 import { buildVisitReport, runVisitReport, visitLabels } from '../visits-report-core.mjs'
 import { dimensions } from '../visits-report-dimensions.mjs'
 
-const rules = { languages: ['it', 'en'], languageKey: 'language', maxPlace: 80 }
-const view = { kind: 'view', name: 'home', seconds: 12.6 }
-const data = { page: 'home', language: 'it', theme: 'dark', events: [view] }
+const rules = { languages: ['it', 'en'], maxPlace: 80 }
+const view = { kind: 'view', name: 'home', seconds: 13 }
+const data = { source: '', page: 'home', language: 'it', theme: 'dark', events: [view] }
 
 test('bounded input projects only known fields and rejects a bad batch as a whole', () => {
   const events = [{ ...view, text: 'private' }]
-  assert.deepEqual(parseVisitData({ ...data, source: 'private@invalid', events, ip: 'private' }, rules), {
+  assert.equal(parseVisitData({ ...data, events }, rules), undefined)
+  assert.equal(parseVisitData({ ...data, ip: 'private' }, rules), undefined)
+  assert.deepEqual(parseVisitData({ ...data, source: 'private@invalid' }, rules), {
     ...data,
     source: 'other',
     events: [{ kind: 'view', name: 'home', seconds: 13, place: '' }],
@@ -63,7 +65,6 @@ test('the adapter reads dimensions after consent and sends only a public opening
   const options = {
     request,
     page: () => 'home',
-    languageKey: 'lang',
     language: () => 'it',
     theme: () => 'dark',
     placeNow: () => 'home',
@@ -148,7 +149,8 @@ test('missing site projections cannot silently select another reporting schema',
 
 test('the local report groups sanitized dimensions before counting distinct visits', () => {
   const db = new DatabaseSync(':memory:')
-  const { table, language } = dimensions
+  const { table } = dimensions
+  const language = 'language'
   const printed = []
 
   try {
@@ -186,4 +188,15 @@ test('the local report groups sanitized dimensions before counting distinct visi
 test('SQL labels escape apostrophes and cannot break out of a group comment', () => {
   assert.equal(visitLabels(["What's new"]), "'What''s new'")
   assert.throws(() => visitLabels(['home'], 'places */; SELECT 1'), /Invalid visit group/u)
+})
+
+test('a report cannot add raw identifiers to a site projection', () => {
+  const siteSections = (...args) => {
+    const sections = dimensions.siteSections(...args)
+    sections[0].columns.push('visitor')
+
+    return sections
+  }
+
+  assert.throws(() => buildVisitReport({ ...dimensions, siteSections }), /Invalid visit projections/u)
 })

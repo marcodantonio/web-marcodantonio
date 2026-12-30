@@ -3,11 +3,11 @@
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["./.cloudflare/types/index.d.ts", "astro/client", "node"],
-    "jsx": "react-jsx",
+    "types": ["./.cloudflare/types/index.d.ts", "astro/client", "node", "vite/client"],
     "paths": {
       "@/*": ["./src/*"]
-    }
+    },
+    "esModuleInterop": true
   },
   "include": ["worker", "cloudflare.config.ts", "vitest.config.ts", "config/*.ts"]
 }

@@ -1,3 +1,4 @@
+import { syncNavigation } from '../../src/lib/document-navigation'
 import { expect, it, vi } from 'vitest'
 import { localDestination, writeHistory } from '../../src/lib/browser-navigation'
 import { CONSENT_COOKIE, readChoice } from '../../src/lib/consent-policy'
@@ -5,7 +6,7 @@ import { markVisitRemoval, visitRemovalPending, watchVisitConsent } from '../../
 import { parseVisitData } from '../../src/lib/visit-data'
 import { createVisitClient, revokeVisits } from '../../src/lib/visit-tracking'
 
-const rules = { languageKey: 'language', languages: ['it', 'en'], matchPage: true } as const
+const rules = { languages: ['it', 'en'], matchPage: true } as const
 const drain = () => navigator.locks.request('visit-cookies', () => undefined)
 const clearChoice = () => {
   document.cookie = CONSENT_COOKIE + '=; Path=/; Max-Age=0'
@@ -170,4 +171,20 @@ it('preserves the public visit trace across overlapping navigation signals and a
       document.cookie = saved + '; Path=/'
     }
   }
+})
+
+it.each(['/it', '/it/'])('marks the local page or section for %s and clears stale navigation state', (path) => {
+  const header = document.createElement('header')
+  const link = document.createElement('a')
+  header.append(link)
+  const current = new URL(path + '?token=hidden#about', 'https://example.test')
+  link.href = 'https://example.test/it'
+  syncNavigation(header, current)
+  expect(link.getAttribute('aria-current')).toBe('page')
+  link.href += '#about'
+  syncNavigation(header, current)
+  expect(link.getAttribute('aria-current')).toBe('location')
+  link.href = 'https://other.test/it'
+  syncNavigation(header, current)
+  expect(link.hasAttribute('aria-current')).toBe(false)
 })

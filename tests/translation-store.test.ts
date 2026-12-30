@@ -1,64 +1,43 @@
-import { createInstance } from 'i18next'
 import { expect, it, vi } from 'vitest'
-import { translationStore } from '../src/i18n/translation-store'
+import { initializeCatalog } from '../src/i18n/catalog'
 
-async function createEngine() {
-  const instance = createInstance()
-  await instance.init({
-    lng: 'it',
-    fallbackLng: false,
-    resources: { it: { translation: { title: 'Pagina' } }, en: { translation: { title: 'Page' } } },
-  })
-
+function createEngine() {
+  const instance = initializeCatalog('it', ['it', 'en'])
+  instance.addResourceBundle('it', 'translation', { title: 'Pagina' })
+  instance.addResourceBundle('en', 'translation', { title: 'Page' })
   return instance
 }
 
-it('shares snapshots only within one instance and keeps pinned catalogs on language changes', async () => {
-  const engine = await createEngine()
-  const store = translationStore(engine)
-  const other = translationStore(await createEngine())
-  const before = store.snapshot()
-  const separate = other.snapshot()
-
-  expect(translationStore(engine)).toBe(store)
-  expect(store.snapshot()).toBe(before)
-  expect(before.catalog.instance).toBe(engine)
+it('isolates the current language and preserves fixed translations', async () => {
+  const engine = createEngine()
+  const other = createEngine()
+  const pinned = engine.getFixedT('it')
   await engine.changeLanguage('en')
-
-  expect(store.snapshot()).not.toBe(before)
-  expect(store.snapshot().language).toBe('en')
-  expect(store.snapshot().catalog).toBe(before.catalog)
-  expect(before.language).toBe('it')
-  expect(other.snapshot()).toBe(separate)
+  expect(engine.t('title')).toBe('Page')
+  expect(pinned('title')).toBe('Pagina')
+  expect(other.language).toBe('it')
+  expect(other.t('title')).toBe('Pagina')
 })
 
-it('publishes bundle changes before notifying listeners and stays current without subscribers', async () => {
-  const engine = await createEngine()
-  const store = translationStore(engine)
-  const before = store.snapshot()
-  const observe = vi.fn(store.snapshot)
-  const stop = store.subscribe(observe)
-
+it('publishes the updated bundle before notifying and supports removal after unsubscribe', () => {
+  const engine = createEngine()
+  const fixed = engine.getFixedT('en')
+  const observe = vi.fn(() => fixed('title'))
+  engine.store.on('added', observe)
   engine.addResource('en', 'translation', 'title', 'Updated')
-  const updated = store.snapshot()
-  expect(updated.catalog).not.toBe(before.catalog)
   expect(observe).toHaveBeenCalledOnce()
-  expect(observe).toHaveReturnedWith(updated)
-
-  stop()
+  expect(observe).toHaveReturnedWith('Updated')
+  engine.store.off('added', observe)
   engine.removeResourceBundle('en', 'translation')
-  expect(store.snapshot().catalog).not.toBe(updated.catalog)
+  expect(engine.hasResourceBundle('en', 'translation')).toBe(false)
+  engine.addResource('en', 'translation', 'title', 'New')
+  expect(fixed('title')).toBe('New')
   expect(observe).toHaveBeenCalledOnce()
 })
 
-it('keeps the active snapshot stable when the same language is selected again', async () => {
-  const engine = await createEngine()
-  const store = translationStore(engine)
-  const before = store.snapshot()
-  const observe = vi.fn()
-  const stop = store.subscribe(observe)
+it('keeps the existing bundle when the same language is selected', async () => {
+  const engine = createEngine()
+  const bundle = engine.getResourceBundle('it', 'translation')
   await engine.changeLanguage('it')
-  stop()
-  expect(store.snapshot()).toBe(before)
-  expect(observe).not.toHaveBeenCalled()
+  expect(engine.getResourceBundle('it', 'translation')).toBe(bundle)
 })

@@ -1,6 +1,7 @@
 import { runInNewContext } from 'node:vm'
 import { expect, test } from 'vitest'
-import { THEME_SCRIPT } from '../src/lib/theme'
+import { readFileSync } from 'node:fs'
+const THEME_SCRIPT = readFileSync(new URL('../public/theme.js', import.meta.url), 'utf8')
 
 test('first paint follows system dark even when storage is blocked', () => {
   const dataset = {}

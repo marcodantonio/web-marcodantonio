@@ -1,5 +1,5 @@
 /** Native Turnstile in explicit mode, shared by the two forms. */
-import type { Theme } from './theme'
+import type { ExplicitTheme as Theme } from './theme-preference'
 import { turnstileEvents, watchTurnstileScript } from './turnstile-script'
 import { turnstileSiteKey } from '@/site'
 

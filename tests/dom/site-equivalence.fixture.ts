@@ -2,11 +2,10 @@ import { startVisits } from '../../src/lib/visits'
 
 /** Portfolio routes and expected visit dimensions. */
 export const site = {
-  mode: 'resolve',
-  path: '/',
-  page: '/',
-  href: '/privacy',
-  click: '/privacy',
+  path: '/it',
+  page: '/it',
+  href: '/it/privacy',
+  click: '/it/privacy',
   place: 'home',
   language: 'language',
   theme: 'dark',

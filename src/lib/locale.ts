@@ -1,34 +1,16 @@
-import { isLang, locale, type Lang } from '../i18n/locales.ts'
-
-/** Cookie with the language that the visitor chose. */
-export const LANG_COOKIE = 'lang'
-
-/**
- * Language for the first page. A crawler sends no language, so it keeps the page
- * that it asked for. A redirect by country would hide the Italian page from it.
- */
-export function preferredLang(chosen: string | undefined, accepted: string | null): Lang {
-  if (isLang(chosen)) {
-    return chosen
-  }
-
-  return locale.detect(accepted, 'en')
-}
+import { languageHref } from '../i18n/language-paths.ts'
+import type { Lang } from '../i18n/locales.ts'
 
 /** Generate the same route pairs for Astro markup and standalone navigation. */
 export function localizedPages(relative: (lang: Lang, slug?: string) => string) {
   return [
     { it: relative('it'), en: relative('en') },
-    { it: relative('it', 'esplora'), en: relative('en', 'explore') },
+    { it: relative('it', 'explore'), en: relative('en', 'explore') },
     { it: relative('it', 'privacy'), en: relative('en', 'privacy') },
   ] as const
 }
 
-const pages = localizedPages((language, slug) => {
-  const prefix = language === 'it' ? '' : '/en'
-
-  return slug ? `${prefix}/${slug}` : prefix || '/'
-})
+const pages = localizedPages((language, slug) => languageHref('/' + (slug ?? ''), language))
 
 /** Leave unknown locations and the requested 404 address untouched. */
 export function switchedPath(links: readonly Record<Lang, string>[], path: string, current: Lang, next: Lang) {
@@ -44,4 +26,4 @@ export const isExplore = (path: string) => path === explorePath('it') || path ==
 /** Localized privacy route. */
 export const privacyPath = (lang: Lang) => pages[2][lang]
 /** The file that the host sends for an address without a page. */
-export const missingPath = (lang: Lang) => (lang === 'it' ? '/404' : '/en/404')
+export const missingPath = (lang: Lang) => '/' + lang + '/404'

@@ -15,7 +15,7 @@ export const agentCatalog = {
   name: "Marco D'Antonio portfolio",
   description: "Public portfolio, CV, and agent-facing resources for Marco D'Antonio.",
   homepage: absoluteUrl('/'),
-  languages: [absoluteUrl('/'), absoluteUrl('/en')],
+  languages: [absoluteUrl('/it'), absoluteUrl('/en')],
   contact: siteProfile.email,
   links: {
     apiCatalog: absoluteUrl(agentDiscoveryLinks.apiCatalog),

@@ -23,5 +23,5 @@ export const views = new Set([...pages, ...places])
 /** Public anchors in the order used by the standalone report. */
 export const anchors = ['content', 'home', 'about', 'projects', 'experience', 'skills', 'ask', 'contact']
 
-/** New batches use language. The report still reads the historical lang column. */
-export const visitLocale = { languageKey: 'language', languages: locale.languages } as const
+/** Use the same language field in requests and reports. */
+export const visitLocale = { languages: locale.languages } as const

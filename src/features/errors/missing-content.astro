@@ -1,0 +1,27 @@
+---
+import { getRelativeLocaleUrl } from 'astro:i18n'
+import Icon from '@/components/ui/icon.astro'
+import { getTranslations, type Lang } from '@/i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
+const { missing } = getTranslations(lang)
+---
+
+<section data-chapter="contact" aria-labelledby="missing-title">
+  <div data-part="sheet" data-side="left">
+    <h1 id="missing-title" data-part="title">
+      {missing.title}
+    </h1>
+    <p data-part="copy" data-size="large">
+      {missing.sub}
+    </p>
+    <a data-part="action" href={getRelativeLocaleUrl(lang)}>
+      {missing.home}
+      <Icon name="ArrowRight" aria-hidden="true" />
+    </a>
+  </div>
+</section>

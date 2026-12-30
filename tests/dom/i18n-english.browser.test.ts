@@ -9,7 +9,8 @@ vi.mock('../../src/i18n/it.ts', () => {
 
 test('starts in English and retains the active copy and metadata if Italian cannot load', async () => {
   const previous = document.documentElement.lang
-  const island = document.body.appendChild(document.createElement('astro-island'))
+  const island = document.body.appendChild(document.createElement('div'))
+  island.dataset.scene = 'home'
   document.documentElement.lang = 'en'
 
   try {

@@ -1,0 +1,221 @@
+---
+import Icon from '@/components/ui/icon.astro'
+import { getTranslations, type Lang } from '@/i18n'
+import { PLACES } from './lib/world'
+import { MISSIONS } from './lib/missions'
+import { privacyPath } from '@/lib/locale'
+import { CONSENT_PANEL } from '@/components/consent-id'
+import HelpContent from './help-content.astro'
+import PlaceCard from './place-card.astro'
+import Fallback from './fallback.astro'
+interface Props {
+  lang: Lang
+}
+const { lang } = Astro.props
+const t = getTranslations(lang)
+const e = t.explore
+const m = e.missions
+---
+
+<main id="content" data-part="explore" data-state="loading" tabindex="-1">
+  <canvas aria-hidden="true"></canvas>
+  <Fallback alt={e.picture} />
+  <ul data-part="signs" data-large aria-hidden="true">
+    {PLACES.map((id) => (
+      <li hidden>
+        <button type="button" tabindex="-1">
+          {e.places[id].name}
+        </button>
+      </li>
+    ))}
+  </ul>
+  <section data-part="places" data-shown aria-labelledby="explore-title">
+    <header>
+      <h1 id="explore-title">{e.title}</h1>
+      <button type="button" data-part="close" aria-label={e.close}>
+        <Icon name="X" />
+      </button>
+    </header>
+    <p role="status">{e.sub}</p>
+    <ol aria-label={e.list}>
+      {PLACES.map((id, i) => (
+        <li>
+          <button type="button">
+            <kbd aria-hidden="true">{i + 1}</kbd>
+            <strong>{e.places[id].name}</strong>
+            <span>{e.places[id].spot}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  </section>
+  <div data-part="status"></div>
+  <aside data-part="radar" aria-label={e.map}>
+    <button type="button" aria-label={e.enlarge}>
+      <canvas></canvas>
+      <b hidden></b>
+      <i></i>
+    </button>
+    <p hidden>
+      <span title={e.coins}>
+        <i data-part="coin" aria-hidden="true"></i>
+        <span>{e.coins}</span>
+      </span>
+      <span title={e.crowd}>
+        <Icon name="Users" />
+        <span>{e.crowd}</span>
+      </span>
+    </p>
+  </aside>
+  <div data-part="stick" aria-hidden="true">
+    <i></i>
+  </div>
+  <p data-part="panel" hidden></p>
+  <div data-part="prompt" hidden>
+    <p data-part="hint">
+      <span data-for="keys">{e.hints.keys}</span>
+      <span data-for="touch">{e.hints.touch}</span>
+    </p>
+    <p data-part="hint" data-brief></p>
+    <button type="button" data-part="act">
+      <kbd aria-hidden="true">E</kbd>
+    </button>
+  </div>
+  <menu data-part="toolbar" hidden>
+    <li>
+      <button type="button" aria-pressed="true">
+        <Icon name="Map" />
+        {e.map}
+      </button>
+    </li>
+    <li>
+      <button type="button" popovertarget="explore-missions">
+        <Icon name="Flag" />
+        {m.title}
+      </button>
+    </li>
+    <li>
+      <button type="button">
+        <Icon name="Camera" />
+        {e.photo.title}
+      </button>
+    </li>
+    <li>
+      <button type="button" role="switch" aria-checked="true">
+        <Icon name="Volume2" />
+        <Icon name="VolumeX" />
+        {e.sound}
+      </button>
+    </li>
+    <li>
+      <button type="button" popovertarget="explore-help">
+        <Icon name="CircleHelp" />
+        {e.help.title}
+      </button>
+    </li>
+  </menu>
+  <aside id="explore-missions" popover="auto" data-part="drawer" aria-labelledby="explore-missions-title">
+    <header>
+      <h2 id="explore-missions-title">{m.title}</h2>
+      <button
+        type="button"
+        data-part="close"
+        popovertarget="explore-missions"
+        popovertargetaction="hide"
+        aria-label={e.close}
+      >
+        <Icon name="X" />
+      </button>
+    </header>
+    <p>{m.intro}</p>
+    <ol>
+      {MISSIONS.map((id, i) => (
+        <li>
+          <button type="button" popovertarget="explore-missions" popovertargetaction="hide">
+            <strong>{m.items[id].name}</strong>
+            <span>{t.projects.items[i]?.title}</span>
+            <small hidden>
+              <Icon name="Check" />
+              {m.done}. {m.again}
+            </small>
+          </button>
+        </li>
+      ))}
+    </ol>
+    <button
+      type="button"
+      data-part="action"
+      data-tone="quiet"
+      popovertarget="explore-missions"
+      popovertargetaction="hide"
+      hidden
+    >
+      {m.stop}
+    </button>
+  </aside>
+  <aside id="explore-help" popover="auto" data-part="drawer" aria-labelledby="explore-help-title">
+    <header>
+      <h2 id="explore-help-title">{e.help.title}</h2>
+      <button
+        type="button"
+        data-part="close"
+        popovertarget="explore-help"
+        popovertargetaction="hide"
+        aria-label={e.close}
+      >
+        <Icon name="X" />
+      </button>
+    </header>
+    <HelpContent {lang} />
+    <footer>
+      <a href={privacyPath(lang)}>{t.privacy.link}</a>
+      <button type="button" popovertarget={CONSENT_PANEL}>
+        {t.consent.settings}
+      </button>
+    </footer>
+  </aside>
+  {PLACES.map((id) => (
+    <template data-place={id}>
+      <PlaceCard {id} {lang} />
+    </template>
+  ))}
+  <template data-walk>
+    <div aria-live="polite">
+      <button type="button" data-part="here">
+        <strong></strong>
+        <span></span>
+        <small>
+          <kbd aria-hidden="true">I</kbd>
+          {e.read}
+        </small>
+      </button>
+    </div>
+    <section data-part="quest" aria-label={m.title}>
+      <header>
+        <h2>{m.title}</h2>
+        <button type="button" data-part="close" aria-label={m.stop}>
+          <Icon name="X" />
+        </button>
+      </header>
+      <p role="status"></p>
+      <footer>
+        <progress aria-hidden="true"></progress>
+        <span></span>
+        <strong></strong>
+      </footer>
+    </section>
+  </template>
+  <template data-camera>
+    <section data-part="camera" aria-label={e.photo.title}>
+      <p>{e.photo.hint}</p>
+      <button type="button" data-part="action">
+        <Icon name="Camera" />
+        {e.photo.take}
+      </button>
+      <button type="button" data-part="action" data-tone="quiet">
+        <Icon name="X" />
+        {e.photo.leave}
+      </button>
+    </section>
+  </template>
+</main>

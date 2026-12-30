@@ -13,7 +13,7 @@ export async function generateApiLinkset({ site, page, documents, description },
   await access(page)
   const { module: catalog } = await load('./src/pages/.well-known/api-catalog.ts', {
     configFile: false,
-    envFile: false,
+    envDir: false,
   })
   const response = await catalog.GET({ site })
 

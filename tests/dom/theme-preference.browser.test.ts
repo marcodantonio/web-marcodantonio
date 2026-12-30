@@ -1,3 +1,5 @@
+import { submitConsent, watchVisitConsent } from '../../src/lib/consent-state'
+import { mountTheme } from '../../src/lib/theme-controls'
 import { expect, it, vi } from 'vitest'
 import {
   applyDocumentTheme,
@@ -5,6 +7,7 @@ import {
   THEME_KEY,
   preferenceStorage,
   watchStoredTheme,
+  watchThemeRestore,
   watchSystemTheme,
 } from '../../src/lib/theme-preference'
 
@@ -83,10 +86,9 @@ it('applies explicit colors, avoids redundant DOM changes and restores native sy
     applyDocumentTheme('light')
     expect(meta.content).toBe('#fafafa')
     meta.remove()
-    applyDocumentTheme(null)
-    expect(root.hasAttribute('data-theme')).toBe(false)
-    applyDocumentTheme(null)
+    delete root.dataset['theme']
     applyDocumentTheme('light')
+    expect(root.dataset['theme']).toBe('light')
   } finally {
     observer.disconnect()
     meta.remove()
@@ -102,7 +104,7 @@ it('applies explicit colors, avoids redundant DOM changes and restores native sy
 it('shares a temporary choice, accepts a storage clear and detaches the last subscriber', () => {
   const saved = localStorage.getItem(THEME_KEY)
   localStorage.setItem(THEME_KEY, 'light')
-  const store = createThemePreference('auto')
+  const store = createThemePreference()
   const first = vi.fn()
   const second = vi.fn()
   expect(store.getSnapshot()).toBe('light')
@@ -123,7 +125,7 @@ it('shares a temporary choice, accepts a storage clear and detaches the last sub
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
     expect(store.getSnapshot()).toBe('dark')
     window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: localStorage }))
-    expect(store.getSnapshot()).toBe('auto')
+    expect(store.getSnapshot()).toBe('system')
     expect(first).toHaveBeenCalledOnce()
     expect(second).toHaveBeenCalledTimes(2)
     expect(write).toHaveBeenCalledOnce()
@@ -146,7 +148,7 @@ it('shares a temporary choice, accepts a storage clear and detaches the last sub
 it('recovers missed theme changes on focus without resetting a palette when storage is blocked', () => {
   const saved = localStorage.getItem(THEME_KEY)
   localStorage.setItem(THEME_KEY, 'light')
-  const store = createThemePreference('system')
+  const store = createThemePreference()
   const changed = vi.fn()
   const stop = store.subscribe(changed)
   const read = vi.spyOn(Storage.prototype, 'getItem')
@@ -185,7 +187,7 @@ it('recovers missed theme changes on focus without resetting a palette when stor
 it('reconciles a restored page with storage without echoing remote updates', () => {
   const saved = localStorage.getItem(THEME_KEY)
   localStorage.removeItem(THEME_KEY)
-  const store = createThemePreference('system')
+  const store = createThemePreference()
   const changed = vi.fn()
   const stop = store.subscribe(changed)
 
@@ -214,7 +216,7 @@ it('reconciles a restored page with storage without echoing remote updates', () 
 })
 
 it('retains the in-memory preference across a new subscription when writes are blocked', () => {
-  const store = createThemePreference('system')
+  const store = createThemePreference()
   const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new DOMException('Storage blocked', 'SecurityError')
   })
@@ -228,5 +230,107 @@ it('retains the in-memory preference across a new subscription when writes are b
     detach()
   } finally {
     write.mockRestore()
+  }
+})
+
+it('mounts a single theme controller, follows other tabs and detaches the active controls', () => {
+  const root = document.documentElement
+  const initial = root.dataset['theme']
+  const previous = localStorage.getItem(THEME_KEY)
+  const radio = document.createElement('input')
+  radio.type = 'radio'
+  radio.name = 'site-theme'
+  radio.value = 'dark'
+  document.body.append(radio)
+  localStorage.setItem(THEME_KEY, 'light')
+  const first = mountTheme()
+  const second = mountTheme()
+  first.dispose()
+  const write = vi.spyOn(Storage.prototype, 'setItem')
+  try {
+    expect(root.dataset['theme']).toBe('light')
+    window.dispatchEvent(new StorageEvent('storage', { key: THEME_KEY, storageArea: localStorage, newValue: 'dark' }))
+    expect(radio.checked).toBe(true)
+    expect(root.dataset['theme']).toBe('dark')
+    window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: localStorage, newValue: null }))
+    expect(radio.checked).toBe(false)
+    expect(write).not.toHaveBeenCalled()
+    radio.click()
+    expect(write).toHaveBeenCalledExactlyOnceWith(THEME_KEY, 'dark')
+    second.dispose()
+    radio.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(write).toHaveBeenCalledTimes(1)
+  } finally {
+    write.mockRestore()
+    second.dispose()
+    radio.remove()
+    if (previous === null) localStorage.removeItem(THEME_KEY)
+    else localStorage.setItem(THEME_KEY, previous)
+    if (initial === undefined) delete root.dataset['theme']
+    else root.dataset['theme'] = initial
+  }
+})
+
+it('restores a choice on swaps and visibility changes even if the storage API is blocked', () => {
+  const original = document.documentElement.dataset['theme']
+  const state = createThemePreference()
+  const render = vi.fn()
+  const stop = state.bind(render)
+  try {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied')
+    })
+    document.dispatchEvent(new Event('astro:page-load'))
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('denied')
+    })
+    state.set('dark')
+    document.documentElement.dataset['theme'] = 'light'
+    document.dispatchEvent(new Event('astro:page-load'))
+    expect(document.documentElement.dataset['theme']).toBe('dark')
+    document.dispatchEvent(new Event('visibilitychange'))
+    document.dispatchEvent(new Event('astro:after-swap'))
+    expect(render).toHaveBeenLastCalledWith('dark', 'dark')
+  } finally {
+    stop()
+    vi.restoreAllMocks()
+    if (original === undefined) delete document.documentElement.dataset['theme']
+    else document.documentElement.dataset['theme'] = original
+  }
+})
+
+it('cancels the consent prompt if another tab already made a choice', () => {
+  vi.useFakeTimers()
+  let cookie = ''
+  const prompt = vi.fn()
+  const choice = vi.fn()
+  const observer = watchVisitConsent(
+    () => vi.fn(),
+    async () => undefined,
+    choice
+  )
+  try {
+    vi.spyOn(document, 'cookie', 'get').mockImplementation(() => cookie)
+    expect(submitConsent(observer, 'invalid')).toBe(false)
+    observer.ask(prompt, 50)
+    cookie = 'consent=no'
+    vi.advanceTimersByTime(51)
+    expect(prompt).not.toHaveBeenCalled()
+    expect(choice).toHaveBeenLastCalledWith('no')
+    const refresh = vi.fn()
+    const stop = watchThemeRestore(refresh)
+    try {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(refresh).not.toHaveBeenCalled()
+    } finally {
+      stop()
+    }
+  } finally {
+    observer.dispose()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
   }
 })

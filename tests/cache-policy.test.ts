@@ -76,7 +76,9 @@ test('cookies, bearer tokens, ranges, HEAD and queries cannot access the edge co
   expect((await get('/cv/en?source=private'))?.headers.get('Cache-Control')).toBe('no-store')
   expect((await get('/cv/it', { method: 'HEAD' }))?.body).toBeNull()
   expect((await get('/api/contact'))?.headers.get('Cache-Control')).toBe('no-store')
-  expect((await get('/', { headers: { 'Accept-Language': 'en' } }))?.headers.get('Cache-Control')).toBe('no-store')
+  expect((await get('/', { headers: { 'Accept-Language': 'en' } }))?.headers.get('Cache-Control')).toBe(
+    'private, no-store'
+  )
   expect(match).not.toHaveBeenCalled()
   expect(put).not.toHaveBeenCalled()
 })

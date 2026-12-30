@@ -6,18 +6,27 @@ function source(path) {
   return readFile(new URL('../../src/' + path, import.meta.url), 'utf8')
 }
 
-test('the missing page and normal islands share the layout and its recovery boundary', async () => {
-  for (const island of ['missing', 'home', 'explore']) {
-    assert.ok((await source('islands/' + island + '.tsx')).includes("from '@/layouts/site-shell'"))
+test('the map, portfolio and missing page share the native shell and recovery controls', async () => {
+  for (const entry of ['components/portfolio.astro', 'features/errors/missing-page.astro']) {
+    const markup = await source(entry)
+    assert.match(markup, /<SiteShell/)
+    assert.doesNotMatch(markup, /client:/)
   }
 
-  assert.ok((await source('islands/missing.tsx')).includes("from '@/features/errors/error-page'"))
-  const shell = await source('layouts/site-shell.tsx')
-  assert.ok(shell.includes("from '@/features/errors/error-boundary'"))
-  assert.ok((await source('features/errors/error-boundary.tsx')).includes("from './error-fallback'"))
+  const shell = await source('layouts/site-shell.astro')
+  assert.match(shell, /data-retry/)
+  assert.match(shell, /<ConsentPanel/)
+  assert.match(shell, /<Header/)
+  assert.match(shell, /<Footer/)
+})
 
-  for (const part of ['header', 'footer']) {
-    assert.ok(shell.includes("from './" + part + "'"))
-    assert.ok(await source('layouts/' + part + '.tsx'))
-  }
+test('prerendered content is available before the browser attaches controls', async () => {
+  const home = await source('features/home/home.astro')
+  assert.match(home, /<SocialLinks/)
+  assert.match(home, /<Image data-part="portrait"/)
+  assert.match(await source('features/explore/explore.astro'), /<HelpContent/)
+  const missing = await source('features/errors/missing-content.astro')
+  assert.match(missing, /aria-labelledby="missing-title"/)
+  assert.match(missing, /<h1 id="missing-title"/)
+  assert.match(missing, /href=\{getRelativeLocaleUrl\(lang\)\}/)
 })

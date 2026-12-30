@@ -1,0 +1,15 @@
+---
+import { siteProfile, socialLinks } from '@/site'
+
+const links = [{ href: `mailto:${siteProfile.email}`, label: siteProfile.email }, ...socialLinks]
+---
+
+<ul data-part="socials">
+  {links.map(({ href, label }) => (
+    <li>
+      <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer">
+        {label}
+      </a>
+    </li>
+  ))}
+</ul>

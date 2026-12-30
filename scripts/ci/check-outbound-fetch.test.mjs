@@ -96,26 +96,23 @@ test('limits internal forwarding to the actual handler path, receiver and origin
 })
 
 test('checks the destination, binding, owner, method and count even in an authorized module', () => {
-  const file = 'src/lib/visits.ts'
-  const source = `const endpoint = '/api/visits'
-  function send() {
-    fetch(endpoint, { method: 'POST' })
-  }`
+  const file = 'src/lib/visit-request.ts'
+  const source = readFileSync(file, 'utf8')
   assert.deepEqual(checkOutboundFetch(file, source), [])
 
   for (const modified of [
     source.replace('/api/visits', '//other.test'),
     source.replace('const endpoint', 'let endpoint'),
-    source.replace('send()', 'send(endpoint)'),
-    source.replace('send()', 'other()'),
+    source.replace('requestVisits(', 'other('),
+    source.replace("redirect: 'error'", "redirect: 'follow'"),
     source.replace('POST', 'PATCH'),
     source.replace('fetch(', 'window[key]('),
     source.replace('fetch(', 'window["fetch"]('),
-    source.replace("method: 'POST'", "method: 'POST', method: 'DELETE'"),
-    source.replace("method: 'POST'", "method: 'POST', __proto__: options"),
-    source.replace("{ method: 'POST' }", 'options'),
-    source.replace("method: 'POST'", "method: 'POST', ...options"),
-    source.replace("method: 'POST'", "method: 'POST', [key]: value"),
+    source.replace('method: options.method', "method: options.method, method: 'DELETE'"),
+    source.replace('method: options.method', 'method: options.method, __proto__: options'),
+    source.replace('method: options.method', 'method: options.other'),
+    source.replace('method: options.method', 'method: options.method, ...options'),
+    source.replace('method: options.method', 'method: options.method, [key]: value'),
     source.replace('fetch(', "fetch(endpoint, { method: 'POST' }); fetch("),
     source + '\nfetch(url)',
   ]) {
@@ -123,18 +120,17 @@ test('checks the destination, binding, owner, method and count even in an author
   }
 })
 
-test('recognizes the score query and rejects a different template or a different API', () => {
-  const file = 'src/features/explore/scores.tsx'
+test('restricts score reads and submissions to the native handlers', () => {
+  const file = 'src/features/explore/scores.ts'
   const source = [
-    'function Scores({game}) {',
-    'useEffect(() => fetch(`/api/scores?game=${game}`, {signal}))',
-    'function send() {',
-    "  fetch('/api/scores', {method: 'POST'})",
-    '}',
+    'function bindScores(section, game) {',
+    "  function refresh() { return fetch('/api/scores?game=' + game, {signal}) }",
+    "  run(() => fetch('/api/scores', {method: 'POST'}))",
     '}',
   ].join('\n')
   assert.deepEqual(checkOutboundFetch(file, source), [])
   assert.equal(checkOutboundFetch(file, source.replace('?game=', '?other=')).length, 1)
+  assert.equal(checkOutboundFetch(file, source.replace('+ game', '+ other')).length, 1)
   assert.equal(checkOutboundFetch(file, source.replace("'/api/scores'", "'/api/contact'")).length, 1)
 })
 
@@ -150,19 +146,19 @@ test('restricts CV downloads to the locale helper', () => {
 })
 
 test('only accepts the shared JSON request with the fixed Turnstile transport', () => {
-  const file = 'worker/lib/turnstile.ts'
+  const file = 'worker/lib/turnstile-transport.ts'
   const source = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
   assert.deepEqual(checkOutboundFetch(file, source), [])
 
   for (const [before, after] of [
     ['./turnstile-request', './other'],
     ['verifyTurnstile(', 'other('],
-    ["'json'", "'form'"],
+    ['idempotency_key: crypto.randomUUID()', 'idempotency_key: other'],
     ['fetch(url,', 'fetch(other,'],
     ['...init,', '...other,'],
     ['...init,', "...init, method: 'GET',"],
     ['...init,', '...init, ...options,'],
-    ['const res = await', "init.method = 'GET'; const res = await"],
+    ['const response = await', "init.method = 'GET'; const response = await"],
     ["'error'", "'follow'"],
     ['10_000', '60_000'],
   ]) {
@@ -213,13 +209,12 @@ test('pins both Siteverify encodings and rejects request overrides', () => {
     ["method: 'POST'", "method: 'POST', [key]: value"],
     ["method: 'POST'", "method: 'POST', redirect: 'follow'"],
     ["method: 'POST'", "method: 'POST', signal: input.signal"],
-    ["body.append('response', response)", "body.append('response', other)"],
+    ['idempotency_key: context.idempotency_key', 'idempotency_key: other'],
     ["method: 'POST',\n      headers", "method: 'GET', headers"],
     ['headers:', '...other, headers:'],
     ['application/json', 'text/plain'],
     ['JSON.stringify(fields)', 'input.body'],
-    ['remoteip: format.remoteip', 'remoteip: input.address'],
-    ['url, init:', 'url: other, init:'],
+    ['remoteip: context.remoteip', 'remoteip: input.address'],
     ['url,\n    init:', 'url: other, init:'],
   ]) {
     const changed = source.replace(before, after)

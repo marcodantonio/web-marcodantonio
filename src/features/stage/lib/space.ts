@@ -9,7 +9,7 @@ import { stackShape } from '@/features/stage/lib/stack'
 import { trackShape, yearOf } from '@/features/stage/lib/timeline'
 import { createUniforms } from '@/features/stage/lib/uniforms'
 import { ACROSS, WORLDS, worldShape } from '@/features/stage/lib/worlds'
-import type { Theme } from '@/lib/theme'
+import type { ExplicitTheme as Theme } from '@/lib/theme-preference'
 
 type SpaceOptions = {
   theme: Theme

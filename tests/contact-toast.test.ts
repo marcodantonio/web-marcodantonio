@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { notify } from '../src/lib/toast-feedback'
-import { showContactResult } from '../src/features/home/contact.tsx'
+import { showContactResult } from '../src/features/home/contact.ts'
 import { spellWord } from '../src/features/stage/lib/signal.ts'
-import { dictionary, type ErrorCode } from '../src/i18n/index.ts'
+import { getTranslations, type ErrorCode } from '../src/i18n/index.ts'
 
 vi.mock('../src/lib/toast-feedback', () => ({ notify: vi.fn() }))
 vi.mock('../src/features/stage/lib/signal.ts', () => ({ spellWord: vi.fn() }))
@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 describe.each(['it', 'en'] as const)('contact feedback in %s', (lang) => {
-  const t = dictionary[lang]
+  const t = getTranslations(lang)
   const failures: ErrorCode[] = ['security', 'invalid', 'limit', 'failed', 'offline', 'uncertain']
 
   test('delivery confirms the submission and clears the form', () => {

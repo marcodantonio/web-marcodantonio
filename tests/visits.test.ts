@@ -2,13 +2,14 @@ import { expect, test } from 'vitest'
 import { deviceOf, readBatch, stableName } from '../src/lib/visit-batch.ts'
 
 const batch = (events: unknown[], more = {}) =>
-  JSON.stringify({ page: '/', lang: 'it', theme: 'dark', events, ...more })
+  JSON.stringify({ page: '/it', language: 'it', theme: 'dark', source: '', events, ...more })
 
-test('a batch keeps only known fields, and a wrong one is refused whole', () => {
+test('a batch rejects unknown fields, and a wrong one is refused whole', () => {
   expect(
     readBatch(batch([{ kind: 'view', name: 'about', seconds: 12.6, email: 'x@y.z' }], { ip: '1.2.3.4' }))
-  ).toStrictEqual({
-    page: '/',
+  ).toBeNull()
+  expect(readBatch(batch([{ kind: 'view', name: 'about', seconds: 13 }]))).toStrictEqual({
+    page: '/it',
     language: 'it',
     theme: 'dark',
     source: '',
@@ -38,10 +39,12 @@ test('the device is a phone, a tablet or a desktop', () => {
   expect(deviceOf(null)).toBe('desktop')
 })
 
-test('normalizes historical payloads without letting an alias override an invalid language', () => {
-  const events = [{ kind: 'open', name: '/' }]
-  const current = { page: '/', language: 'it', theme: 'dark', events }
-  expect(readBatch(JSON.stringify(current))).toStrictEqual(readBatch(batch(events)))
+test('requires the language field and rejects aliases even alongside a valid language', () => {
+  const events = [{ kind: 'open', name: '/it' }]
+  const current = { page: '/it', language: 'it', theme: 'dark', source: '', events }
+  expect(readBatch(JSON.stringify(current))?.language).toBe('it')
+  expect(readBatch(JSON.stringify({ ...current, language: undefined, lang: 'it' }))).toBeNull()
+  expect(readBatch(batch(events, { lang: 'it' }))).toBeNull()
   expect(readBatch(batch(events, { language: 'en' }))?.language).toBe('en')
   expect(readBatch(batch(events, { language: 'unknown' }))).toBeNull()
 })

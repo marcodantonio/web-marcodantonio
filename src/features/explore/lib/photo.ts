@@ -26,7 +26,7 @@ export function takePhoto({ copyTo }: Scene, canvas: HTMLCanvasElement): Promise
   context.fillText("Marco D'Antonio", edge, height - foot / 2)
   context.textAlign = 'right'
   context.font = `600 ${foot * 0.34}px ${styles.getPropertyValue('--type-text').trim() || 'sans-serif'}`
-  context.fillText('marcodantonio.it/esplora', width - edge, height - foot / 2)
+  context.fillText('marcodantonio.it/it/explore', width - edge, height - foot / 2)
 
   return new Promise((done) => paper.toBlob(done, 'image/jpeg', 0.93))
 }

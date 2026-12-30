@@ -1,5 +1,6 @@
-import { dictionary, getHomeSeo, type Lang } from '@/i18n'
-import { absoluteUrl, siteProfile, skillGroups, socialLinks } from '@/site'
+import { localizedUrls } from './locale-urls'
+import { getTranslations, getHomeSeo, type Lang } from '@/i18n'
+import { SITE_URL, absoluteUrl, siteProfile, skillGroups, socialLinks } from '@/site'
 import { explorePath, homePath, isExplore, missingPath, privacyPath } from '@/lib/locale'
 import { PALETTES } from '@/features/stage/lib/palette'
 
@@ -28,9 +29,7 @@ const LOCALES: Record<Lang, { locale: string; image: string }> = {
 }
 
 function alternatesOf(pathOf: (lang: Lang) => string) {
-  const it = absoluteUrl(pathOf('it'))
-
-  return { it, en: absoluteUrl(pathOf('en')), 'x-default': it }
+  return localizedUrls(new URL(SITE_URL), pathOf)
 }
 
 /** The page head and sitemap share the same localized routes and Italian default. */
@@ -74,20 +73,20 @@ const titled = (title: string) => `${title} - ${siteProfile.name}`
 
 /** A page that does not exist has no address to share or to index. */
 export const getMissingHead = (lang: Lang): PageHead => ({
-  title: titled(dictionary[lang].missing.title),
+  title: titled(getTranslations(lang).missing.title),
   indexed: false,
 })
 
 /** Use the privacy notice heading and introduction in search results. */
 export function getPrivacyHead(lang: Lang): PageHead {
-  const { title, sub } = dictionary[lang].privacy
+  const { title, sub } = getTranslations(lang).privacy
 
   return { title: titled(title), description: sub, canonical: privacyAlternates[lang], languages: privacyAlternates }
 }
 
 /** Use the localized map title and description for both map routes. */
 export function getExploreHead(lang: Lang): PageHead {
-  const { title, sub } = dictionary[lang].explore
+  const { title, sub } = getTranslations(lang).explore
 
   return { title: titled(title), description: sub, canonical: exploreAlternates[lang], languages: exploreAlternates }
 }

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync, writeFileSync } from 'node:fs'
-import process from 'node:process'
+import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { URL } from 'node:url'
@@ -14,13 +13,9 @@ import { dimensions } from '../visits-report-dimensions.mjs'
 const file = new URL('../visits-report.sql', import.meta.url)
 const sql = renderVisitSql(dimensions)
 
-if (import.meta.main && process.argv[2] === '--write') {
-  writeFileSync(file, sql)
-}
-
-test('the portfolio normalizes legacy lang and retains its place limit while reducing private paths', () => {
+test('the portfolio reads the language field and retains its place limit while reducing private paths', () => {
   const event = { kind: 'click', name: '/cv/it?private', place: 'contact' }
-  const input = { page: '/en?private', lang: 'it', theme: 'dark', source: 'cv?private', events: [event] }
+  const input = { page: '/en?private', language: 'it', theme: 'dark', source: 'cv?private', events: [event] }
   assert.deepEqual(readBatch(JSON.stringify(input)), {
     page: '/en',
     language: 'it',
@@ -32,7 +27,7 @@ test('the portfolio normalizes legacy lang and retains its place limit while red
 })
 
 test('standalone SQL matches all four generated aggregate queries', () => {
-  assert.equal(readFileSync(file, 'utf8'), sql, 'Run node scripts/ci/visit-source.test.mjs --write')
+  assert.equal(readFileSync(file, 'utf8'), sql, 'Run npm run stats:generate')
   const sections = buildVisitReport(dimensions)
   assert.equal(sections.length, 4)
 
@@ -55,7 +50,7 @@ test('the Worker and SQLite agree on every source, campaign year and private suf
   db.exec(readFileSync(new URL('../../migrations/0001_events.sql', import.meta.url), 'utf8'))
   const report = db.prepare(readFileSync(file, 'utf8').split(';')[1])
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', 'session', 'open', '/', '', 0, '/', 'it', 'dark', 'phone', 'IT', ?)"
+    "INSERT INTO events VALUES (?, 'browser', 'session', 'open', '/it', '', 0, '/it', 'it', 'dark', 'phone', 'IT', ?)"
   )
   const clear = db.prepare('DELETE FROM events')
 
@@ -101,16 +96,15 @@ test('the Worker and SQLite agree on every source, campaign year and private suf
   }
 })
 
-test('the canonical language field maps to the historical report column', () => {
-  assert.equal(visitLocale.languageKey, 'language')
-  assert.equal(dimensions.language, 'lang')
+test('the report and public batch use the canonical language field', () => {
+  assert.match(sql, /CASE WHEN language IN /u)
   assert.deepEqual(dimensions.languages, visitLocale.languages)
 
   for (const language of visitLocale.languages) {
-    const page = '/'
+    const page = '/it'
     const input = {
       page,
-      [visitLocale.languageKey]: language,
+      ['language']: language,
       theme: 'light',
       source: '',
       events: [{ kind: 'open', name: page }],

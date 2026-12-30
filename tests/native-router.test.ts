@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { createRouter, type Handler } from '../worker/lib/native-router.ts'
+import { createRouter, type Handler } from './fetch-router.fixture.ts'
 import { routePolicy } from '../worker/lib/route-policy.ts'
 
 const bindings = { site: 'one' }

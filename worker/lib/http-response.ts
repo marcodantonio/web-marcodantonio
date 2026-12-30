@@ -1,5 +1,5 @@
 import { preventStorage } from './cache-storage.ts'
-import { compactError, finalizeResponse } from './http-adapters'
+import { httpFailure, finalizeResponse, mergeResponseHeaders } from './http-adapters'
 import { applyHttpSecurity } from './http-security'
 
 type JsonContext<S extends number> = {
@@ -34,14 +34,20 @@ export function respondError<S extends number>(
   return json(failure.body, failure.status, destination.headers)
 }
 
-/** Keep the legacy code alongside the common public error fields. */
+/** API misses are private, including when a page renderer also handles this origin. */
+export function apiNotFound(requestId?: string) {
+  return respondError(httpFailure(404, 'not_found', undefined, requestId), {})
+}
+
+/** Emit a stable machine code and a public diagnostic. */
 export function failure(code: string, status: number, headers?: HeadersInit) {
-  return respondError(compactError(status, code), { headers })
+  return respondError(httpFailure(status, code), { headers })
 }
 
 /** Upstream responses and redirects may have immutable headers. Keep cookies and streams intact. */
 export function secureResponse(request: Request, response: Response, policy: ResponsePolicy) {
-  const headers = new Headers(response.headers)
+  const headers = new Headers()
+  mergeResponseHeaders(headers, response.headers)
   applyHttpSecurity(headers, { ...policy, secure: request.url.startsWith('https://') })
 
   return finalizeResponse(request, response, headers)

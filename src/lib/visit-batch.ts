@@ -8,7 +8,7 @@ export { deviceOf, type VisitEvent } from './visit-data.ts'
 
 export type Batch = VisitData<Lang>
 
-/** Accept legacy lang input and normalize public labels before storage. */
+/** Normalize public labels before storage. */
 export function readBatch(body: string): Batch | null {
   let input: unknown
 
@@ -20,7 +20,6 @@ export function readBatch(body: string): Batch | null {
 
   const batch = parseVisitData(input, {
     ...visitLocale,
-    defaultLight: true,
     maxPlace: 80,
     page: visitPage,
     open: visitPage,

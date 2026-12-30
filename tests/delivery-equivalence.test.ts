@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest'
 import { bindingLimitResponse } from '../worker/lib/rate-limit-decision'
 import { localInbox, prepareMailDelivery } from '../worker/modules/mail-contract'
+import { recipient } from './delivery.fixture'
 
-const recipient = 'reader@example.test'
 const letter = { from: 'sender@example.test', to: recipient, subject: 'Notice', text: 'Message' }
 
 test.each([
@@ -95,5 +95,28 @@ test('a failed local receipt never retries through the provider', async () => {
     expect(send).not.toHaveBeenCalled()
   } finally {
     vi.unstubAllGlobals()
+  }
+})
+
+test('a provider that never confirms delivery cannot block recovery or trigger a second send', async () => {
+  vi.useFakeTimers()
+  try {
+    let finish!: (value: { messageId: string }) => void
+    const receipt = new Promise<{ messageId: string }>((resolve) => {
+      finish = resolve
+    })
+    const send = vi.fn(() => receipt)
+    const deliver = prepareMailDelivery(letter, { inbox: null, binding: { send } })
+    const first = deliver()
+    const concurrent = deliver()
+    await vi.advanceTimersByTimeAsync(10_000)
+    const decision = await first
+    expect(decision).toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' })
+    finish({ messageId: 'late' })
+    expect(await concurrent).toBe(decision)
+    expect(await deliver()).toBe(decision)
+    expect(send).toHaveBeenCalledOnce()
+  } finally {
+    vi.useRealTimers()
   }
 })

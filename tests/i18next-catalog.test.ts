@@ -146,13 +146,13 @@ it('rejects empty catalogs and keeps language-specific resources between lookups
 
 it('creates an isolated synchronous engine and caches the fixed translator, never the active language', () => {
   const instance = createInstance()
-  const engine = initializeCatalog('en', ['en', 'it'], { instance, fallback: 'it' })
+  const engine = initializeCatalog('en', ['en', 'it'], { instance })
   expect(engine).toBe(instance)
   expect(engine.isInitialized).toBe(true)
   expect(engine.language).toBe('en')
   expect(engine.hasResourceBundle('it', 'translation')).toBe(false)
   engine.addResourceBundle('it', 'translation', { fallback: 'Pagina' })
-  expect(engine.t('fallback')).toBe('Pagina')
+  expect(engine.t('fallback')).toBe('fallback')
   expect(engine.language).toBe('en')
   const readIt = vi.fn(() => ({ title: 'Pagina' }))
   const readEn = vi.fn(() => ({ title: 'Page' }))
@@ -322,12 +322,12 @@ it('interpolates literal and nested keys independently across language loads', a
   }
 })
 
-it('records missing translations and preserves the supplied fallback', () => {
-  const onMissing = vi.fn()
-  const engine = initializeCatalog('it', ['it'], { onMissing })
+it('keeps missing keys local to the requested language', () => {
+  const engine = initializeCatalog('it', ['it', 'en'])
+  engine.addResourceBundle('en', 'translation', { missing: { key: 'English' } })
   expect(engine.t('missing.key')).toBe('missing.key')
   expect(engine.t('another.key', { defaultValue: 'Pagina' })).toBe('Pagina')
-  expect(onMissing).toHaveBeenCalledTimes(2)
+  expect(engine.options.fallbackLng).toBe(false)
 })
 
 it('prepares only selected island resources and isolates standalone renders', async () => {
@@ -393,22 +393,23 @@ it('expands the same defaults in deferred and server catalogs without sharing re
   expect(server.read('it').translation.title).toBe('Ciao Lin')
 })
 
-it('shares original module identities on demand and keeps copied and interpolated catalogs isolated', async () => {
+it('shares one lazy load and isolates copied and interpolated catalogs', async () => {
   const translation = { title: 'Hello {name}' }
   const en = vi.fn(async () => ({ translation }))
   const loaders = { it: async () => ({ translation: { title: 'Ciao' } }), en }
-  const client = bindTranslations(await prepareCatalog(loaders, [], 'source'))
+  const client = bindTranslations(await prepareCatalog(loaders, []))
   expect(en).not.toHaveBeenCalled()
   expect(() => client.getTranslations('en')).toThrow(RangeError)
   const copy = client.loadLanguage('en')
   const bundle = client.loadLanguageResources('en')
-  expect(await copy).toBe(translation)
-  expect((await bundle).translation).toBe(translation)
-  expect(client.getTranslations('en')).toBe(translation)
+  for (const resource of [await copy, (await bundle).translation, client.getTranslations('en')]) {
+    expect(resource).toStrictEqual(translation)
+    expect(resource).not.toBe(translation)
+  }
   expect(en).toHaveBeenCalledOnce()
 
-  const server = bindTranslations(await prepareCatalog(loaders, undefined, 'source'))
-  expect(server.getTranslations('en')).toBe(translation)
+  const server = bindTranslations(await prepareCatalog(loaders, undefined))
+  expect(server.getTranslations('en')).not.toBe(translation)
   const isolated = bindTranslations(await prepareCatalog(loaders))
   expect(isolated.getTranslations('en')).not.toBe(translation)
   const expanded = bindTranslations(await prepareCatalog(loaders, ['en'], { name: 'Ada' }))
@@ -420,7 +421,7 @@ it('rejects unsupported initial and fallback languages before touching the suppl
   const instance = createInstance()
   const init = vi.spyOn(instance, 'init')
   expect(() => initializeCatalog('en-US', ['it', 'en'], { instance })).toThrow(RangeError)
-  expect(() => initializeCatalog('it', ['it'], { instance, fallback: 'en' })).toThrow(RangeError)
+  expect(() => initializeCatalog('en', ['it'], { instance })).toThrow(RangeError)
   expect(init).not.toHaveBeenCalled()
 })
 
@@ -434,11 +435,22 @@ it('validates the entire initial selection before starting any imports', async (
 it('separates server preparation, deferred app bootstrap and Astro document selection', () => {
   const page = { documentElement: { lang: 'it-CH' }, querySelector: () => null }
   const pick = vi.fn(() => ['it'])
-  expect(initialLanguages('document', pick, null)).toBeUndefined()
-  expect(initialLanguages('astro', pick, page)).toBeUndefined()
-  expect(initialLanguages('deferred', undefined, page)).toEqual([])
-  expect(pick).not.toHaveBeenCalled()
-  expect(initialLanguages('document', pick, page)).toEqual(['it'])
-  expect(initialLanguages('astro', pick, { ...page, querySelector: () => ({}) })).toEqual(['it'])
+  expect(initialLanguages(pick, null)).toBeUndefined()
+  expect(initialLanguages(pick, page)).toEqual(['it'])
   expect(pick).toHaveBeenCalledWith('it-CH')
+})
+
+it('installs the prepared catalog on a chosen engine without switching its active language', async () => {
+  const engine = initializeCatalog('it', ['it', 'en'])
+  const en = vi.fn(async () => ({ translation: { title: 'Page' } }))
+  const catalog = bindTranslations(await prepareCatalog({ en }, []))
+  const ensure = catalog.installOn(engine)
+  await Promise.all([ensure('en'), catalog.loadLanguage('en')])
+  expect(en).toHaveBeenCalledOnce()
+  expect(engine.language).toBe('it')
+  expect(engine.getResourceBundle('en', 'translation')).toEqual(catalog.getTranslations('en'))
+  const tree = catalog.createTranslationTree('en', ['en'])
+  expect(tree.instance).not.toBe(engine)
+  expect(tree.instance.language).toBe('en')
+  expect(tree.instance.getResourceBundle('en', 'translation')).toEqual(catalog.getTranslations('en'))
 })

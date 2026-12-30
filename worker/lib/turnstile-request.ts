@@ -1,26 +1,14 @@
 const url = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 
-type SiteverifyFormat = 'form' | 'json' | { remoteip: string; idempotency_key: string }
+type ProofContext = { remoteip?: string | undefined; idempotency_key: string }
 
-/** Build the wire request without taking ownership of the caller's deadline or response policy. */
+/** Siteverify always receives a bounded JSON POST to the fixed provider origin. */
 export function siteverifyRequest(
   secret: string,
   response: string,
-  format: SiteverifyFormat
+  context: ProofContext
 ): { url: string; init: RequestInit } {
-  if (format === 'form') {
-    const body = new FormData()
-    body.append('secret', secret)
-    body.append('response', response)
-
-    return { url, init: { method: 'POST', body } }
-  }
-
-  const fields =
-    format === 'json'
-      ? { secret, response }
-      : { secret, response, remoteip: format.remoteip, idempotency_key: format.idempotency_key }
-
+  const fields = { secret, response, remoteip: context.remoteip, idempotency_key: context.idempotency_key }
   return {
     url,
     init: {

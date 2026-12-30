@@ -44,9 +44,9 @@ export function matches(
   return true
 }
 
-/** The API mount is optional for sites that delegate bare /api to the page renderer. */
-export function isApiPath(pathname: string, scope: 'inclusive' | 'descendants' = 'inclusive') {
-  return matches(['api', '*'], routeSegments(pathname), scope)
+/** Reserve the mount and its subtree before delegating page requests to Astro. */
+export function isApiPath(pathname: string) {
+  return matches(['api', '*'], routeSegments(pathname))
 }
 
 /** Decode the named parameters of a matching path. Invalid encodings raise a URIError. */

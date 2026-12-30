@@ -33,7 +33,7 @@ test('reduced motion defers the scroll download and switching back restores whee
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname
 
-    if (/\/smooth-scroll\.[^/]+\.js$/.test(path)) {
+    if (/\/scroll-engine\.[^/]+\.js$/.test(path)) {
       downloads.push(path)
     }
   })

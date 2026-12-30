@@ -1,6 +1,6 @@
 import { logFailure } from '../lib/safe-log'
 import { type Game, GAMES, isGame, KEPT, readScore, type Score, SHOWN } from '@/features/explore/lib/scores'
-import { emptyLimitFailure } from '../lib/rate-limit'
+import { limitFailure } from '../lib/rate-limit-http'
 import { consumeRateLimit, getClientFingerprint, isSameOrigin } from '../lib/security'
 
 const answer = (status: number) => new Response(null, { status })
@@ -47,7 +47,7 @@ export async function saveScore(request: Request, { DB }: Env) {
   })
 
   if (!allowed) {
-    return emptyLimitFailure(retryAfterSeconds)
+    return limitFailure(retryAfterSeconds)
   }
 
   const score = readScore(await request.text())

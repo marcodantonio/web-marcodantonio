@@ -12,7 +12,7 @@ export function createLocale<L extends keyof typeof tags>(languages: readonly L[
   const resolve = (value: unknown): L => (isLocale(value) ? value : fallback)
 
   /** Higher quality wins. The first matching range wins a tie. */
-  function detect(header: string | null | undefined, firstUnsupported?: L): L {
+  function detect(header: string | null | undefined): L {
     let best = fallback
     let quality = 0
 
@@ -26,14 +26,8 @@ export function createLocale<L extends keyof typeof tags>(languages: readonly L[
         continue
       }
 
-      if (isLocale(language)) {
-        best = language
-      } else if (firstUnsupported) {
-        best = language === '*' ? fallback : firstUnsupported
-      } else {
-        continue
-      }
-
+      if (!isLocale(language)) continue
+      best = language
       quality = weight
     }
 

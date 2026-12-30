@@ -7,8 +7,9 @@ import { importChecks, importProject } from '../scripts/ci/import-rules.mjs'
 /** Compose the shared checks with the framework and runtime scopes of this site. */
 export function webConfig({ workerTests, ignores, typescriptFiles }, ...overrides) {
   return defineConfig(
-    { ignores: ['.cloudflare', '.playwright', 'dist', ...ignores] },
+    { ignores: ['.astro', '.cloudflare', '.playwright', 'dist', 'node_modules/**', 'coverage/**', ...ignores] },
     js.configs.recommended,
+    { linterOptions: { reportUnusedDisableDirectives: 'error' } },
     importChecks(workerTests),
     typescriptFiles ? { files: typescriptFiles, extends: ts.configs.recommended } : ts.configs.recommended,
     ...overrides

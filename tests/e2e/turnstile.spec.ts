@@ -1,7 +1,7 @@
 /** Exercise both real forms with local challenges and no network outside the preview. */
 import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
-import { dictionary, type Lang } from '../../src/i18n'
+import { getTranslations, type Lang } from '../../src/i18n'
 import { homePath } from '../../src/lib/locale'
 import { expect, test } from './fixture'
 
@@ -70,7 +70,7 @@ async function open(page: Page, baseURL: string | undefined, lang: Lang) {
   const downloads: string[] = []
   const posts: string[] = []
   const script = Promise.withResolvers<ScriptResult>()
-  const t = dictionary[lang]
+  const t = getTranslations(lang)
 
   await page.context().route('**/*', async (route) => {
     const request = route.request()
@@ -184,7 +184,7 @@ for (const response of [
     await expect(message).toBeEditable()
     await expect(message).toHaveValue('Keep this draft')
     await expect(email).toHaveValue('visitor@example.test')
-    await expect(page.getByText(dictionary.en.errors.uncertain, { exact: true })).toBeVisible()
+    await expect(page.getByText(getTranslations('en').errors.uncertain, { exact: true })).toBeVisible()
     expect(requests).toBe(1)
 
     if (response.status === 502) {
@@ -229,10 +229,10 @@ test('a cold chat and a focused contact share one script and send independent to
       'render contact-guard light 2',
       'reset 2',
       'execute 2',
-      'remove 1',
       'remove 2',
-      'render ask-guard dark 3',
-      'render contact-guard dark 4',
+      'render contact-guard dark 3',
+      'remove 1',
+      'render ask-guard dark 4',
     ])
   expect(downloads).toHaveLength(1)
   await audit(page)
@@ -258,7 +258,7 @@ for (const error of ['error-callback', 'expired-callback', 'timeout-callback', '
     }
 
     const log = page.getByRole('log')
-    await expect(log).toContainText(dictionary.en.errors.security)
+    await expect(log).toContainText(getTranslations('en').errors.security)
     expect(posts).toEqual([])
     expect(await calls()).toEqual(
       error === 'no-id'
@@ -286,7 +286,7 @@ test('a failed script is replaced only on the next submission', async ({ page, b
     await prompt.press('Enter')
     await expect.poll(() => downloads.length).toBe(1)
     await page.locator('#cf-turnstile-script').dispatchEvent('error')
-    await expect(page.getByRole('log')).toContainText(dictionary.it.errors.security)
+    await expect(page.getByRole('log')).toContainText(getTranslations('it').errors.security)
     await expect(page.locator('#cf-turnstile-script')).toHaveCount(0)
     expect(posts).toEqual([])
   } finally {
@@ -330,21 +330,21 @@ test('changing theme before load releases both forms and reuses the pending scri
     release()
   }
 
-  await expect.poll(calls).toEqual(['render ask-guard dark 1', 'render contact-guard dark 2'])
-  await expect(page.getByRole('log')).toContainText(dictionary.it.errors.security)
+  await expect.poll(calls).toEqual(['render contact-guard dark 1', 'render ask-guard dark 2'])
+  await expect(page.getByRole('log')).toContainText(getTranslations('it').errors.security)
   expect(downloads).toHaveLength(1)
   expect(posts).toEqual([])
   await question.fill('Test')
   await question.press('Enter')
-  await expect.poll(calls).toContain('execute 1')
-  await page.evaluate(() => window.challenges.options[0]?.callback('dark'))
+  await expect.poll(calls).toContain('execute 2')
+  await page.evaluate(() => window.challenges.options[1]?.callback('dark'))
   await expect(page.getByRole('log')).toContainText('Received')
   await question.fill('Again')
   await question.press('Enter')
   await expect
     .poll(calls)
-    .toEqual(['render ask-guard dark 1', 'render contact-guard dark 2', 'reset 1', 'execute 1', 'reset 1', 'execute 1'])
-  await page.evaluate(() => window.challenges.options[0]?.callback('second'))
+    .toEqual(['render contact-guard dark 1', 'render ask-guard dark 2', 'reset 2', 'execute 2', 'reset 2', 'execute 2'])
+  await page.evaluate(() => window.challenges.options[1]?.callback('second'))
   await expect(page.getByRole('log').getByText('Received')).toHaveCount(2)
   expect(posts).toEqual(['chat dark', 'chat second'])
   await audit(page)
@@ -356,7 +356,7 @@ test('the 15 s load limit and 30 s answer limit block late tokens and permit a m
 }) => {
   await page.clock.install()
   const { email, message, send, downloads, release, calls, posts } = await open(page, baseURL, 'en')
-  const sending = page.getByRole('button', { name: dictionary.en.contact.sending, exact: true })
+  const sending = page.getByRole('button', { name: getTranslations('en').contact.sending, exact: true })
   await email.fill('visitor@example.test')
   await message.fill('Test')
   await page.clock.pauseAt(new Date(Date.now() + 60_000))
@@ -399,7 +399,7 @@ test('the 15 s load limit and 30 s answer limit block late tokens and permit a m
 test('a chat timeout leaves the later contact submission on the same download', async ({ page, baseURL }) => {
   await page.clock.install()
   const { prompt, email, message, send, downloads, release, calls, posts } = await open(page, baseURL, 'en')
-  const sending = page.getByRole('button', { name: dictionary.en.contact.sending, exact: true })
+  const sending = page.getByRole('button', { name: getTranslations('en').contact.sending, exact: true })
   await page.clock.pauseAt(new Date(Date.now() + 60_000))
 
   try {
@@ -413,7 +413,7 @@ test('a chat timeout leaves the later contact submission on the same download', 
 
     // At 15 seconds only the chat has reached its deadline.
     await page.clock.fastForward(10_000)
-    await expect(page.getByRole('log')).toContainText(dictionary.en.errors.security)
+    await expect(page.getByRole('log')).toContainText(getTranslations('en').errors.security)
     await expect(sending).toBeDisabled()
     await expect(page.locator('#cf-turnstile-script')).toHaveCount(1)
     expect(posts).toEqual([])
@@ -439,7 +439,7 @@ test('contact keeps a blank draft and requests a proof only after correction', a
   await email.fill('visitor@example.test')
   await message.fill('   ')
   await send.press('Enter')
-  await expect(page.getByText(dictionary.en.errors.invalid, { exact: true })).toBeVisible()
+  await expect(page.getByText(getTranslations('en').errors.invalid, { exact: true })).toBeVisible()
   await expect(message).toHaveValue('   ')
   await expect(email).toHaveValue('visitor@example.test')
   expect(await calls()).not.toContain('execute 1')
@@ -475,7 +475,7 @@ test('contact uses the current language when the reply arrives', async ({ page, 
   await page.locator('header button[lang="en"]').first().press('Enter')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   reply.resolve()
-  await expect(page.getByText(dictionary.en.errors.uncertain, { exact: true })).toBeVisible()
+  await expect(page.getByText(getTranslations('en').errors.uncertain, { exact: true })).toBeVisible()
   const draft = page.locator('#contact-message')
   await expect(draft).toHaveValue('Draft')
   await page.locator('[data-part="contact-form"] button[type="submit"]').press('Enter')

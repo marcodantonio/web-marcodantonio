@@ -4,6 +4,6 @@ import { inboxPort, inboxToken } from './dev-inbox.mjs'
 import { defaultPort } from './dev-site.mjs'
 
 inboxPort(developmentPort() ?? defaultPort)
-inboxToken(process.env.RELAY_TOKEN)
+inboxToken(process.env.MAIL_INBOX_TOKEN)
 process.env.DEV_INBOX_LAUNCH = '1'
 await import('./dev.mjs')

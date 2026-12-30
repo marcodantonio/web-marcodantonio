@@ -4,7 +4,7 @@ import { CONSENT_SECONDS, readChoice } from '@/lib/consent-policy'
 import { visitContext, visitRows, visitSessionSeconds } from './visit-context'
 import { readBatch } from '@/lib/visit-batch'
 import { readCookie, writeCookie } from '../lib/cookies'
-import { emptyLimitFailure } from '../lib/rate-limit'
+import { limitFailure } from '../lib/rate-limit-http'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
 
 /** Share the visit retention policy with the daily job on days without traffic. */
@@ -27,7 +27,7 @@ const COLUMNS = [
   'place',
   'seconds',
   'page',
-  'lang',
+  'language',
   'theme',
   'device',
   'country',
@@ -50,7 +50,7 @@ function refuse({ headers }: Request): Response | null {
     windowMs: 5 * 60 * 1000,
   })
 
-  return allowed ? null : emptyLimitFailure(retryAfterSeconds)
+  return allowed ? null : limitFailure(retryAfterSeconds)
 }
 
 /** Saves what a visitor saw and clicked. Without a yes in the cookie it saves nothing. */

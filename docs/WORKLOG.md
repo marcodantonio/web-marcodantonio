@@ -1,5 +1,17 @@
 # Worklog
 
+## Native portfolio and map
+
+Astro renders the shell, chapters, map panels and localized missing page. TypeScript binds scene controls, forms, Turnstile, scores and camera dialogs. The document owns consent and the descent animation. The dependency manifest and lockfile no longer require a React renderer. Test fixtures now use native elements and the catalog API. Verify the built pages separately for keyboard focus, motion changes, WebGL fallback and scene transitions.
+
+## Map instructions in Astro
+
+Both portfolio entries provide Italian and English instructions for the map. Only the instruction slot changes with the language. The native popover, close button and consent controls remain mounted.
+
+## Static contact links and missing pages
+
+Astro renders the contact links for both scene entries and the localized 404 chapters. React keeps the canvas, language selection and contact form. Slot wrappers preserve print spacing and link animation through the site stylesheet. Only static review was requested.
+
 ## Portfolio behavior checks
 
 Separate the Fetch adapter from the router entry point. Exercise routing, HTTP policy, translated catalogs, delivery failures, theme and consent through site fixtures. Check the built site with the local browser journey before publishing.

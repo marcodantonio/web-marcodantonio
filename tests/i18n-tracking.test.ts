@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dictionary, type Copy } from '../src/i18n'
+import { getTranslations, type Copy } from '../src/i18n'
 import { places } from '../src/lib/visit-labels'
 import { stableName } from '../src/lib/visit-batch'
 
@@ -38,13 +38,13 @@ function buttonLabels(copy: Copy) {
 }
 
 test('normalizes the clickable controls and project names in either language without changing unrelated values', () => {
-  const english = buttonLabels(dictionary.en)
-  const italian = buttonLabels(dictionary.it)
+  const english = buttonLabels(getTranslations('en'))
+  const italian = buttonLabels(getTranslations('it'))
   expect(italian.map(stableName)).toEqual(english)
   expect(english.map(stableName)).toEqual(english)
   expect(stableName('untranslated')).toBe('untranslated')
 
-  for (const { short } of dictionary.en.projects.items) {
+  for (const { short } of getTranslations('en').projects.items) {
     expect(places.has(`projects: ${short}`)).toBe(true)
   }
 })

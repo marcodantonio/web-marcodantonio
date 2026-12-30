@@ -1,10 +1,11 @@
 ---
-import { CONSENT_PANEL, ConsentPanel } from '@/components/consent'
-import { ThemeIcon } from '@/components/theme-icon'
-import { Menu, X } from '@/components/ui/icons'
+import { getRelativeLocaleUrl } from 'astro:i18n'
+import ConsentPanel from '@/components/consent.astro'
+import { CONSENT_PANEL } from '@/components/consent-id'
+import ThemeIcon from '@/components/theme-icon.astro'
+import Icon from '@/components/ui/icon.astro'
 import { getTranslations, type Lang } from '@/i18n'
 import { LANGS, SECTIONS, THEMES } from '@/lib/header-options'
-import { homePath, privacyPath } from '@/lib/locale'
 
 interface Props {
   lang: Lang
@@ -13,7 +14,7 @@ interface Props {
 
 const { lang, translated = false } = Astro.props
 const t = getTranslations(lang)
-const home = homePath(lang)
+const home = getRelativeLocaleUrl(lang)
 const privacyPrefetch = translated ? undefined : 'tap'
 ---
 
@@ -36,7 +37,7 @@ const privacyPrefetch = translated ? undefined : 'tap'
       <legend>{t.controls.language}</legend>
       {LANGS.map(({ id, name }) => (
         <a
-          href={privacyPath(id)}
+          href={getRelativeLocaleUrl(id, 'privacy')}
           lang={id}
           hreflang={id}
           aria-label={`${id.toUpperCase()}, ${name}`}
@@ -57,19 +58,19 @@ const privacyPrefetch = translated ? undefined : 'tap'
         data-preference={id}
         aria-label={t.controls.themes[id]}
         title={t.controls.themes[id]}
-        aria-pressed={id === 'auto' ? 'true' : 'false'}
+        aria-pressed={id === 'system' ? 'true' : 'false'}
       >
-        {id === 'auto' && <i aria-hidden="true"></i>}
+        {id === 'system' && <i aria-hidden="true"></i>}
         <ThemeIcon theme={id} />
       </button>
     ))}
   </fieldset>
   <button type="button" data-part="menu-open" popovertarget="menu" aria-label={t.controls.menu}>
-    <Menu aria-hidden="true" />
+    <Icon name="Menu" aria-hidden="true" />
   </button>
   <nav id="menu" data-part="menu" popover="auto" aria-label={t.controls.sections} data-lenis-prevent>
     <button type="button" popovertarget="menu" popovertargetaction="hide" aria-label={t.controls.close}>
-      <X aria-hidden="true" />
+      <Icon name="X" aria-hidden="true" />
     </button>
     <ul>
       {SECTIONS.map((id) => (
@@ -88,7 +89,7 @@ const privacyPrefetch = translated ? undefined : 'tap'
     &copy; {new Date().getFullYear()} Marco D'Antonio<span>, Astro + Three.js</span>
   </p>
   <nav aria-label={t.privacy.title}>
-    <a href={privacyPath(lang)} data-astro-prefetch={privacyPrefetch}>
+    <a href={getRelativeLocaleUrl(lang, 'privacy')} data-astro-prefetch={privacyPrefetch}>
       {t.privacy.link}
     </a>
     <button type="button" popovertarget={CONSENT_PANEL}>
@@ -99,18 +100,11 @@ const privacyPrefetch = translated ? undefined : 'tap'
 <ConsentPanel {lang} {t} prefetch={privacyPrefetch} />
 
 <script>
-  import { watchVisitConsent, CONSENT_DELAY_MS } from '@/lib/consent-state'
-  import { LANG_COOKIE } from '@/lib/locale'
+  import { installNavigation } from '@/lib/document-navigation'
+  import { bindConsentPopover } from '@/lib/consent-popover'
+  import { rememberLanguage } from '@/i18n/preference'
   import { REDUCED_MOTION } from '@/lib/motion'
-  import {
-    applyDocumentTheme,
-    createThemePreference,
-    resolveTheme,
-    systemDark,
-    watchSystemTheme,
-    themeWithDefault,
-  } from '@/lib/theme-preference'
-  import { forgetVisits, startVisits } from '@/lib/visits'
+  import { mountTheme } from '@/lib/theme-controls'
 
   for (const link of document.querySelectorAll<HTMLAnchorElement>('header a[hreflang]')) {
     link.search = location.search
@@ -118,53 +112,26 @@ const privacyPrefetch = translated ? undefined : 'tap'
     link.addEventListener('click', () => {
       // The skip link can change the fragment after the initial render.
       link.hash = location.hash
-      document.cookie = `${LANG_COOKIE}=${link.hreflang}; path=/; max-age=31536000; samesite=lax`
+      rememberLanguage(link.hreflang)
     })
   }
 
-  const menu = document.getElementById('menu')
-  menu?.addEventListener('click', (event) => {
-    if (event.target instanceof Element && event.target.closest('a')) menu.hidePopover()
-  })
+  installNavigation()
 
-  const store = createThemePreference('auto')
   const buttons = document.querySelectorAll<HTMLButtonElement>('header button[data-preference]')
   const marker = document.querySelector('button[data-preference] i')
-  function renderTheme() {
-    const preference = store.getSnapshot()
-    applyDocumentTheme(resolveTheme(preference, systemDark()))
+  mountTheme((preference) => {
     for (const button of buttons) {
       const active = preference === button.dataset.preference
-      button.setAttribute('aria-pressed', String(active))
       if (active && marker) button.prepend(marker)
     }
-  }
-
-  for (const button of buttons) {
-    button.addEventListener('click', () => store.set(themeWithDefault(button.dataset.preference, 'auto')))
-  }
-  store.subscribe(renderTheme)
-  watchSystemTheme(renderTheme)
-  renderTheme()
+  })
 
   const panel = document.querySelector<HTMLElement>('[data-part="consent"]')!
   const status = panel.querySelector<HTMLElement>('[data-choice-status]')!
-  const visits = watchVisitConsent(
-    (onConsentLost) => startVisits({ onConsentLost }),
-    forgetVisits,
-    (choice) => {
-      status.textContent = choice ? (status.dataset[choice] ?? '') : ''
-    }
-  )
-  visits.ask(() => panel.showPopover(), CONSENT_DELAY_MS)
-  for (const button of panel.querySelectorAll('button')) {
-    button.addEventListener('click', () => {
-      if (button.value === 'yes' || button.value === 'no') {
-        visits.choose(button.value)
-        panel.hidePopover()
-      }
-    })
-  }
+  bindConsentPopover(panel, (choice) => {
+    status.textContent = choice ? (status.dataset[choice] ?? '') : ''
+  })
 
   function enableScroll() {
     const motion = window.matchMedia(REDUCED_MOTION)

@@ -7,7 +7,7 @@ import { activeAt, FIRST, playheadAt, snapTime, TRACKS, trackShape } from '../sr
 import { scramble } from '../src/lib/scramble.ts'
 import { stageProgress } from '../src/features/stage/lib/progress.ts'
 import { CHAPTERS, contrast, PAINTS, PALETTES, INK, TEXT_SIDE } from '../src/features/stage/lib/palette.ts'
-import { resolveTheme } from '../src/lib/theme.ts'
+import { resolveTheme } from '../src/lib/theme-preference.ts'
 
 const N = 48 * 48
 const NOW = 2026.97
@@ -159,8 +159,8 @@ test('text stays readable on every ground in both themes', () => {
 })
 
 test('auto theme follows the system and explicit choices win', () => {
-  expect(resolveTheme('auto', true)).toBe('dark')
-  expect(resolveTheme('auto', false)).toBe('light')
+  expect(resolveTheme('system', true)).toBe('dark')
+  expect(resolveTheme('system', false)).toBe('light')
   expect(resolveTheme('light', true)).toBe('light')
   expect(resolveTheme('dark', false)).toBe('dark')
 })

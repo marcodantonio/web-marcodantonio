@@ -28,7 +28,7 @@ test('only a missing origin falls back to the origin of a valid referrer', () =>
   expect(isTrustedOrigin('invalid')).toBe(false)
 })
 
-test('the client key prefers the edge IP, then proxy headers, then the origin and browser', () => {
+test('only the edge address can separate rate limit buckets', () => {
   const headers = new Headers({
     'cf-connecting-ip': '192.0.2.1',
     'x-real-ip': '192.0.2.2',
@@ -36,12 +36,12 @@ test('the client key prefers the edge IP, then proxy headers, then the origin an
   })
   expect(getClientFingerprint(headers)).toBe('192.0.2.1')
   headers.delete('cf-connecting-ip')
-  expect(getClientFingerprint(headers)).toBe('192.0.2.2')
+  expect(getClientFingerprint(headers)).toBe('anonymous')
   headers.delete('x-real-ip')
-  expect(getClientFingerprint(headers)).toBe('192.0.2.3')
-  expect(getClientFingerprint(new Headers())).toBe('unknown-origin|unknown-agent')
+  expect(getClientFingerprint(headers)).toBe('anonymous')
+  expect(getClientFingerprint(new Headers())).toBe('anonymous')
   expect(getClientFingerprint(new Headers({ origin: 'https://example.test', 'user-agent': 'browser' }))).toBe(
-    'https://example.test|browser'
+    'anonymous'
   )
 })
 
@@ -89,5 +89,9 @@ test('production uses secure cookies and never substitutes the development Turns
   expect(request.method).toBe('POST')
   expect(request.redirect).toBe('error')
   expect(request.headers.get('content-type')).toBe('application/json')
-  expect(await request.json()).toStrictEqual({ secret: bindings.TURNSTILE_SECRET_KEY, response: 'proof' })
+  expect(await request.json()).toStrictEqual({
+    secret: bindings.TURNSTILE_SECRET_KEY,
+    response: 'proof',
+    idempotency_key: expect.stringMatching(/^[a-f0-9-]{36}$/u),
+  })
 })

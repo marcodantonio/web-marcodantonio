@@ -49,7 +49,7 @@ test('interactive suites use the same Playwright install as end-to-end tests', (
 
   const project = projects.find(({ test }) => test.name === 'dom')
   const { browser } = project.test
-  assert.equal(browserPattern, 'tests/**/*.browser.test.{ts,tsx}')
+  assert.equal(browserPattern, 'tests/**/*.browser.test.ts')
   assert.deepEqual(project.test.include, [browserPattern])
   assert.equal(project.test.api.host, '127.0.0.1')
   assert.deepEqual(browser.viewport, { width: 1024, height: 768 })
@@ -65,18 +65,14 @@ test('interactive suites use the same Playwright install as end-to-end tests', (
   assert.equal(browser.instances[0].browser, playwrightBase.use.browserName)
   assert.equal(browser.instances[0].name, 'chrome')
 
-  if (manifest.name === 'web') {
-    assert.equal(project.oxc?.jsx?.runtime, undefined)
-  } else {
-    assert.equal(project.oxc.jsx.runtime, 'automatic')
-    assert.deepEqual(project.resolve.dedupe, ['react', 'react-dom'])
+  assert.equal(project.oxc?.jsx?.runtime, undefined)
+  assert.equal(project.resolve?.dedupe?.includes('react') ?? false, false)
 
-    if (manifest.name === 'ameliepetrillo') {
-      assert.ok(project.resolve.alias['astro:transitions/client'])
-      assert.ok(project.optimizeDeps.include.includes('i18next'))
-    } else {
-      assert.ok(project.resolve.alias['@'])
-    }
+  if (manifest.name === 'ameliepetrillo') {
+    assert.ok(project.resolve.alias['astro:transitions/client'])
+    assert.ok(project.optimizeDeps.include.includes('i18next'))
+  } else if (manifest.name !== 'web') {
+    assert.ok((project.resolve ?? config.resolve).alias['@'])
   }
 })
 
@@ -141,18 +137,18 @@ test('the effective Vitest projects isolate Worker, Node, Chrome and Playwright 
     assert.deepEqual(owners(file), [], file)
   }
 
-  assert.deepEqual(owners('tests/dom/nested.browser.test.tsx'), ['dom'])
+  assert.deepEqual(owners('tests/dom/nested.browser.test.ts'), ['dom'])
   assert.deepEqual(owners('tests/feedback.test.ts'), ['node'])
 
   if (manifest.name === 'aircheck-saas') {
     assert.deepEqual(owners('tests/api/nested/request.test.ts'), ['worker'])
     assert.deepEqual(owners('tests/api/nested/request.spec.ts'), ['worker'])
     assert.deepEqual(owners('tests/api/example.browser.test.ts'), ['dom'])
-    assert.deepEqual(owners('tests/ops/example.browser.test.tsx'), ['dom'])
+    assert.deepEqual(owners('tests/ops/example.browser.test.ts'), ['dom'])
     assert.deepEqual(owners('tests/ops/check.test.ts'), ['node'])
-    assert.deepEqual(owners('tests/ui/render.spec.tsx'), ['node'])
+    assert.deepEqual(owners('tests/ui/render.spec.ts'), ['node'])
     assert.deepEqual(worker.test.setupFiles, ['tests/api/setup.ts'])
-    assert.deepEqual(node.test.setupFiles, ['tests/setup.ts'])
+    assert.deepEqual(node.test.setupFiles, ['tests/setup.ts', 'tests/password-transport.ts'])
     assert.deepEqual(dom.test.setupFiles, ['tests/browser-setup.ts'])
     assert.ok(dom.test.browser.commands.auditListbox)
     assert.deepEqual(worker.test.deps.optimizer.ssr.include, ['stripe'])
@@ -161,7 +157,7 @@ test('the effective Vitest projects isolate Worker, Node, Chrome and Playwright 
 
     if (manifest.name === 'ameliepetrillo') {
       assert.deepEqual(owners('tests/worker-integration.test.ts'), ['worker'])
-      assert.deepEqual(owners('tests/i18n-react.test.ts'), ['node'])
+      assert.deepEqual(owners('tests/i18next-catalog.test.ts'), ['worker'])
       assert.equal(worker.test.css, true)
       assert.equal(config.test.fileParallelism, false)
     }
@@ -238,7 +234,7 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
     assert.equal(use.baseURL, baseURL)
     assert.equal(e2e.webServer.env.E2E_PORT, String(port))
     assert.equal(e2e.webServer.env.ASTRO_TELEMETRY_DISABLED, '1')
-    assert.equal(e2e.webServer.url, baseURL + (atelier ? '/api/health' : portfolio ? '/en' : '/it/'))
+    assert.equal(e2e.webServer.url, baseURL + (atelier ? '/api/health' : portfolio ? '/en' : '/it'))
     assert.deepEqual(e2e.webServer.gracefulShutdown, { signal: 'SIGTERM', timeout: 10_000 })
     assert.equal(e2e.webServer.reuseExistingServer, false)
     assert.equal(new URL(use.baseURL).hostname, '127.0.0.1')

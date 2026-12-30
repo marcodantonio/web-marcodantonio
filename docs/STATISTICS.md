@@ -20,7 +20,7 @@ The browser filters events before sending them. It sends only the origin in the 
 
 ## Consent
 
-- `src/components/consent.tsx` asks once. `src/lib/consent-state.ts` saves the choice for 180 days and watches for changes across tabs. "Cookie" in the footer reopens the question.
+- `src/components/consent.ts` asks once. `src/lib/consent-state.ts` saves the choice for 180 days and watches for changes across tabs. "Cookie" in the footer reopens the question.
 - The browser and Worker share `src/lib/consent-policy.ts`. Tracking requires a single `consent=yes` cookie. Missing, invalid or duplicate consent cookies block tracking, even if both copies say `yes`. The Worker rejects these batches with HTTP 403 on `POST /api/visits`.
 - Changing yes to no stops tracking and discards unsent events. `DELETE /api/visits` removes the visitor's rows before clearing both identifiers. If deletion fails, the Worker keeps the identifiers for a retry. Web Locks serialize sends and deletions across tabs where available.
 - Cloudflare applies separate limits to `POST` and `DELETE`. Both methods also share a per-client counter in each Worker isolate.

@@ -45,6 +45,8 @@ test('refuses other publication targets, public previews and missing API routing
     { previewUrls: true },
     { assets: { ...worker.assets, notFoundHandling: 'single-page-application' } },
     { assets: { ...worker.assets, runWorkerFirst: [] } },
+    { assets: { ...worker.assets, runWorkerFirst: ['/', '/api/*', '/cv/*'] } },
+    { assets: { ...worker.assets, runWorkerFirst: ['/', '/api', '/cv/*'] } },
   ]) {
     assert.throws(() => resolveDatabase(withWorker(change)), /Worker/u)
   }
