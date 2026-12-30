@@ -286,7 +286,7 @@ export function initialLanguages<L extends string>(
     | [mode: 'deferred', select?: undefined, page?: CatalogPage | null]
     | [mode: 'document' | 'astro', select: (tag: string) => L[], page?: CatalogPage | null]
 ) {
-  const [mode, select, page = typeof document === 'undefined' ? null : document] = args
+  const [mode, select, page = (globalThis as { document?: CatalogPage }).document] = args
 
   if (!page || (mode === 'astro' && !page.querySelector('astro-island, meta[name="astro-view-transitions-enabled"]'))) {
     return undefined
