@@ -11,14 +11,15 @@ export type Handler<E = Env> = (
   params: ReadonlyMap<string, string>
 ) => Result<Response>
 class Context<E> extends RequestScope<E, RequestView> {
-  constructor(
-    req: RequestView,
-    env: E,
-    readonly url: URL,
-    readonly method: string,
-    readonly matched: boolean
-  ) {
+  readonly url: URL
+  readonly method: string
+  readonly matched: boolean
+
+  constructor(req: RequestView, env: E, url: URL, method: string, matched: boolean) {
     super(req, env)
+    this.url = url
+    this.method = method
+    this.matched = matched
   }
 
   get params() {
