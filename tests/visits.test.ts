@@ -1,8 +1,14 @@
 import { expect, test } from 'vitest'
 import { deviceOf, readBatch, stableName } from '../src/lib/visit-batch.ts'
 
-const batch = (events: unknown[], more = {}) =>
-  JSON.stringify({ page: '/it', language: 'it', theme: 'dark', source: '', events, ...more })
+const batch = (events: unknown[], more = {}) => ({
+  page: '/it',
+  language: 'it',
+  theme: 'dark',
+  source: '',
+  events,
+  ...more,
+})
 
 test('a batch rejects unknown fields, and a wrong one is refused whole', () => {
   expect(
@@ -16,7 +22,7 @@ test('a batch rejects unknown fields, and a wrong one is refused whole', () => {
     events: [{ kind: 'view', name: 'about', place: '', seconds: 13 }],
   })
   expect(readBatch('no json')).toBe(null)
-  expect(readBatch('null')).toBe(null)
+  expect(readBatch(null)).toBe(null)
   expect(readBatch(batch([]))).toBe(null)
   expect(readBatch(batch([{ kind: 'typed', name: 'secret' }]))).toBe(null)
   expect(readBatch(batch([{ kind: 'click', name: 'a'.repeat(201) }]))).toBe(null)
@@ -42,8 +48,8 @@ test('the device is a phone, a tablet or a desktop', () => {
 test('requires the language field and rejects aliases even alongside a valid language', () => {
   const events = [{ kind: 'open', name: '/it' }]
   const current = { page: '/it', language: 'it', theme: 'dark', source: '', events }
-  expect(readBatch(JSON.stringify(current))?.language).toBe('it')
-  expect(readBatch(JSON.stringify({ ...current, language: undefined, lang: 'it' }))).toBeNull()
+  expect(readBatch(current)?.language).toBe('it')
+  expect(readBatch({ ...current, language: undefined, lang: 'it' })).toBeNull()
   expect(readBatch(batch(events, { lang: 'it' }))).toBeNull()
   expect(readBatch(batch(events, { language: 'en' }))?.language).toBe('en')
   expect(readBatch(batch(events, { language: 'unknown' }))).toBeNull()

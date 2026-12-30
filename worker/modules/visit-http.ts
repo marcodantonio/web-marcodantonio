@@ -1,0 +1,119 @@
+import { CONSENT_SECONDS, readChoice } from '../../src/lib/consent-policy.ts'
+import { BoundedResponseError, readBoundedBytes } from '../lib/bounded-response.ts'
+import { failure } from '../lib/http-response.ts'
+import { isInputObject } from '../lib/input-validation.ts'
+import { parseJsonInput } from '../lib/json-input.ts'
+import { logFailure } from '../lib/safe-log.ts'
+import { readCookie } from '../lib/session-cookie.ts'
+import { visitSessionSeconds } from './visit-context.ts'
+
+const maxBatchBytes = 32 * 1024
+
+type Identity = { visitor: string; visit: string }
+
+/** Everything that differs between sites: origin rule, identifiers, cookies, labels and tables. */
+type VisitSite<Bindings, Batch> = {
+  cookies: Identity
+  writeCookie(name: string, value: string, seconds: number): string
+  isIdentifier(value: string): boolean
+  createIdentifier(): string
+  allowsOrigin(request: Request, url: URL): boolean
+  limit?(request: Request): Response | undefined
+  parse(body: Record<string, unknown>): Batch | null | undefined
+  save(env: Bindings, batch: Batch, identity: Identity, headers: Headers): Promise<unknown>
+  forget(env: Bindings, visitor: string): Promise<unknown>
+}
+
+async function readBatch<Batch>(request: Request, parse: VisitSite<never, Batch>['parse']) {
+  try {
+    const { body, headers } = request
+    const bytes = await readBoundedBytes(new Response(body, { headers }), {
+      maxBytes: maxBatchBytes,
+      errorCode: 'payload_too_large',
+    })
+
+    return parse(parseJsonInput(bytes, isInputObject)) ?? failure('validation_error', 400)
+  } catch (error) {
+    return error instanceof BoundedResponseError ? failure(error.code, 413) : failure('validation_error', 400)
+  }
+}
+
+function saved(cookies: string[]) {
+  return new Response(null, { status: 204, headers: cookies.map((cookie): [string, string] => ['Set-Cookie', cookie]) })
+}
+
+/** Record and erase visits with one HTTP contract. The site keeps its own storage. */
+export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bindings, Batch>) {
+  const { cookies, writeCookie } = site
+
+  function identifier(request: Request, name: string) {
+    const value = readCookie(request.headers.get('Cookie'), name)
+
+    return value && site.isIdentifier(value) ? value : undefined
+  }
+
+  const refuse = (request: Request, url: URL) =>
+    site.allowsOrigin(request, url) ? site.limit?.(request) : failure('wrong_origin', 403)
+
+  return {
+    /** Without a yes in the cookie nothing is read or saved. */
+    async save(request: Request, env: Bindings, url: URL): Promise<Response> {
+      const refused = refuse(request, url)
+
+      if (refused) {
+        return refused
+      }
+
+      if (readChoice(request.headers.get('Cookie') ?? '') !== 'yes') {
+        return failure('no_consent', 403)
+      }
+
+      const batch = await readBatch(request, site.parse)
+
+      if (batch instanceof Response) {
+        return batch
+      }
+
+      const known = identifier(request, cookies.visitor)
+      const visitor = known ?? site.createIdentifier()
+      const visit = (known && identifier(request, cookies.visit)) ?? site.createIdentifier()
+
+      try {
+        await site.save(env, batch, { visitor, visit }, request.headers)
+      } catch {
+        logFailure('visits: save failed')
+
+        return failure('service_unavailable', 503)
+      }
+
+      const kept = writeCookie(cookies.visit, visit, visitSessionSeconds)
+
+      // The visitor cookie keeps its first end date, as the privacy page says.
+      return saved(known ? [kept] : [writeCookie(cookies.visitor, visitor, CONSENT_SECONDS), kept])
+    },
+
+    /** Withdrawal needs no consent and succeeds also without an identifier. */
+    async forget(request: Request, env: Bindings, url: URL): Promise<Response> {
+      const refused = refuse(request, url)
+
+      if (refused) {
+        return refused
+      }
+
+      const visitor = identifier(request, cookies.visitor)
+
+      if (visitor) {
+        try {
+          await site.forget(env, visitor)
+        } catch {
+          // The cookies stay, so the next try can still find the rows.
+          logFailure('visits: delete failed')
+
+          return failure('service_unavailable', 503)
+        }
+      }
+
+      return saved([cookies.visitor, cookies.visit].map((name) => writeCookie(name, '', 0)))
+    },
+  }
+}

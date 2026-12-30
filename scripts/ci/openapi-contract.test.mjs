@@ -22,6 +22,12 @@ test('the offline document covers the explicit Worker operations exactly once', 
   assert.equal(consent(visits.post).required, true)
   assert.equal(consent(visits.delete), undefined)
   assert.equal(visits.delete.requestBody, undefined)
+  const codeOf = (status) => visits.post.responses[status].content['application/json'].schema.properties.code
+  assert.deepEqual(codeOf(403).enum, ['wrong_origin', 'no_consent'])
+  assert.deepEqual(
+    [400, 413, 429, 500, 503].map((status) => codeOf(status).const),
+    ['validation_error', 'payload_too_large', 'rate_limited', 'internal_error', 'service_unavailable']
+  )
   assert.equal(openapi.components.schemas.VisitBatch.properties.events.maxItems, 50)
 })
 

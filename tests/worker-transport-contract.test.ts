@@ -60,7 +60,7 @@ test('rejects invalid proof envelopes before evaluating the action', async () =>
   }
   await expect(
     readChallengeResponse(Response.json({ success: false, 'error-codes': ['invalid'] }), 'example.test', 'login', false)
-  ).resolves.toBe(false)
+  ).resolves.toBe('invalid')
 })
 test('only caches public, anonymous, unambiguous representations', () => {
   const read = new Request(base)

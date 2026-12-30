@@ -248,9 +248,9 @@ test('Turnstile refuses an error status even if the body contains a success flag
   const body = form({ senderEmail: 'contact@example.test', message: 'Hello' })
   const response = await call('/api/contact', { method: 'POST', body })
 
-  expect(response.status).toBe(403)
+  expect(response.status).toBe(503)
   expect(await response.json()).toStrictEqual({
-    code: 'security',
+    code: 'service_unavailable',
     message: expect.stringMatching(/\S/u),
   })
   expect(transport).toHaveBeenCalledTimes(1)
@@ -281,9 +281,9 @@ test.each([
   onTestFinished(() => transport.mockRestore())
 
   const response = await call('/api/contact', { method: 'POST', body: form(contact) })
-  expect(response.status).toBe(403)
+  expect(response.status).toBe(503)
   expect(await response.json()).toStrictEqual({
-    code: 'security',
+    code: 'service_unavailable',
     message: expect.stringMatching(/\S/u),
   })
   expect(transport).toHaveBeenCalledTimes(1)
@@ -324,6 +324,16 @@ test('the contact quota blocks both denied requests and binding errors before Tu
   expect(contactLimit).toHaveBeenCalledWith({ key: 'contact:192.0.2.28' })
   expect(asked).toHaveLength(0)
   expect(sendMail).not.toHaveBeenCalled()
+})
+
+test('the chat reports a Turnstile outage as unavailable and never asks the model', async () => {
+  const transport = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 503 }))
+  onTestFinished(() => transport.mockRestore())
+  const response = await post('/api/personai', question)
+  expect(response.status).toBe(503)
+  expect(await response.json()).toMatchObject({ code: 'service_unavailable' })
+  expect(transport).toHaveBeenCalledOnce()
+  expect(runModel).not.toHaveBeenCalled()
 })
 
 test('contact sends a single native message with a fixed sender and recipient', async () => {
@@ -659,11 +669,11 @@ test('click targets discard private URL data before storage', async () => {
   ]
   const events = links.map(([name]) => ({ kind: 'click', name, place: 'projects: AI agents' }))
   events.push({ kind: 'click', name: 'play', place: '/?email=reader@example.test' })
-  const headers = { cookie: 'consent=yes; visitor=clicks' }
+  const headers = { cookie: 'consent=yes; visitor=00000000-0000-4000-8000-000000000001' }
   const response = await post('/api/visits', { ...batch, events }, headers)
   expect(response.status).toBe(204)
   const { results } = await env.DB.prepare(
-    "SELECT name, place FROM events WHERE visitor = 'clicks' ORDER BY rowid"
+    "SELECT name, place FROM events WHERE visitor = '00000000-0000-4000-8000-000000000001' ORDER BY rowid"
   ).all()
   expect(results).toEqual([
     ...links.map(([, name]) => ({ name, place: 'projects: AI agents' })),
@@ -681,7 +691,7 @@ test('click targets discard private URL data before storage', async () => {
 })
 
 test('views and opens store public categories even if the client submits raw URLs', async () => {
-  const headers = { cookie: 'consent=yes; visitor=views' }
+  const headers = { cookie: 'consent=yes; visitor=00000000-0000-4000-8000-000000000002' }
   const events = [
     { kind: 'open', name: '/en?email=private' },
     { kind: 'view', name: 'projects: Vision', seconds: 4 },
@@ -695,7 +705,7 @@ test('views and opens store public categories even if the client submits raw URL
   const response = await post('/api/visits', { ...batch, page: '/en/explore?ref=private', events }, headers)
   expect(response.status).toBe(204)
   const saved = await env.DB.prepare(
-    "SELECT name, place, page FROM events WHERE visitor = 'views' ORDER BY rowid"
+    "SELECT name, place, page FROM events WHERE visitor = '00000000-0000-4000-8000-000000000002' ORDER BY rowid"
   ).all()
   const report = await env.DB.prepare(reportSql.split(';')[2]).all()
   expect((await call('/api/visits', { method: 'DELETE', headers })).status).toBe(204)
@@ -716,7 +726,7 @@ test('views and opens store public categories even if the client submits raw URL
 })
 
 test('opening statistics keep country codes but never store free-form header values', async () => {
-  const headers = { cookie: 'consent=yes; visitor=countries' }
+  const headers = { cookie: 'consent=yes; visitor=00000000-0000-4000-8000-000000000003' }
   const codes = ['', 'IT', 'T1', 'XX', 'IT?email=private', 'private#reader']
 
   for (const code of codes) {
@@ -725,7 +735,7 @@ test('opening statistics keep country codes but never store free-form header val
   }
 
   const { results } = await env.DB.prepare(
-    "SELECT country FROM events WHERE visitor = 'countries' ORDER BY rowid"
+    "SELECT country FROM events WHERE visitor = '00000000-0000-4000-8000-000000000003' ORDER BY rowid"
   ).all()
   expect((await call('/api/visits', { method: 'DELETE', headers })).status).toBe(204)
   expect(results.map(({ country }) => country)).toEqual(['', 'IT', 'T1', 'XX', 'other', 'other'])
@@ -745,7 +755,10 @@ test.each([
   ['DELETE', '/api/visits', undefined],
   ['POST', '/api/scores', score],
 ] as const)('refuses cross-site %s %s even with consent', async (method, path, body) => {
-  const headers = { origin: 'https://other.example', cookie: 'consent=yes; visitor=known' }
+  const headers = {
+    origin: 'https://other.example',
+    cookie: 'consent=yes; visitor=00000000-0000-4000-8000-000000000004',
+  }
   const response = await call(path, { method, headers, body: JSON.stringify(body) })
   expect(response.status).toBe(403)
   expect(response.headers.getSetCookie()).toEqual([])
@@ -766,11 +779,12 @@ test.each([
         })
   onTestFinished(() => operation.mockRestore())
 
-  const headers = { cookie: 'consent=yes; visitor=known' }
+  const headers = { cookie: 'consent=yes; visitor=00000000-0000-4000-8000-000000000004' }
   const response = await call(path, { method, headers, body: JSON.stringify(body) })
   expect(response.status).toBe(503)
   expect(operation).toHaveBeenCalledOnce()
-  expect(response.body).toBeNull()
+  if (path === '/api/visits') expect(await response.json()).toMatchObject({ code: 'service_unavailable' })
+  else expect(response.body).toBeNull()
   expect(response.headers.getSetCookie()).toEqual([])
 })
 
@@ -807,6 +821,7 @@ test('the scheduled cleanup expires old events without a new visit', async () =>
 })
 
 test('a visit expires after a year and revoking consent only erases that visitor from the report', async () => {
+  const [old, first, second] = [5, 6, 7].map((digit) => '00000000-0000-4000-8000-00000000000' + digit)
   const record = (visitor: string, source: string) =>
     post('/api/visits', { ...batch, source }, { cookie: `consent=yes; visitor=${visitor}` })
   const forget = (visitor: string) =>
@@ -817,18 +832,18 @@ test('a visit expires after a year and revoking consent only erases that visitor
     return results.map((row) => row.came_from).sort()
   }
 
-  expect((await record('old', 'newsletter')).status).toBe(204)
-  await env.DB.prepare("UPDATE events SET at = ? WHERE visitor = 'old'")
-    .bind(Date.now() - 366 * 86_400_000)
+  expect((await record(old!, 'newsletter')).status).toBe(204)
+  await env.DB.prepare('UPDATE events SET at = ? WHERE visitor = ?')
+    .bind(Date.now() - 366 * 86_400_000, old)
     .run()
-  expect((await record('first', 'cv?email=reader@example.test')).status).toBe(204)
-  expect((await record('second', ' LinkedIn ')).status).toBe(204)
-  expect(await env.DB.prepare("SELECT count(*) AS n FROM events WHERE visitor = 'old'").first('n')).toBe(0)
+  expect((await record(first!, 'cv?email=reader@example.test')).status).toBe(204)
+  expect((await record(second!, ' LinkedIn ')).status).toBe(204)
+  expect(await env.DB.prepare('SELECT count(*) AS n FROM events WHERE visitor = ?').bind(old).first('n')).toBe(0)
   expect(await sources()).toEqual(['linkedin', 'other'])
 
-  expect((await forget('first')).status).toBe(204)
+  expect((await forget(first!)).status).toBe(204)
   expect(await sources()).toEqual(['linkedin'])
-  expect((await forget('second')).status).toBe(204)
+  expect((await forget(second!)).status).toBe(204)
   expect(await sources()).toEqual([])
 })
 

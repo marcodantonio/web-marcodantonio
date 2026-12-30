@@ -16,7 +16,7 @@ import { joinCrowd } from './modules/crowd'
 import { sendCv } from './modules/cv'
 import { askPersonAI } from './modules/personai'
 import { readScores, saveScore } from './modules/scores'
-import { forgetVisitor, saveVisits } from './modules/visits'
+import { visits } from './modules/visits'
 
 export { Crowd } from './modules/crowd'
 
@@ -39,22 +39,22 @@ function createDispatch(cache?: ReturnType<typeof cvCache>) {
     .post('/api/personai', askPersonAI)
     .get('/api/scores', readScores)
     .post('/api/scores', saveScore)
-    .post('/api/visits', saveVisits)
-    .delete('/api/visits', forgetVisitor)
+    .post('/api/visits', visits.save)
+    .delete('/api/visits', visits.forget)
     .get('/cv/it', () => sendCv('it'))
     .get('/cv/en', () => sendCv('en'))
     .get(CROWD_PATH, joinCrowd)
   return routes.handler({
     ...routePolicy,
     onHandlerError(error, { pathname }) {
-      // Only the service-backed API routes share the compact availability error.
+      // Only the service-backed API routes share the compact server error.
       if (!isApiPath(pathname) || pathname === '/api/health') {
         throw error
       }
 
-      logFailure('API request', 'failed')
+      logFailure('API request', 'internal_error')
 
-      return failure('failed', 503)
+      return failure('internal_error', 500)
     },
   })
 }

@@ -16,14 +16,14 @@ const sql = renderVisitSql(dimensions)
 test('the portfolio reads the language field and retains its place limit while reducing private paths', () => {
   const event = { kind: 'click', name: '/cv/it?private', place: 'contact' }
   const input = { page: '/en?private', language: 'it', theme: 'dark', source: 'cv?private', events: [event] }
-  assert.deepEqual(readBatch(JSON.stringify(input)), {
+  assert.deepEqual(readBatch(input), {
     page: '/en',
     language: 'it',
     theme: 'dark',
     source: 'other',
     events: [{ kind: 'click', name: '/cv/it', place: 'contact', seconds: 0 }],
   })
-  assert.equal(readBatch(JSON.stringify({ ...input, events: [{ ...event, place: 'x'.repeat(81) }] })), null)
+  assert.equal(readBatch({ ...input, events: [{ ...event, place: 'x'.repeat(81) }] }), null)
 })
 
 test('standalone SQL matches all four generated aggregate queries', () => {
@@ -110,7 +110,7 @@ test('the report and public batch use the canonical language field', () => {
       events: [{ kind: 'open', name: page }],
     }
 
-    const batch = readBatch(JSON.stringify(input))
+    const batch = readBatch(input)
     assert.equal(batch?.language, language)
   }
 })

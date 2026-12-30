@@ -78,11 +78,11 @@ test('production uses secure cookies and never substitutes the development Turns
   const { writeCookie } = await import('../worker/lib/cookies')
   const { verifyTurnstile } = await import('../worker/lib/turnstile')
   expect(writeCookie('visitor', '', 0)).toContain('; Secure')
-  expect(await verifyTurnstile('proof', {} as Env, incoming, 'contact')).toBe(false)
+  expect(await verifyTurnstile('proof', {} as Env, incoming, 'contact')).toBe('misconfigured')
   expect(transport).not.toHaveBeenCalled()
 
   const bindings = { TURNSTILE_SECRET_KEY: 'test-challenge' } as Env
-  expect(await verifyTurnstile('proof', bindings, incoming, 'contact')).toBe(true)
+  expect(await verifyTurnstile('proof', bindings, incoming, 'contact')).toBe('verified')
   expect(transport).toHaveBeenCalledOnce()
   const request = new Request(...transport.mock.calls[0])
   expect(request.url).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify')

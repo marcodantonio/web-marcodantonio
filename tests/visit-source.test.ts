@@ -6,7 +6,7 @@ import { getCvDownloadPath } from '@/lib/cv'
 import { explorePath, homePath, missingPath, privacyPath } from '@/lib/locale'
 import { socialLinks } from '@/site'
 import { clickPlace, clickTarget, visitPage, visitView } from '../worker/modules/visit-click.ts'
-import { saveVisits } from '../worker/modules/visits.ts'
+import { visits } from '../worker/modules/visits.ts'
 
 const schema = readFileSync(new URL('../migrations/0001_events.sql', import.meta.url), 'utf8')
 const [, report, viewReport, clickReport] = readFileSync(
@@ -77,7 +77,7 @@ test.each(examples)('only saves the attribution for every event in batch %#', as
     headers: { origin: 'http://localhost', host: 'localhost', cookie: 'consent=yes' },
     body: JSON.stringify({ page: '/it', language: 'it', theme: 'dark', source, events }),
   })
-  const response = await saveVisits(request, { DB: db } as Env)
+  const response = await visits.save(request, { DB: db } as Env, new URL(request.url))
   expect(response.status).toBe(204)
   expect(store.prepare('SELECT source, language FROM events').all()).toEqual([
     { source: expected, language: 'it' },

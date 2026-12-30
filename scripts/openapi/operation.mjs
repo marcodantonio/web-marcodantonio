@@ -69,14 +69,12 @@ function error(code) {
 
 const quota = {
   429: { ...error('rate_limited'), headers: retryAfter },
-  503: {
-    description: 'Service unavailable',
-    content: errorContent({ type: 'string', enum: ['failed', 'service_unavailable'] }),
-  },
+  500: error('internal_error'),
+  503: error('service_unavailable'),
 }
 
 const invalid = { description: 'Invalid input' }
-const refused = { description: 'Origin or consent check failed' }
+const refused = { description: 'Origin check failed' }
 const noContent = { description: 'Completed without a response body' }
 
 function body(name) {
@@ -160,11 +158,20 @@ export const operations = [
   route('post', '/api/visits', 'Record a batch after consent', {
     parameters: [origin, consent],
     requestBody: body('VisitBatch'),
-    responses: { ...quota, 204: noContent, 400: invalid, 403: refused },
+    responses: {
+      ...quota,
+      204: noContent,
+      400: error('validation_error'),
+      403: {
+        description: 'Origin or consent check failed',
+        content: errorContent({ type: 'string', enum: ['wrong_origin', 'no_consent'] }),
+      },
+      413: error('payload_too_large'),
+    },
   }),
   route('delete', '/api/visits', 'Remove visit history and expire visitor cookies', {
     parameters: [origin, { in: 'cookie', name: 'visitor', schema: text }],
-    responses: { ...quota, 204: noContent, 403: refused },
+    responses: { ...quota, 204: noContent, 403: error('wrong_origin') },
   }),
   route('get', '/api/crowd', 'Upgrade to the shared map WebSocket', {
     parameters: [

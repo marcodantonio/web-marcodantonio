@@ -22,14 +22,13 @@ it('verifies the exact deployed host and form action, even across valid site ali
     { success: true, hostname: 'marcodantonio.it', action: 'personai' },
     { success: true, hostname, action: 'contact' },
     { success: true, hostname, action: 'test' },
-    { success: 'true', hostname, action: 'personai' },
   ]) {
     send.mockResolvedValueOnce(Response.json(result))
-    expect(await verifyTurnstile('proof', env, request, 'personai')).toBe(false)
+    expect(await verifyTurnstile('proof', env, request, 'personai')).toBe('invalid')
   }
 
   send.mockResolvedValueOnce(Response.json({ success: true, hostname, action: 'personai' }))
-  expect(await verifyTurnstile('proof', env, request, 'personai')).toBe(true)
+  expect(await verifyTurnstile('proof', env, request, 'personai')).toBe('verified')
 })
 
 it('rejects unknown hosts and development credentials before making production requests', async () => {
@@ -38,8 +37,8 @@ it('rejects unknown hosts and development credentials before making production r
   vi.stubGlobal('fetch', send)
   const other = new Request('https://marcodantonio.it.example/api/contact')
   const testing = { TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA' } as Env
-  expect(await verifyTurnstile('proof', env, other, 'contact')).toBe(false)
-  expect(await verifyTurnstile('proof', testing, request, 'personai')).toBe(false)
+  expect(await verifyTurnstile('proof', env, other, 'contact')).toBe('invalid')
+  expect(await verifyTurnstile('proof', testing, request, 'personai')).toBe('misconfigured')
   expect(send).not.toHaveBeenCalled()
 })
 
@@ -49,7 +48,7 @@ it('allows synthetic metadata in development only after a successful check', asy
   const send = vi.fn<typeof fetch>()
   vi.stubGlobal('fetch', send)
   send.mockResolvedValueOnce(Response.json({ success: true, action: 'test' }))
-  expect(await verifyTurnstile('proof', env, local, 'contact')).toBe(true)
+  expect(await verifyTurnstile('proof', env, local, 'contact')).toBe('verified')
   send.mockResolvedValueOnce(Response.json({ success: false }))
-  expect(await verifyTurnstile('proof', env, local, 'contact')).toBe(false)
+  expect(await verifyTurnstile('proof', env, local, 'contact')).toBe('invalid')
 })

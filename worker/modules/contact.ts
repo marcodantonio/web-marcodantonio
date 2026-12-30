@@ -9,6 +9,7 @@ import type { ErrorCode } from '@/i18n'
 import { contactSender, siteEmail } from '@/site-identity'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
 import { verifyTurnstile } from '../lib/turnstile'
+import { challengeFailure } from '../lib/turnstile-response'
 import { contactFingerprint, contactValue, validContactEmail, validContactMessage } from '@/lib/contact-form'
 
 const contactSchema = z.object({
@@ -96,8 +97,11 @@ export async function sendContact(request: Request, env: Env): Promise<Response>
 
   const form = await request.formData().catch(() => new FormData())
 
-  if (!(await verifyTurnstile(contactValue(form, 'cf-turnstile-response'), env, request, 'contact'))) {
-    return refuse('security', 403)
+  const proof = await verifyTurnstile(contactValue(form, 'cf-turnstile-response'), env, request, 'contact')
+  const unproven = challengeFailure(proof, 'security')
+
+  if (unproven) {
+    return unproven
   }
 
   const fields = contactSchema.safeParse({

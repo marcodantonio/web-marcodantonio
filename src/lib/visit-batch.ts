@@ -9,15 +9,7 @@ export { deviceOf, type VisitEvent } from './visit-data.ts'
 export type Batch = VisitData<Lang>
 
 /** Normalize public labels before storage. */
-export function readBatch(body: string): Batch | null {
-  let input: unknown
-
-  try {
-    input = JSON.parse(body)
-  } catch {
-    return null
-  }
-
+export function readBatch(input: unknown): Batch | null {
   const batch = parseVisitData(input, {
     ...visitLocale,
     maxPlace: 80,

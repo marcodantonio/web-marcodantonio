@@ -85,9 +85,9 @@ Server:
 - `worker/api.ts` uses `worker/lib/health.ts` and `worker/lib/http-security.ts` for health checks and response headers. Explore requests use `src/lib/http-client.ts` for timeouts.
 - `worker/index.ts` is the entry. `worker/api.ts` lists the addresses that the server answers. All other addresses are files.
 - `contact.ts` sends through Cloudflare's `EMAIL` binding. `mail-contract.ts` requires a nonblank `messageId` for acceptance. The local inbox returns a simulated receipt.
-- `personai.ts` is the chat. `scores.ts` holds the lists of the games. `visits.ts` saves statistics after consent and deletes them. `cv.ts` gives the CV when GitHub does not. `crowd.ts` is the live connection of the map.
-- `worker/api.ts` checks `PUBLIC_RATE_LIMIT` by method, route and client, except for health checks. Contact also checks `CONTACT_RATE_LIMIT`. Exhausted quotas return 429 and binding failures return 503.
-- `security.ts` checks origins and counts attempts per isolate. `rate-limit-decision.ts` evaluates each attempt. Both forms use `worker/lib/turnstile.ts`. The request builder in `turnstile-request.ts` blocks redirects.
+- `personai.ts` is the chat. `scores.ts` holds the lists of the games. `visits.ts` saves statistics after consent and deletes them, with the HTTP answers of `visit-http.ts`. `cv.ts` gives the CV when GitHub does not. `crowd.ts` is the live connection of the map.
+- `worker/api.ts` checks `PUBLIC_RATE_LIMIT` by method, route and client, except for health checks. Contact also checks `CONTACT_RATE_LIMIT`. Exhausted quotas return 429 and binding failures return 503. An unexpected API error returns `500 internal_error`.
+- `security.ts` checks origins and counts attempts per isolate. `rate-limit-decision.ts` evaluates each attempt. Both forms use `worker/lib/turnstile.ts`. The request builder in `turnstile-request.ts` blocks redirects. A refused proof returns `403 security`. A provider outage or a missing secret returns `503 service_unavailable`, and a missing or wrong secret is also logged.
 
 Client helpers in `src/lib/`:
 

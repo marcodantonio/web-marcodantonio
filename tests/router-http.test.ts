@@ -46,24 +46,24 @@ test('a bodyless service error returned by a handler stays bodyless', async () =
   expect(response?.headers.has('Content-Type')).toBe(false)
 })
 
-test('an unavailable API handler returns the compact service error even on HEAD', async () => {
+test('an unexpected API error returns the compact server error even on HEAD', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   try {
     const failed = await call('/api/scores', 'GET')
-    expect(failed?.status).toBe(503)
+    expect(failed?.status).toBe(500)
     expect(failed?.headers.get('Cache-Control')).toBe('no-store')
     expect(failed?.headers.get('X-Content-Type-Options')).toBe('nosniff')
     expect(await failed?.json()).toStrictEqual({
-      code: 'failed',
+      code: 'internal_error',
       message: expect.stringMatching(/\S/u),
     })
     const head = await call('/api/scores', 'HEAD')
-    expect(head?.status).toBe(503)
+    expect(head?.status).toBe(500)
     expect(head?.body).toBeNull()
     expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
       level: 'error',
       message: 'API request',
-      category: 'failed',
+      category: 'internal_error',
     })
   } finally {
     log.mockRestore()

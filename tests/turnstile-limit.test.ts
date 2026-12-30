@@ -8,7 +8,7 @@ it('the forms reject oversized proofs before contacting Siteverify', async () =>
   try {
     const request = new Request('https://marcodantonio.it/api/contact')
     const env = { TURNSTILE_SECRET_KEY: 'fixture' } as Env
-    expect(await verifyTurnstile('a'.repeat(2049), env, request, 'contact')).toBe(false)
+    expect(await verifyTurnstile('a'.repeat(2049), env, request, 'contact')).toBe('invalid')
     expect(send.mock.callCount()).toBe(0)
   } finally {
     send.mock.restore()

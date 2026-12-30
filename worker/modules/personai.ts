@@ -9,6 +9,7 @@ import { projectTags, siteProfile, skillGroups, socialLinks } from '@/site'
 import { generatedCvText } from './cv-text'
 import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
 import { verifyTurnstile } from '../lib/turnstile'
+import { challengeFailure } from '../lib/turnstile-response'
 import { validateString } from '../lib/validate'
 import { readWorkersAIResponse } from '../lib/workers-ai'
 
@@ -200,8 +201,11 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
 
     const { question, lang, turnstileToken } = body
 
-    if (!(await verifyTurnstile(turnstileToken, env, request, 'personai'))) {
-      return refuse('security', 403)
+    const proof = await verifyTurnstile(turnstileToken, env, request, 'personai')
+    const unproven = challengeFailure(proof, 'security')
+
+    if (unproven) {
+      return unproven
     }
 
     if (!validateString(question, 500)) {

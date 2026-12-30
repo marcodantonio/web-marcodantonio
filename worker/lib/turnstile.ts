@@ -1,6 +1,7 @@
 import { normalizeTurnstileToken } from '../../src/lib/turnstile-token'
 import { hosts } from './hosts'
 import { verifyTurnstile as verifyProof } from './turnstile-transport'
+import type { ChallengeOutcome } from './turnstile-response'
 import { turnstileHostname } from './turnstile-verification'
 
 /** Public Cloudflare test secret: it accepts the tokens of the test site key. Development only. */
@@ -12,11 +13,11 @@ export async function verifyTurnstile(
   env: Env,
   request: Request,
   action: 'contact' | 'personai'
-): Promise<boolean> {
+): Promise<ChallengeOutcome> {
   const token = normalizeTurnstileToken(value)
 
   if (!token) {
-    return false
+    return 'invalid'
   }
 
   const testing = import.meta.env.DEV
@@ -24,9 +25,13 @@ export async function verifyTurnstile(
   const site = new URL(request.url)
   const hostname = testing ? site.hostname : turnstileHostname(site.origin)
 
-  if (!secret || !hostname || (!testing && (secret === TEST_SECRET || !hosts.includes(hostname)))) {
-    return false
+  if (!secret || (!testing && secret === TEST_SECRET)) {
+    return 'misconfigured'
   }
 
-  return verifyProof(secret, token, hostname, action, testing).catch(() => false)
+  if (!hostname || (!testing && !hosts.includes(hostname))) {
+    return 'invalid'
+  }
+
+  return verifyProof(secret, token, hostname, action, testing)
 }
