@@ -1,5 +1,6 @@
 import { startVisits } from '../../src/lib/visits'
 
+/** Portfolio routes and expected visit dimensions. */
 export const site = {
   mode: 'resolve',
   path: '/',
@@ -16,4 +17,5 @@ export function start(language: () => string, onConsentLost: () => void) {
   return startVisits({ language, onConsentLost })
 }
 
+/** The portfolio needs no extra theme rules in this fixture. */
 export const themeCss = ''

@@ -9,6 +9,7 @@ type Journey = {
   prepare?: (page: Page, baseURL: string) => Promise<void>
 }
 
+/** Open the consent panel on the hydrated privacy page. */
 export const journey: Journey = {
   path: '/privacy',
   panelSelector: '#consent',

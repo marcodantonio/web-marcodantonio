@@ -13,4 +13,5 @@ export async function render(request: Request, next: () => Promise<Response>) {
   return response
 }
 
+/** No extra sitemap headers are required by the portfolio. */
 export const sitemapHeaders = {}
