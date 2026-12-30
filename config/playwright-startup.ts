@@ -37,7 +37,7 @@ export async function checkEndpoint(address: string, kind: 'html' | 'health' | '
 
   browserPort(url.port)
   const response = await request(url, { redirect: 'error', signal: AbortSignal.timeout(5_000) })
-  const type = response.headers.get('content-type')?.split(';')[0]?.trim()
+  const type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
   const failure = new Error('Local server is not ready at ' + url.pathname)
 
   if (response.status !== 200 || type !== (kind === 'html' ? 'text/html' : 'application/json')) {

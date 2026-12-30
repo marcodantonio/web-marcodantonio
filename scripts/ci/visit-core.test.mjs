@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { countryOf, deviceOf, parseVisitData } from '../../src/lib/visit-data.ts'
 import { forgetSiteVisits, startSiteVisits } from '../../src/lib/visit-tracking.ts'
 import { visitContext, visitSessionSeconds } from '../../worker/modules/visit-context.ts'
-import { buildVisitReport, runVisitReport } from '../visits-report-core.mjs'
+import { buildVisitReport, runVisitReport, visitLabels } from '../visits-report-core.mjs'
 import { dimensions } from '../visits-report-dimensions.mjs'
 
 const rules = { languages: ['it', 'en'], languageKey: 'language', maxPlace: 80 }
@@ -139,4 +140,50 @@ test('no report prints unexpected fields or nested values even from the last que
     })
     assert.deepEqual(printed, [])
   }
+})
+
+test('missing site projections cannot silently select another reporting schema', () => {
+  assert.throws(() => buildVisitReport({ ...dimensions, siteSections: undefined }), /Missing visit projections/u)
+})
+
+test('the local report groups sanitized dimensions before counting distinct visits', () => {
+  const db = new DatabaseSync(':memory:')
+  const { table, language } = dimensions
+  const printed = []
+
+  try {
+    db.exec(
+      `CREATE TABLE ${table} (at, visitor, visit, kind, source, country, device, ${language}, page, place, name, seconds)`
+    )
+    const insert = db.prepare(`INSERT INTO ${table} VALUES
+      ((unixepoch() - ?) * 1000, 'visitor', ?, ?, ?, 'IT', 'phone', 'it', '/', '/', ?, 0)`)
+
+    for (const label of ['/private?a', '/private?b']) {
+      insert.run(0, 'session', 'open', label, '/')
+      insert.run(0, 'session', 'click', '', label)
+    }
+
+    insert.run(31 * 86400, 'expired', 'open', '', '/')
+    runVisitReport(['--local'], dimensions, (_target, sql) => db.prepare(sql).all(), {
+      log: () => {},
+      table: (rows) => printed.push(rows),
+    })
+    assert.equal(printed[0][0].visits, 1)
+    assert.deepEqual(
+      printed[1].map((row) => ({ ...row })),
+      [{ came_from: 'other', country: 'IT', device: 'phone', [language]: 'it', visits: 1 }]
+    )
+    const clicks = printed.at(-1)
+    assert.equal(clicks.length, 1)
+    assert.equal(clicks[0].clicked ?? clicks[0].destination, 'other')
+    assert.equal(clicks[0].clicks, 2)
+    assert.equal(clicks[0].visits, 1)
+  } finally {
+    db.close()
+  }
+})
+
+test('SQL labels escape apostrophes and cannot break out of a group comment', () => {
+  assert.equal(visitLabels(["What's new"]), "'What''s new'")
+  assert.throws(() => visitLabels(['home'], 'places */; SELECT 1'), /Invalid visit group/u)
 })

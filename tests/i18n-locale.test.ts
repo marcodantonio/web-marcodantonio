@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { createLocale } from '../src/i18n/locale'
+import { createLocale, primaryLanguage } from '../src/i18n/locale'
 
 const locale = createLocale(['it', 'en'], 'it')
 
@@ -52,4 +52,12 @@ test('prioritizes canonical routes, stored choices, document tags and browser pr
   expect(locale.preferred({ documentLanguage: 'it-IT', accepted: 'en' })).toBe('it')
   expect(locale.preferred({ route: 'constructor', stored: 'en-US' })).toBe('it')
   expect(createLocale(['it', 'en'], 'en').preferred({})).toBe('en')
+})
+
+test('reads only a complete document language tag without guessing a fallback', () => {
+  expect(primaryLanguage(' IT-ch ')).toBe('it')
+  expect(primaryLanguage('zh-Hant-TW')).toBe('zh')
+  expect(primaryLanguage('it-')).toBeUndefined()
+  expect(primaryLanguage('en,fr')).toBeUndefined()
+  expect(primaryLanguage(null)).toBeUndefined()
 })

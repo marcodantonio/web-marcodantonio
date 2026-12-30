@@ -41,7 +41,9 @@ export function createAstroConfig({ vite = {}, worker, clientGroups, ...site }: 
       ...vite,
       server: {
         strictPort: true,
-        watch: { ignored: ['**/.cloudflare/**', '**/.wrangler/**', '**/.playwright-cli/**'] },
+        watch: {
+          ignored: ['**/.cloudflare/**', '**/.wrangler/**', '**/.playwright-cli/**', '**/.playwright/**'],
+        },
       },
       build: {
         ...vite.build,

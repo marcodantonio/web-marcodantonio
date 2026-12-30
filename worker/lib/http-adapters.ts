@@ -1,4 +1,5 @@
 import { apiError } from './api-error'
+import { preventStorage } from './cache-storage.ts'
 
 const publicMessages = new Map([
   [400, 'Bad request.'],
@@ -53,6 +54,12 @@ export function discardBody(source: { cancel(): Promise<unknown> }) {
 /** Apply the final headers once. HEAD keeps the selected status and metadata, never the body. */
 export function finalizeResponse(request: Request, response: Response, headers?: Headers) {
   const head = request.method === 'HEAD'
+
+  // Apply after middleware and handler headers, even when Allow was supplied explicitly.
+  if (response.status === 405) {
+    headers ??= new Headers(response.headers)
+    preventStorage(headers)
+  }
 
   if (!headers && (!head || response.body === null)) {
     return response

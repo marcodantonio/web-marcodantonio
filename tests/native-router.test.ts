@@ -8,6 +8,20 @@ const request = (path: string, method = 'GET') => new Request('https://example.t
 const strict = { head: 'explicit', methodMismatch: 'not-found' } as const
 const implicit = { head: 'implicit', methodMismatch: 'method-not-allowed' } as const
 
+test('a guard 405 for an implicit HEAD uses the selected route without calling it', async () => {
+  const get = vi.fn(() => new Response('unexpected'))
+  const dispatch = createRouter<typeof bindings>(
+    { '/item': { GET: get } },
+    { ...implicit, beforeHandler: () => new Response('denied', { status: 405 }) }
+  )
+  const response = await dispatch(request('/item', 'HEAD'), bindings)
+  expect(response?.status).toBe(405)
+  expect(response?.headers.get('Allow')).toBe('GET, HEAD')
+  expect(response?.headers.get('Cache-Control')).toBe('no-store')
+  expect(response?.body).toBeNull()
+  expect(get).not.toHaveBeenCalled()
+})
+
 test('dispatches the original Fetch request once with its bindings, query and unread body', async () => {
   const input = new Request('https://example.test/item?q=%2F&q=a+b', { method: 'POST', body: 'payload' })
   const output = new Response('created', { status: 201 })

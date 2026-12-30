@@ -7,6 +7,7 @@ import {
   createCatalogLoader,
   createDeferredCatalog,
   createLanguageLoader,
+  initialLanguages,
   initializeCatalog,
   prepareCatalog,
   serverCatalog,
@@ -413,4 +414,31 @@ it('shares original module identities on demand and keeps copied and interpolate
   const expanded = bindTranslations(await prepareCatalog(loaders, ['en'], { name: 'Ada' }))
   expect(expanded.getTranslations('en').title).toBe('Hello Ada')
   expect(translation.title).toBe('Hello {name}')
+})
+
+it('rejects unsupported initial and fallback languages before touching the supplied instance', () => {
+  const instance = createInstance()
+  const init = vi.spyOn(instance, 'init')
+  expect(() => initializeCatalog('en-US', ['it', 'en'], { instance })).toThrow(RangeError)
+  expect(() => initializeCatalog('it', ['it'], { instance, fallback: 'en' })).toThrow(RangeError)
+  expect(init).not.toHaveBeenCalled()
+})
+
+it('validates the entire initial selection before starting any imports', async () => {
+  const it = vi.fn(async () => ({ title: 'Pagina' }))
+  const loaders: Record<string, typeof it> = { it }
+  await expect(prepareCatalog(loaders, ['it', 'constructor'])).rejects.toThrow(RangeError)
+  expect(it).not.toHaveBeenCalled()
+})
+
+it('separates server preparation, deferred app bootstrap and Astro document selection', () => {
+  const page = { documentElement: { lang: 'it-CH' }, querySelector: () => null }
+  const pick = vi.fn(() => ['it'])
+  expect(initialLanguages('document', pick, null)).toBeUndefined()
+  expect(initialLanguages('astro', pick, page)).toBeUndefined()
+  expect(initialLanguages('deferred', undefined, page)).toEqual([])
+  expect(pick).not.toHaveBeenCalled()
+  expect(initialLanguages('document', pick, page)).toEqual(['it'])
+  expect(initialLanguages('astro', pick, { ...page, querySelector: () => ({}) })).toEqual(['it'])
+  expect(pick).toHaveBeenCalledWith('it-CH')
 })

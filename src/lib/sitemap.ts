@@ -12,7 +12,8 @@ function escapeXml(value: string) {
 
 /** Serialize an ordered URL set with optional language links and crawl metadata. */
 export function buildSitemapXml(entries: readonly SitemapEntry[]): string {
-  const xhtml = entries.some((entry) => entry.alternates) ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : ''
+  const hasLinks = entries.some(({ alternates }) => alternates && Object.keys(alternates).length > 0)
+  const xhtml = hasLinks ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : ''
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${xhtml}>`,
@@ -45,4 +46,12 @@ export function buildSitemapXml(entries: readonly SitemapEntry[]): string {
   lines.push('</urlset>')
 
   return lines.join('\n')
+}
+
+/** Serve the URL set without changing the route's cache policy. */
+export function sitemapResponse(entries: readonly SitemapEntry[], headers: HeadersInit = {}): Response {
+  const response = new Response(buildSitemapXml(entries) + '\n', { headers })
+  response.headers.set('Content-Type', 'application/xml; charset=utf-8')
+
+  return response
 }

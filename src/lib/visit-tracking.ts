@@ -1,3 +1,4 @@
+import { primaryLanguage } from '../i18n/locale.ts'
 import { readHttpError } from './http-client.ts'
 import { visitAdapter, visitTransport, type VisitAdapter } from './visit-adapter.ts'
 import { readChoice } from './consent-policy.ts'
@@ -257,9 +258,9 @@ export function startSiteVisits(site: SiteVisits) {
         return
       }
 
-      const language = readLanguage()
+      const language = primaryLanguage(readLanguage())
 
-      if (site.languages && !site.languages.includes(language)) {
+      if (!language || (site.languages && !site.languages.includes(language))) {
         return
       }
 

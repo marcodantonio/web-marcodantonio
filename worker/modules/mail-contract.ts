@@ -60,7 +60,12 @@ export function resolveMailSender(value: unknown): { email: string; name?: strin
 }
 
 function reportsFailure(receipt: object) {
-  return ('success' in receipt && receipt.success !== true) || ('error' in receipt && receipt.error != null)
+  // A resolved receipt with an error code proves neither acceptance nor a safe retry.
+  return (
+    ('success' in receipt && receipt.success !== true) ||
+    ('error' in receipt && receipt.error != null) ||
+    ('code' in receipt && receipt.code != null)
+  )
 }
 
 function validMessageId(value: unknown): value is string {

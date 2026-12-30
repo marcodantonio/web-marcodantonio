@@ -9,6 +9,8 @@ export function preventStorage(headers: Headers) {
 
   for (const name of [
     'Age',
+    'Cache-Key',
+    'X-Cache-Key',
     'Cache-Status',
     'CF-Cache-Status',
     'Cache-Tag',

@@ -11,8 +11,7 @@ import {
 } from '../src/i18n'
 import { resources } from '../src/i18n/resources'
 import { serverCatalog } from '../src/i18n/catalog'
-
-const expected = { it: 'Invia messaggio', en: 'Send message' }
+import { expected, readSample, sampleKey } from './catalog.fixture'
 
 it('keeps real copy fixed across concurrent, repeated and reverse-order reads', async () => {
   const language = i18next.language
@@ -35,7 +34,7 @@ it('keeps real copy fixed across concurrent, repeated and reverse-order reads', 
       expect(copy).toBe(serverCopy)
       expect((await bundle).translation).toBe(copy)
       expect(loadLanguageResources.read(code)).toBe(copy)
-      expect(copy.contact.send).toBe(expected[code])
+      expect(readSample(copy)).toBe(expected[code])
 
       return [code, copy] as const
     })
@@ -46,7 +45,7 @@ it('keeps real copy fixed across concurrent, repeated and reverse-order reads', 
   for (const [code, copy] of first.reverse()) {
     expect(getTranslations(code)).toBe(copy)
     expect(await loadLanguage(code)).toBe(copy)
-    expect(copy.contact.send).toBe(expected[code])
+    expect(readSample(copy)).toBe(expected[code])
   }
 
   expect(i18next.language).toBe(language)
@@ -58,11 +57,11 @@ it('isolates overlapping server renders even when both use the same language key
   const first = serverCatalog({ it: italian, en: english })
   const second = serverCatalog({ it: english })
   const translate = first('it')
-  expect(translate('contact.send')).toBe(expected.it)
-  expect(second('it')('contact.send')).toBe(expected.en)
-  expect(first('en')('contact.send')).toBe(expected.en)
-  expect(translate('contact.send')).toBe(expected.it)
-  expect(getTranslations('it').contact.send).toBe(expected.it)
+  expect(translate(sampleKey)).toBe(expected.it)
+  expect(second('it')(sampleKey)).toBe(expected.en)
+  expect(first('en')(sampleKey)).toBe(expected.en)
+  expect(translate(sampleKey)).toBe(expected.it)
+  expect(readSample(getTranslations('it'))).toBe(expected.it)
 })
 
 it.each(['constructor', '__proto__', 'it-IT', ''])('rejects invalid catalog key "%s" without fallback', async (key) => {
@@ -72,5 +71,5 @@ it.each(['constructor', '__proto__', 'it-IT', ''])('rejects invalid catalog key 
   await expect(loadLanguage(invalid)).rejects.toThrow(RangeError)
   expect(() => getTranslations(invalid)).toThrow(RangeError)
   expect(getTranslations('it')).toBe(current)
-  expect(current.contact.send).toBe(expected.it)
+  expect(readSample(current)).toBe(expected.it)
 })

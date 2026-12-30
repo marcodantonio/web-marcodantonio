@@ -8,21 +8,10 @@ import firstPaint from '../../public/theme.js?raw'
 import { CONSENT_COOKIE } from '../../src/lib/consent-policy'
 import { CONSENT_DELAY_MS, watchVisitConsent } from '../../src/lib/consent-state'
 import { applyDocumentTheme, createThemePreference, THEME_KEY } from '../../src/lib/theme-preference'
-import { forgetVisits, startVisits } from '../../src/lib/visits'
+import { forgetVisits } from '../../src/lib/visits'
+import { site, start, themeCss } from './site-equivalence.fixture'
 
 let language: string
-const start = (onConsentLost: () => void) => startVisits({ language: () => language, onConsentLost })
-const site = {
-  mode: 'resolve',
-  path: '/',
-  page: '/',
-  href: '/privacy',
-  click: '/privacy',
-  place: 'home',
-  language: 'language',
-  theme: 'dark',
-}
-
 const root = document.documentElement
 const request = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
   async () => new Response(null, { status: 204 })
@@ -53,6 +42,13 @@ beforeEach(() => {
   history.replaceState(null, '', site.path + '?utm_source=launch&trace=private#private')
   root.lang = 'it'
   language = 'it'
+
+  if (themeCss) {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(themeCss)
+    document.adoptedStyleSheets = [...sheets, sheet]
+  }
+
   applyDocumentTheme('light')
   panel.id = 'consent'
   panel.dataset['part'] = 'consent'
@@ -60,7 +56,11 @@ beforeEach(() => {
   section.dataset['chapter'] = 'home'
   main.replaceChildren(section, panel)
   document.body.append(main)
-  consent = watchVisitConsent(start, forgetVisits, vi.fn())
+  consent = watchVisitConsent(
+    (lost) => start(() => language, lost),
+    forgetVisits,
+    vi.fn()
+  )
 })
 
 afterEach(async () => {
@@ -96,6 +96,7 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
+/* Browser behavior across consent and theme changes. */
 describe('site DOM equivalence', () => {
   it('keeps the initial theme through hydration and follows preference changes', () => {
     meta.name = 'theme-color'

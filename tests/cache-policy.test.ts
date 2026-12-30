@@ -279,3 +279,20 @@ test('failed cleanup of a stale hit and a refused copy cannot interrupt a fresh 
   expect(cancelCopy).toHaveBeenCalledOnce()
   expect(await response?.text()).toBe('%PDF')
 })
+
+test('private responses discard upstream cache keys while retaining validators', () => {
+  const headers = new Headers({ 'Cache-Key': '/profile?id=42', 'X-Cache-Key': 'tenant/42', ETag: '"v1"' })
+  preventStorage(headers)
+  expect(headers.has('Cache-Key')).toBe(false)
+  expect(headers.has('X-Cache-Key')).toBe(false)
+  expect(headers.get('ETag')).toBe('"v1"')
+})
+
+test('shared caches cannot replay authentication metadata or browser state changes', () => {
+  for (const name of ['Authentication-Info', 'Proxy-Authentication-Info', 'Proxy-Authenticate', 'Clear-Site-Data']) {
+    const headers = new Headers({ 'Cache-Control': 'public, max-age=60', [name]: 'present' })
+    expect(shareableHeaders(headers)).toBe(false)
+    preventStorage(headers)
+    expect(headers.get(name)).toBe('present')
+  }
+})

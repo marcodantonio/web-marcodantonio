@@ -30,6 +30,12 @@ test('an error page or an unhealthy Worker cannot satisfy readiness', async () =
   const url = 'http://127.0.0.1:8792/'
   const html = () => new Response('<main>Ready</main>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
   await checkEndpoint(url, 'html', async () => html())
+  const headers = { 'Content-Type': 'Text/HTML; charset=UTF-8' }
+  await checkEndpoint(url, 'html', async () => new Response('<main>Ready</main>', { headers }))
+  await assert.rejects(
+    checkEndpoint(url, 'html', async () => new Response('   ', { headers })),
+    /ready/u
+  )
   await checkEndpoint(url, 'health', async () => Response.json({ ok: true }))
   await checkEndpoint(url, 'atelier', async () => Response.json({ success: true, data: { status: 'ok' } }))
   await assert.rejects(

@@ -19,21 +19,24 @@ export function checkedDatabase(database) {
  * @param {Targets} targets @param {string} target
  */
 export function preflight(targets, target) {
-  if (target === 'production') {
-    return checkedDatabase(targets.production())
-  }
-
-  if (target !== 'staging' || !targets.staging) {
+  if (target !== 'production' && (target !== 'staging' || !targets.staging)) {
     throw new Error('Unsupported D1 target')
   }
 
-  const database = checkedDatabase(targets.staging())
+  const production = checkedDatabase(targets.production())
 
-  if (database.id.toLowerCase() === checkedDatabase(targets.production()).id.toLowerCase()) {
+  if (!targets.staging) {
+    return production
+  }
+
+  // Remote lookup uses the name, while migrations use the UUID. Both must be unambiguous.
+  const staging = checkedDatabase(targets.staging())
+
+  if (staging.name === production.name || staging.id.toLowerCase() === production.id.toLowerCase()) {
     throw new Error('Staging and production must use distinct D1 databases')
   }
 
-  return database
+  return target === 'production' ? production : staging
 }
 
 /** @param {boolean} dryRun @param {string} [mode] @param {string} [tree] */

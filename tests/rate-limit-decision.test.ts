@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import {
   bindingLimitResponse,
   consumeBinding,
+  createBindingFailure,
   decideBinding,
   decideRateLimit,
   decideRateWindow,
@@ -208,5 +209,49 @@ test('invalid namespaces and quotas cannot silently produce a different binding'
 
   for (const limit of [0, -1, 0.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
     expect(() => nativeRateLimit('3102', limit)).toThrow(RangeError)
+  }
+})
+
+test('native adapters keep overlapping requests isolated and never allow inherited success', async () => {
+  const keys: string[] = []
+  const binding = {
+    async limit({ key }: { key: string }) {
+      keys.push(key)
+
+      if (key === 'broken') {
+        throw new Error('private')
+      }
+
+      if (key === 'malformed') {
+        const result = { success: true }
+        Reflect.deleteProperty(result, 'success')
+        Reflect.setPrototypeOf(result, { success: true })
+
+        return result
+      }
+
+      return { success: key === 'allowed' }
+    },
+  }
+
+  const render = mock.fn((status: 429 | 503, requestId: string) =>
+    Response.json({ requestId }, { status, headers: { 'Retry-After': '999' } })
+  )
+  const check = createBindingFailure(render)
+  const responses = await Promise.all(
+    [' allowed ', '  ', 'broken', 'malformed'].map((key, index) => check(binding, key, String(index)))
+  )
+
+  expect(keys).toEqual(['allowed', 'anonymous', 'broken', 'malformed'])
+  expect(render.mock.callCount()).toBe(3)
+  expect(responses[0]).toBeUndefined()
+
+  for (const [index, response] of responses.entries()) {
+    if (index > 0) {
+      expect(response?.status).toBe(index === 1 ? 429 : 503)
+      expect(response?.headers.get('Retry-After')).toBe(index === 1 ? '60' : null)
+      expect(response?.headers.get('Cache-Control')).toBe('no-store')
+      expect(await response?.json()).toEqual({ requestId: String(index) })
+    }
   }
 })
