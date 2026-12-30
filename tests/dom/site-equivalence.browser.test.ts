@@ -34,6 +34,7 @@ function clearConsent() {
   document.cookie = CONSENT_COOKIE + '=; Path=/; Max-Age=0'
 }
 
+/* Restore the consent panel and native theme before each scenario. */
 beforeEach(() => {
   clearConsent()
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
@@ -56,11 +57,7 @@ beforeEach(() => {
   section.dataset['chapter'] = 'home'
   main.replaceChildren(section, panel)
   document.body.append(main)
-  consent = watchVisitConsent(
-    (lost) => start(() => language, lost),
-    forgetVisits,
-    vi.fn()
-  )
+  consent = watchVisitConsent((lost) => start(() => language, lost), forgetVisits, vi.fn())
 })
 
 afterEach(async () => {
