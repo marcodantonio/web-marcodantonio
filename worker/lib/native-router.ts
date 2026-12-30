@@ -1,4 +1,5 @@
 import { finalizeResponse } from './http-adapters.ts'
+import { methodNotAllowed } from './http-response.ts'
 import { dispatchRoutes } from './native-router-core.ts'
 import { routePolicy, routeSource } from './route-policy.ts'
 import { registerTable } from './route-registration.ts'
@@ -55,7 +56,7 @@ export function createRouter<Bindings>(
     const response = await dispatchRoutes(
       chain,
       ({ route }) => route(input, env, url),
-      () => (failure?.status === 405 ? new Response(null, { status: 405, headers: { Allow: failure.allow } }) : null),
+      () => (failure?.status === 405 ? methodNotAllowed(failure.allow) : null),
       (error, match) => {
         if (!match || !policy.onHandlerError) {
           throw error

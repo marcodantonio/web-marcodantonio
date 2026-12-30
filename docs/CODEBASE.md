@@ -10,7 +10,7 @@ The visit client orders requests. Its adapter in `src/lib/visits.ts` fixes the
 destination and HTTP method for each operation so the outbound audit can check both.
 
 `scripts/ci/web-checks.mjs` dispatches the local checks. Full runs require
-100% statement, branch, function and line coverage overall, for the Worker
+the project floors in `scripts/ci/coverage-policy.json` and 100% statement, branch, function and line coverage for the Worker
 and for each of the 38 modules listed in `config/shared-coverage.ts`. The [CV sync](PERSONAI.md#knowledge-sources)
 reads the English sources at the revision that published the PDF.
 
