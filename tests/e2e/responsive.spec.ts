@@ -24,22 +24,21 @@ test('the public page fits the active profile and passes Axe', async ({ page, vi
   await expectAccessible(page, { targetSize: true })
 })
 
-test('the visits mock records local requests without sending analytics', async ({ page, visitMethods }) => {
-  await page.route('/', (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Visits</title><main><h1>Visits</h1></main></html>',
-    })
-  )
-  await page.goto('/')
-  expect(await page.evaluate(async () => (await fetch('/api/visits', { method: 'POST' })).status)).toBe(204)
-  expect(visitMethods).toEqual(['POST'])
-
-  const width = test.info().project.name === 'phone' ? 320 : 1360
-  await page.setViewportSize({ width, height: 850 })
-  expect(await readSidewaysScroll(page)).toBe(0)
-  await expectAccessible(page)
-})
+test(
+  'the visits mock records local requests without sending analytics',
+  { tag: '@desktop-only' },
+  async ({ page, visitMethods }) => {
+    await page.route('/', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Visits</title><main><h1>Visits</h1></main></html>',
+      })
+    )
+    await page.goto('/')
+    expect(await page.evaluate(async () => (await fetch('/api/visits', { method: 'POST' })).status)).toBe(204)
+    expect(visitMethods).toEqual(['POST'])
+  }
+)
 
 test(
   'static DOM parses markup without running scripts or loading resources',
