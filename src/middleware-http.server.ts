@@ -1,3 +1,5 @@
+import { locale } from './i18n/locales'
+import { preventStorage } from '../worker/lib/cache-storage'
 import type { APIContext, MiddlewareHandler } from 'astro'
 import { finalizeResponse } from '../worker/lib/http-adapters'
 
@@ -14,7 +16,24 @@ export const finalizeHttp = (async (
   const request = context.request
   const response = await next()
 
-  return finalizeResponse(request, response)
+  if (!isHtmlResponse(response) || (response.status < 400 && response.headers.has('Content-Language'))) {
+    return finalizeResponse(request, response)
+  }
+
+  // Fetch responses can have immutable headers. Reuse the body stream without buffering it.
+  const headers = new Headers(response.headers)
+
+  if (!headers.has('Content-Language')) {
+    const language = new URL(request.url).pathname.split('/')[1]
+    headers.set('Content-Language', locale.resolve(language))
+  }
+
+  if (response.status >= 400) {
+    preventStorage(headers)
+    headers.set('X-Robots-Tag', 'noindex')
+  }
+
+  return finalizeResponse(request, response, headers)
 }) satisfies MiddlewareHandler
 
 /** Match the exact media type before applying HTML-only response policies. */

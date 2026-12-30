@@ -1,5 +1,3 @@
-import { createElement, act } from 'react'
-import { createRoot } from 'react-dom/client'
 import { expect, test, vi } from 'vitest'
 
 const calls = vi.hoisted(() => ({
@@ -29,36 +27,37 @@ vi.mock('@/lib/visit-tracking', async (original) => {
 
 test('tracks the first Italian click without English and applies only the latest language selection', async () => {
   const previous = document.documentElement.lang
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.spyOn(document, 'cookie', 'get').mockReturnValue('consent=yes')
   const cookie = vi.spyOn(document, 'cookie', 'set').mockImplementation(() => undefined)
   calls.send.mockResolvedValue(new Response(null, { status: 204 }))
-  const island = document.body.appendChild(document.createElement('astro-island'))
+  const island = document.body.appendChild(document.createElement('div'))
   document.documentElement.lang = 'it'
-  const root = createRoot(island)
+  island.dataset.scene = 'home'
   let stop: (() => void) | undefined
 
   try {
     const { startVisits } = await import('../../src/lib/visits')
     const { stableName } = await import('../../src/lib/visit-batch')
     const { places } = await import('../../src/lib/visit-labels')
-    const { default: LanguageProvider, useLanguage } = await import('../../src/contexts/language-context')
-    const { default: NavigationProvider } = await import('../../src/contexts/navigation-context')
+    const { bindLanguage } = await import('../../src/layouts/language')
     const { getHomeSeo, getTranslations, loadLanguage } = await import('../../src/i18n')
     const { getHomeHead } = await import('../../src/lib/seo')
-    let choose: ReturnType<typeof useLanguage>['setLang'] | undefined
-
-    function Label() {
-      const { setLang, t } = useLanguage()
-      choose = setLang
-
-      return createElement('button', { type: 'button' }, t.contact.send)
-    }
-
-    const children = createElement(LanguageProvider, { initialLang: 'it', children: createElement(Label) })
-    await act(async () => root.render(createElement(NavigationProvider, { path: '/', page: Label, children })))
+    const button = island.appendChild(document.createElement('button'))
+    let lang: 'it' | 'en' = 'it'
+    let path = '/it'
+    const link = island.appendChild(document.createElement('template'))
+    Object.assign(link.dataset, { languageLink: '', it: '/it', en: '/en' })
+    button.textContent = getTranslations(lang).contact.send
+    const { change: choose } = bindLanguage(
+      () => lang,
+      () => path,
+      (next, target) => {
+        lang = next
+        path = target
+        button.textContent = getTranslations(lang).contact.send
+      }
+    )
     expect(island.textContent).toBe('Invia messaggio')
-    const button = island.querySelector('button')!
     stop = startVisits()
     button.click()
     expect(stableName(getTranslations('it').ask.chips[3] ?? '')).toBe('Is he available?')
@@ -66,18 +65,16 @@ test('tracks the first Italian click without English and applies only the latest
     expect(getHomeHead('it').description).toBe(getHomeSeo('it').description)
     expect(calls.english).not.toHaveBeenCalled()
 
-    await act(async () => {
-      choose?.('en')
-      button.click()
-      choose?.('it')
-      await loadLanguage('en')
-    })
+    void choose('en')
+    button.click()
+    void choose('it')
+    await loadLanguage('en')
     expect(calls.decode).not.toHaveBeenCalled()
     expect(cookie).not.toHaveBeenCalled()
     expect(calls.history).not.toHaveBeenCalled()
     expect(document.documentElement.lang).toBe('it')
 
-    await act(async () => choose?.('en'))
+    await choose('en')
     expect(island.textContent).toBe('Send message')
     expect(document.documentElement.lang).toBe('en')
     expect(calls.history).toHaveBeenLastCalledWith('/en' + window.location.search + window.location.hash, 'replace')
@@ -93,12 +90,11 @@ test('tracks the first Italian click without English and applies only the latest
       language: 'en',
       events: Array.from({ length: 3 }, () => ({ kind: 'click', name: 'Send message' })),
     })
-    await act(async () => choose?.('it'))
+    await choose('it')
     expect(island.textContent).toBe('Invia messaggio')
     expect(calls.english).toHaveBeenCalledOnce()
   } finally {
     stop?.()
-    await act(async () => root.unmount())
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     island.remove()

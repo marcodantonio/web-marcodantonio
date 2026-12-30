@@ -11,7 +11,7 @@ export function hasWebGL2() {
   }
 }
 
-/** End this canvas lifetime before switching renderers. React consumers can observe motion separately. */
+/** End this canvas lifetime before switching renderers. Callers can observe motion separately. */
 export function watchThreeCanvas(canvas: EventTarget, fallback: () => void, onMotion?: () => void) {
   const controller = new AbortController()
   const { signal } = controller

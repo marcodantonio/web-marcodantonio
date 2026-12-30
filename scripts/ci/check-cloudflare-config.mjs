@@ -1,4 +1,4 @@
-import { releaseDatabase } from './cloudflare-config.mjs'
+import { assertReleaseConfiguration, releaseDatabase } from './cloudflare-config.mjs'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync, constants } from 'node:sqlite'
@@ -23,6 +23,7 @@ export function resolveDatabase(config = cloudflareConfig) {
   if (
     assets?.notFoundHandling !== '404-page' ||
     !Array.isArray(assets.runWorkerFirst) ||
+    !assets.runWorkerFirst.includes('/api') ||
     !assets.runWorkerFirst.includes('/api/*') ||
     !hasSiteBindings(worker)
   ) {
@@ -91,6 +92,7 @@ export function checkMigrations(files = readdirSync(directory), read = readMigra
 }
 
 if (import.meta.main) {
+  assertReleaseConfiguration()
   resolveDatabase()
   console.log(`Verified production Worker configuration and ${checkMigrations()} migrations in memory.`)
 }

@@ -38,6 +38,9 @@ export function coverageForRun(args: string[]) {
   return thresholds && (fileSubset || nameSubset || projectSubset) ? sources : coverage
 }
 
+/** Site mocks must precede the general source alias. */
+export const sourceAlias = { '@': resolve(import.meta.dirname, '../src') }
+
 /** Keep local environment files out of every test project and report coverage consistently. */
 export const vitestBase = {
   envDir: false,
@@ -54,14 +57,6 @@ export const vitestBase = {
     },
   },
 } satisfies ViteUserConfig
-
-/** Keep component rendering and the JSX runtime on one React instance in Chrome. */
-export function reactBrowserVite(alias: Record<string, string>) {
-  return {
-    resolve: { alias, dedupe: ['react', 'react-dom'] },
-    oxc: { jsx: { runtime: 'automatic' as const } },
-  }
-}
 
 type ProjectOptions = Pick<UserWorkspaceConfig, 'resolve'> & {
   test?: Pick<NonNullable<UserWorkspaceConfig['test']>, 'setupFiles' | 'testTimeout' | 'css' | 'deps'>

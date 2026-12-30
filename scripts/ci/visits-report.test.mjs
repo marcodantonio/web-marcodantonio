@@ -10,7 +10,7 @@ import { reportVisits } from '../visits-report.mjs'
 const database = config.worker.env.DB.id
 const columns = [
   ['day', 'visitors', 'visits'],
-  ['came_from', 'country', 'device', 'lang', 'visits'],
+  ['came_from', 'country', 'device', 'language', 'visits'],
   ['seen', 'visits', 'seconds_each'],
   ['clicked', 'place', 'clicks', 'visits'],
 ]
@@ -116,7 +116,7 @@ test('prints titled tables in query order, retaining nulls and zeroes and markin
       { day: '2026-01-01', visitors: 0, visits: 0 },
     ],
     '\nWhere they come from',
-    [{ came_from: 'direct', country: null, device: 'phone', lang: 'it', visits: 3 }],
+    [{ came_from: 'direct', country: null, device: 'phone', language: 'it', visits: 3 }],
     '\nChapters seen',
     'Nothing yet',
     '\nButtons used',

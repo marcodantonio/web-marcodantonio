@@ -3,8 +3,6 @@
   "include": [".astro/types.d.ts", "src", "src/pages/.well-known/*.ts", "astro.config.ts"],
   "compilerOptions": {
     "types": [],
-    "jsx": "react-jsx",
-    "jsxImportSource": "react",
     "paths": {
       "@/*": ["./src/*"]
     },

@@ -2,29 +2,13 @@
 
 import process from 'node:process'
 import { runCf } from './cf-command.mjs'
-import { preflight } from './cloudflare-release.mjs'
-import * as bindings from './d1-bindings.mjs'
+import { preflightDatabase as configured, localDatabase, preflightFormat } from './d1-bindings.mjs'
 import { schemaQuery } from './d1-preflight-schema.mjs'
 import * as site from './d1-preflight-site.mjs'
 import { parseBookmark, parsePreflightArguments, query, readRemoteDatabaseId } from './d1-preflight-core.mjs'
 
 export { parseBookmark }
 export * from './d1-preflight-site.mjs'
-
-function configured(target, config) {
-  if (target === 'local' && 'localDatabase' in bindings) {
-    return bindings.localDatabase(config)
-  }
-
-  const targets = 'databaseTargets' in bindings ? bindings.databaseTargets(config) : bindings.targets
-  const database = preflight(targets, target)
-
-  if (target === 'production' && 'productionDatabase' in bindings && database.name !== bindings.productionDatabase) {
-    throw new Error('D1 production binding mismatch')
-  }
-
-  return database
-}
 
 /** @param {string[]} argv */
 export function parseArguments(argv) {
@@ -45,12 +29,16 @@ export function resolveConfiguredDatabase(options, config) {
 function inspect(options, migrationText) {
   const rows = query(options.databaseId, schemaQuery, ['type', 'name', 'sql'], options.local)
 
-  return site.inspectSchema(options, rows, migrationText)
+  const report = site.inspectSchema(options, rows, migrationText)
+  if (!['empty', 'aligned'].includes(report.classification)) {
+    throw new Error('D1 schema or migration history is incompatible')
+  }
+  return report
 }
 
 /** The local emulator may use a production binding ID, but must never read the remote database. */
 export function inspectLocalSchema() {
-  const database = 'localDatabase' in bindings ? configured('local') : configured('production')
+  const database = localDatabase()
 
   return inspect({ target: 'local', databaseId: database.id, local: true })
 }
@@ -69,7 +57,7 @@ export function buildPreflightArtifact(requested, migrationText) {
   const report = inspect({ target, databaseId: configuredDatabaseId, local }, migrationText)
 
   return {
-    format: bindings.preflightFormat,
+    format: preflightFormat,
     target,
     environment,
     database,
@@ -84,10 +72,6 @@ export function buildPreflightArtifact(requested, migrationText) {
 if (import.meta.main) {
   try {
     const artifact = buildPreflightArtifact(parseArguments(process.argv.slice(2)))
-
-    if ('assertAllowedClassification' in site) {
-      site.assertAllowedClassification(artifact)
-    }
 
     console.log(JSON.stringify(artifact))
   } catch (error) {

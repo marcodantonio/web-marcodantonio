@@ -44,10 +44,9 @@ test('worker and app compiler options inherit strict defaults', () => {
   }
 })
 
-test('ESLint checks all files with no warnings and reserves extra heap only for AirCheck', () => {
-  const { name, scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
-  const eslint =
-    name === 'aircheck-saas' ? 'node --max-old-space-size=8192 ./node_modules/eslint/bin/eslint.js' : 'eslint'
+test('ESLint checks all files with no warnings and a common heap limit', () => {
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
+  const eslint = 'node --max-old-space-size=8192 ./node_modules/eslint/bin/eslint.js'
   assert.equal(scripts['lint:code'], eslint + ' . --max-warnings 0')
 })
 
@@ -67,14 +66,7 @@ test('framework presets cover the relevant templates', async () => {
   const eslint = new ESLint()
   const { devDependencies } = JSON.parse(readFileSync('package.json', 'utf8'))
 
-  if (devDependencies['eslint-plugin-react']) {
-    const config = await eslint.calculateConfigForFile('src/component.tsx')
-    assert.equal(config.rules['react-hooks/rules-of-hooks'][0], 2)
-    assert.equal(config.rules['jsx-a11y/alt-text'][0], 2)
-  }
-
-  if (devDependencies['eslint-plugin-astro']) {
-    const config = await eslint.calculateConfigForFile('src/pages/index.astro')
-    assert.equal(config.rules['astro/jsx-a11y/alt-text'][0], 2)
-  }
+  assert.ok(devDependencies['eslint-plugin-astro'])
+  const config = await eslint.calculateConfigForFile('src/pages/[lang]/index.astro')
+  assert.equal(config.rules['astro/jsx-a11y/alt-text'][0], 2)
 })

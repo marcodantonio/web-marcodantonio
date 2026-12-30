@@ -61,3 +61,16 @@ test('recognizes HTML independently of casing and parameters, without matching o
   expect(isHtmlResponse(page('text/html-preview'))).toBe(false)
   expect(isHtmlResponse(new Response(null))).toBe(false)
 })
+
+test('localized HTML errors are private and excluded from search results', async () => {
+  const request = new Request('https://example.test/en/missing')
+  const response = await finalizeHttp(
+    { request, isPrerendered: false },
+    async () =>
+      new Response('missing', { status: 404, headers: { 'Content-Type': 'text/html', 'Cache-Control': 'public' } })
+  )
+
+  expect(response.headers.get('Content-Language')).toBe('en')
+  expect(response.headers.get('Cache-Control')).toBe('no-store')
+  expect(response.headers.get('X-Robots-Tag')).toBe('noindex')
+})

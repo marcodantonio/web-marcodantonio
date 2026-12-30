@@ -1,12 +1,9 @@
 ---
-import Missing from '@/islands/missing'
-import Document from '@/layouts/document.astro'
-import { getMissingHead } from '@/lib/seo'
+import { locale } from '../i18n/locales'
+import MissingPage from '@/features/errors/missing-page.astro'
 
 /** Generate the page at build time, including on the Worker target. */
 export const prerender = true
 ---
 
-<Document lang="it" {...getMissingHead('it')}>
-  <Missing client:load lang="it" />
-</Document>
+<MissingPage lang={locale.fallback} />

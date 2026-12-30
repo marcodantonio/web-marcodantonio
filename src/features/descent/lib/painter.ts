@@ -1,5 +1,5 @@
 import { CHAPTERS, PAINTS, PALETTES } from '@/features/stage/lib/palette'
-import type { Theme } from '@/lib/theme'
+import type { ExplicitTheme as Theme } from '@/lib/theme-preference'
 
 /** Ledges between the site and the sky, and screens between two of them. */
 const [LEDGES, GAP] = [20, 1.5]

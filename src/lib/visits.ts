@@ -1,39 +1,12 @@
+import { visitRequest } from './visit-request'
 import { enLabels } from '@/i18n/control-labels'
 import { visitLocale } from '@/lib/visit-labels'
-import { visitTransport, type VisitStartOptions } from '@/lib/visit-adapter'
+import type { VisitStartOptions } from '@/lib/visit-adapter'
 import { createVisitClient } from '@/lib/visit-tracking'
 import { stableName } from '@/lib/visit-batch'
 import { clickPlace, clickTarget, linkTarget, visitPage } from '../../worker/modules/visit-click.ts'
 
-const endpoint = '/api/visits'
-const { mode, credentials, redirect } = visitTransport
-
-function send({ body = null, keepalive = true, referrerPolicy = 'origin' }: RequestInit) {
-  return fetch(endpoint, {
-    method: 'POST',
-    body,
-    headers: { 'Content-Type': 'application/json' },
-    mode,
-    credentials,
-    redirect,
-    keepalive,
-    referrerPolicy,
-  })
-}
-
-function forgetVisits({ keepalive = true, referrerPolicy = 'origin' }: RequestInit) {
-  return fetch(endpoint, { method: 'DELETE', mode, credentials, redirect, keepalive, referrerPolicy })
-}
-
-function requestVisits(url: string, options: RequestInit) {
-  if (url !== endpoint || (options.method !== 'POST' && options.method !== 'DELETE')) {
-    throw new Error('Invalid visit request')
-  }
-
-  return options.method === 'POST' ? send(options) : forgetVisits(options)
-}
-
-const visits = createVisitClient(requestVisits, visitLocale)
+const visits = createVisitClient(visitRequest(), visitLocale)
 
 /** The chapter in the middle of the window, with the project that it shows. */
 function placeNow(): string {
@@ -93,5 +66,4 @@ export function startVisits({ language, onConsentLost }: VisitStartOptions = {})
 }
 
 /** Request removal after any in-flight sends have completed. */
-const forget = visits.forget
-export { forget as forgetVisits }
+export const forgetVisits = visits.forget

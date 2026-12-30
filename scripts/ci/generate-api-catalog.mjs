@@ -14,7 +14,7 @@ export function generateApiCatalog(entries, { requireOperationIds = false } = {}
     const ids = new Set()
 
     for (const [key, { operationId }] of routes) {
-      if (typeof operationId !== 'string' || !operationId.trim()) {
+      if (typeof operationId !== 'string' || !operationId.trim() || operationId !== operationId.trim()) {
         throw new Error('Missing catalog operationId on ' + key)
       }
 

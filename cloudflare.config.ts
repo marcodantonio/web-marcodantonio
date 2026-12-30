@@ -1,3 +1,4 @@
+import { workerDefaults } from './config/worker-defaults.ts'
 import process from 'node:process'
 import { bindings, defineConfig, exports, triggers } from 'cf/config'
 import { contactSender, hosts, siteEmail } from './src/site-identity.ts'
@@ -9,29 +10,19 @@ export default defineConfig({
   worker: {
     name: NAME,
     entrypoint: './worker/index.ts',
-    compatibilityDate: '2026-12-01',
-    compatibilityFlags: ['nodejs_compat', 'fetch_redirect_error'],
+    ...workerDefaults({ node: true, operationalLogs: false }),
     domains: hosts,
     triggers: [triggers.scheduled({ schedule: '17 3 * * *' })],
-    workersDev: false,
-    previewUrls: false,
-    observability: {
-      enabled: false,
-      redactQueryString: true,
-      logs: { enabled: false, invocationLogs: false, persist: false },
-      traces: { enabled: false, persist: false },
-    },
     assets: {
       notFoundHandling: '404-page',
       // The Worker chooses the language of the first page and answers the API. All the rest is static.
-      runWorkerFirst: ['/', '/api/*', '/cv/*'],
+      runWorkerFirst: ['/', '/api', '/api/*', '/cv/*'],
     },
     exports: { Crowd: exports.durableObject({ storage: 'sqlite' }) },
     env: {
       ...(process.env.DEV_INBOX_LAUNCH === '1' && {
         MAIL_INBOX_DEV: bindings.text('1'),
-        SMTP_RELAY_URL: bindings.text('http://127.0.0.1:8027/send-email'),
-        ...(process.env.RELAY_TOKEN && { SMTP_RELAY_TOKEN: bindings.text(process.env.RELAY_TOKEN) }),
+        ...(process.env.MAIL_INBOX_TOKEN && { MAIL_INBOX_TOKEN: bindings.text(process.env.MAIL_INBOX_TOKEN) }),
       }),
       ASSETS: bindings.assets(),
       // The chat.

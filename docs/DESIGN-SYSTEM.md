@@ -25,7 +25,7 @@ Each chapter has its own `--ground` and `--signal` in light and dark. The tokens
 
 ## Theme
 
-The header offers Auto, Light and Dark. Auto follows the system, also while the page is open. `src/lib/theme.ts` holds the script that sets the theme before the first paint.
+The header offers Auto, Light and Dark. Auto follows the system, also while the page is open. `public/theme.js` sets the theme before the first paint. `src/lib/theme-controls.ts` binds the controls and notifies the active scene.
 
 ## Type
 

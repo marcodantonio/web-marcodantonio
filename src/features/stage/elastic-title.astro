@@ -1,0 +1,17 @@
+---
+interface Props {
+  text: string
+  id: string
+}
+const { text, id } = Astro.props
+---
+
+<h2 id={id} data-part="title" aria-label={text}>
+  {text.split(' ').map((word) => (
+    <span data-part="word" aria-hidden="true">
+      {Array.from(word, (glyph) => (
+        <span data-part="glyph">{glyph}</span>
+      ))}
+    </span>
+  ))}
+</h2>

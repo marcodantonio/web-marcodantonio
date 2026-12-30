@@ -144,3 +144,10 @@ test('validates both supported versions without an output directory', async () =
     await assert.rejects(generateOpenApi(openapi, expanded, null))
   }
 })
+
+test('operation IDs cannot contain invisible padding', async () => {
+  const doc = specimen()
+  const operationId = ' readItem '
+  doc.paths['/api/items/{id}'].get.operationId = operationId
+  await assert.rejects(validateOpenApi(doc, [{ ...catalog[0], operationId }]), /operationId/u)
+})

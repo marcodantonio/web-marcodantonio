@@ -10,9 +10,9 @@ import {
 import { visitRows } from '../worker/modules/visit-context'
 import { visitSource } from '../worker/modules/visit-source'
 
-const rules = { languages: ['it', 'en'], languageKey: 'language' } as const
+const rules = { languages: ['it', 'en'] } as const
 const open = { kind: 'open', name: 'home' } as const
-const batch = { page: 'home', language: 'it', theme: 'dark', events: [open] }
+const batch = { page: 'home', language: 'it', theme: 'dark', source: '', events: [open] }
 
 test('checks language, theme and every event kind before projecting public fields', () => {
   for (const invalid of [
@@ -27,42 +27,23 @@ test('checks language, theme and every event kind before projecting public field
     expect(parseVisitData({ ...batch, ...invalid }, rules)).toBeUndefined()
   }
 
-  expect(parseVisitData({ ...batch, events: [{ ...open, extra: true }] }, rules)).toStrictEqual({
-    ...batch,
-    source: '',
-    events: [{ ...open, place: '', seconds: 0 }],
-  })
+  expect(parseVisitData({ ...batch, events: [{ ...open, extra: true }] }, rules)).toBeUndefined()
 })
 
-test('normalizes either language key without bypassing validation of the configured field', () => {
-  const legacy = { page: 'home', lang: 'en', theme: 'dark', events: [open] }
-  const portfolio = { ...rules, languageKey: 'lang' } as const
-  expect(parseVisitData(legacy, rules)).toStrictEqual(parseVisitData({ ...batch, language: 'en' }, rules))
-  expect(parseVisitData(batch, portfolio)).toStrictEqual(parseVisitData(batch, rules))
-  expect(parseVisitData({ ...batch, lang: 'en' }, rules)?.language).toBe('it')
-  expect(parseVisitData({ ...legacy, language: null }, rules)).toBeUndefined()
-  expect(parseVisitData({ ...batch, lang: '' }, portfolio)).toBeUndefined()
-  expect(parseVisitData({ ...legacy, lang: 'fr' }, rules)).toBeUndefined()
-  expect(parseVisitData({ ...batch, language: 'fr' }, portfolio)).toBeUndefined()
+test('accepts only the canonical language and explicit palette', () => {
+  const { language, ...fields } = batch
+  expect(parseVisitData({ ...fields, lang: language }, rules)).toBeUndefined()
+  expect(parseVisitData({ ...batch, lang: language }, rules)).toBeUndefined()
+  expect(parseVisitData({ ...batch, theme: undefined }, rules)).toBeUndefined()
+  expect(parseVisitData(batch, rules)?.language).toBe(language)
+  const event = { kind: 'click', name: 'home', place: 'x'.repeat(81) }
+  expect(parseVisitData({ ...batch, events: [event] }, { ...rules, maxPlace: 80 })).toBeUndefined()
 })
 
-test('applies the selected language key, theme policy and site place limit', () => {
-  const portfolio = { ...rules, languageKey: 'lang', defaultLight: true, maxPlace: 80 } as const
-  const click = { kind: 'click', name: 'link', place: 'a'.repeat(80) }
-  const input = { ...batch, lang: 'en', theme: 'system', events: [click] }
-
-  expect(parseVisitData({ ...batch, language: undefined }, portfolio)).toBeUndefined()
-  expect(parseVisitData(input, portfolio)).toMatchObject({ language: 'en', theme: 'light' })
-  expect(parseVisitData({ ...input, theme: 'dark' }, portfolio)?.theme).toBe('dark')
-  expect(parseVisitData({ ...input, events: [{ ...click, place: click.place + 'a' }] }, portfolio)).toBeUndefined()
-})
-
-test('uses the click origin for page matching and keeps the optional navigation click bounded', () => {
-  const events = visitEventsForSend([open], batch.page, 'previous')
+test('does not infer clicks on page open and rejects events from other pages', () => {
+  expect(visitEventsForSend([open], batch.page)).toStrictEqual([open])
   const click = { kind: 'click', name: 'home', place: 'previous' }
-  expect(events).toStrictEqual([open, click])
-  expect(visitEventsForSend([open], batch.page, 'a'.repeat(maxVisitText + 1))).toStrictEqual([open])
-
+  const events = [open, click]
   const match = { ...rules, matchPage: true }
   expect(parseVisitData({ ...batch, events }, match)).toBeUndefined()
   const outgoing = { ...click, name: 'next', place: 'home' }
@@ -72,7 +53,8 @@ test('uses the click origin for page matching and keeps the optional navigation 
 test('checks the same raw duration on send and receive before rounding for storage', () => {
   const view = { kind: 'view', name: 'home', seconds: maxVisitSeconds - 0.25 } as const
   const events = visitEventsForSend([view], batch.page)
-  expect(events).toStrictEqual([view])
+  expect(events).toStrictEqual([{ ...view, seconds: maxVisitSeconds }])
+  expect(parseVisitData({ ...batch, events: [view] }, rules)).toBeUndefined()
   expect(parseVisitData({ ...batch, events }, rules)?.events[0]?.seconds).toBe(maxVisitSeconds)
 
   const invalid = [open, { ...view, seconds: maxVisitSeconds + 0.25 }]
@@ -101,12 +83,12 @@ test('rejects malformed or oversized input before the site can normalize it', ()
 })
 
 test('projects labels using the normalized page and matches views against that page', () => {
-  const view = { kind: 'view', name: 'home', seconds: 1.5 }
-  const input = { ...batch, page: '/it/', events: [open, view, { kind: 'click', name: 'next', place: 'home' }] }
+  const view = { kind: 'view', name: 'home', seconds: 2 }
+  const input = { ...batch, page: '/it', events: [open, view, { kind: 'click', name: 'next', place: 'home' }] }
   const result = parseVisitData(input, {
     ...rules,
     matchPage: true,
-    page: (page) => (page === '/it/' ? 'home' : 'other'),
+    page: (page) => (page === '/it' ? 'home' : 'other'),
     open: (_name, page) => page,
     view: (name) => name,
     click: (name, page) => page + '/' + name,
@@ -160,20 +142,16 @@ test('projects only the metadata of each event kind onto the wire', () => {
     { kind: 'view', name: 'home', seconds: 3 },
     { kind: 'click', name: 'gallery', place: 'home' },
   ])
-  expect(visitEventsForSend([open], 'home', 'previous')).toStrictEqual([
-    open,
-    { kind: 'click', name: 'home', place: 'previous' },
-  ])
 })
 
-test('projects either input language into the same bounded D1 rows for one visit', () => {
-  const event = { kind: 'view', name: 'home', seconds: 2.6, text: 'private' }
-  const events = [{ ...open, seconds: 9 }, event, { kind: 'click', name: 'next', place: 'home' }]
+test('projects the canonical language into the same bounded D1 rows for one visit', () => {
+  const event = { kind: 'view', name: 'home', seconds: 3 }
+  const events = [open, event, { kind: 'click', name: 'next', place: 'home' }]
   const identity = { visitor: 'visitor', visit: 'session' }
   const labels = { country: 'IT', device: 'phone' }
 
-  for (const key of ['language', 'lang']) {
-    const input = { [key]: 'it', theme: 'dark', page: 'home', source: 'a@b.test', events }
+  {
+    const input = { language: 'it', theme: 'dark', page: 'home', source: 'a@b.test', events }
     const parsed = parseVisitData(input, rules)
 
     if (!parsed) {
@@ -192,4 +170,26 @@ test('projects either input language into the same bounded D1 rows for one visit
     const pageRows = visitRows(parsed, identity, labels, 'page').rows
     expect(pageRows[2]?.slice(1)).toStrictEqual(['visitor', 'session', 'click', 'next', 0, ...suffix])
   }
+})
+
+test('rounds observed time at the client and rejects incomplete or unlisted events at the Worker', () => {
+  const view = { kind: 'view', name: 'home', seconds: 1.6 } as const
+  const click = { kind: 'click', name: 'play' } as const
+  const restricted = { ...rules, pages: ['home'], clickTargets: ['play'] }
+  const read = (event: unknown) => parseVisitData({ ...batch, events: [event] }, restricted)
+  expect(visitEventsForSend([view], 'home')).toEqual([{ ...view, seconds: 2 }])
+  expect(visitEventsForSend([click], 'home')).toBeUndefined()
+  expect(visitEventsForSend([{ kind: 'view', name: 'home' }], 'home')).toBeUndefined()
+  expect(visitEventsForSend([{ ...view, seconds: 0.1 }], 'home')).toBeUndefined()
+  expect(parseVisitData({ ...batch, page: '' }, restricted)).toBeUndefined()
+  expect(parseVisitData({ ...batch, page: 'away' }, restricted)).toBeUndefined()
+  for (const event of [
+    view,
+    click,
+    { ...open, name: 'away' },
+    { ...click, place: 'away' },
+    { ...click, place: 'home', name: 'secret' },
+  ])
+    expect(read(event)).toBeUndefined()
+  expect(read({ ...click, place: 'home' })?.events[0]).toMatchObject(click)
 })

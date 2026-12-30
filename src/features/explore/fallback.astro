@@ -1,0 +1,25 @@
+---
+import { getImage } from 'astro:assets'
+import mapSource from '@/assets/map.webp'
+interface Props {
+  alt: string
+}
+// Keep the full-size WebP intact. Only the smaller versions need encoding.
+const mapUrl = '/explore/map.webp'
+const { srcSet } = await getImage({
+  src: mapSource,
+  widths: [400, 640, 960, 1200].filter((width) => width < mapSource.width),
+  format: 'webp',
+})
+const map = {
+  src: mapUrl,
+  width: mapSource.width,
+  height: mapSource.height,
+  srcset: [srcSet.attribute, `${mapUrl} ${mapSource.width}w`].filter(Boolean).join(', '),
+  sizes: '(max-width: 899px) and (orientation: portrait) 100vw, calc(100vw - 22rem - clamp(20px, 5vw, 88px))',
+}
+---
+
+<template data-map>
+  <img {...map} alt={Astro.props.alt} decoding="async" />
+</template>

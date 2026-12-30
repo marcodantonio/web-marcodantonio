@@ -32,3 +32,8 @@ export function isInputList<T>(value: unknown, maxItems: number, valid: (item: u
 
   return true
 }
+
+/** Reject blank input without altering the original value. */
+export function hasText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}

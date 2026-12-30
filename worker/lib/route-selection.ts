@@ -7,14 +7,12 @@ export type RoutePolicy = {
 
 type Registration = { method?: string; segments: readonly string[]; middleware?: boolean }
 
-export type RouteSource<T> =
-  | { kind: 'exact'; routes: Record<string, Record<string, T>> }
-  | {
-      kind: 'first' | 'ordered'
-      routes: readonly (T & Registration)[]
-      separators: 'preserve' | 'collapse'
-      literals: 'decoded' | 'raw'
-    }
+export type RouteSource<T> = {
+  kind: 'ordered'
+  routes: readonly (T & Registration)[]
+  separators: 'preserve'
+  literals: 'decoded'
+}
 
 type Match<T> = { route: T; params: Map<string, string> | null }
 type Failure = { status: 404 } | { status: 405; allow: string }
@@ -29,16 +27,8 @@ export type RouteResolution<T> = {
   failure: Failure | null
 }
 
-/** Preserve Fetch inputs and the two local request conventions used by the router classes. */
-export function normalizeRouteInput(input: Request | URL | string, relative: 'rooted' | 'local') {
-  if (input instanceof Request) {
-    return input
-  }
-
-  if (relative === 'rooted') {
-    return typeof input === 'string' && input.startsWith('/') ? new URL('http://localhost' + input).href : input
-  }
-
+export function normalizeRouteInput(input: Request | URL | string) {
+  if (typeof input !== 'string') return input
   const value = String(input)
 
   if (/^https?:\/\//iu.test(value)) {
@@ -175,10 +165,6 @@ export function routeSelector(
   return accepts
 }
 
-function own<T>(table: Record<string, T>, key: string) {
-  return Object.hasOwn(table, key) ? table[key] : undefined
-}
-
 /** Advertise concrete methods once, including HEAD when GET covers it. */
 export function routeAllow(methods: readonly string[], policy: RoutePolicy) {
   const allowed = new Set<string>()
@@ -216,30 +202,7 @@ export function resolveRoute<T>(
   const chain: Match<T>[] = []
   let endpoint: Match<T> | undefined
 
-  if (source.kind === 'exact') {
-    url.pathname = routingPath(url.pathname)
-    const methods = own(source.routes, url.pathname)
-    const verbs = methods && Object.keys(methods)
-    const { method, target } = selectMethod(verbs ?? [], request.method, policy.head)
-    const route = methods && own(methods, target)
-
-    if (route !== undefined) {
-      endpoint = { route, params: new Map() }
-      chain.push(endpoint)
-    }
-
-    return {
-      url,
-      pathname: url.pathname,
-      method,
-      chain,
-      endpoint,
-      allowed: verbs,
-      failure: endpoint ? null : miss(policy, verbs),
-    }
-  }
-
-  const pathname = source.literals === 'decoded' ? routingPath(url.pathname) : url.pathname
+  const pathname = routingPath(url.pathname)
   const path = routeSegments(pathname, source.separators)
   const raw = pathname === url.pathname ? path : routeSegments(url.pathname, source.separators)
   const accepts = routeSelector(source.routes, request.method, path, policy.head)
@@ -254,10 +217,6 @@ export function resolveRoute<T>(
 
     if (!route.middleware && route.method) {
       endpoint ??= match
-
-      if (source.kind === 'first') {
-        break
-      }
     }
   }
 

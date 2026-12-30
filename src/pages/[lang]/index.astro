@@ -1,0 +1,16 @@
+---
+import { languagePaths } from '@/i18n/language-paths'
+import Portfolio from '@/components/portfolio.astro'
+import Document from '@/layouts/document.astro'
+import { getHomeHead } from '@/lib/seo'
+
+/** Generate the page at build time, including on the Worker target. */
+export const prerender = true
+export const getStaticPaths = languagePaths
+type Props = ReturnType<typeof languagePaths>[number]['props']
+const { language: lang } = Astro.props
+---
+
+<Document {lang} {...getHomeHead(lang)}>
+  <Portfolio page="home" {lang} />
+</Document>

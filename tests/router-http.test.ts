@@ -54,14 +54,17 @@ test('an unavailable API handler returns the compact service error even on HEAD'
     expect(failed?.headers.get('Cache-Control')).toBe('no-store')
     expect(failed?.headers.get('X-Content-Type-Options')).toBe('nosniff')
     expect(await failed?.json()).toStrictEqual({
-      error: 'failed',
       code: 'failed',
       message: expect.stringMatching(/\S/u),
     })
     const head = await call('/api/scores', 'HEAD')
     expect(head?.status).toBe(503)
     expect(head?.body).toBeNull()
-    expect(log).toHaveBeenCalledWith('API request', 'failed')
+    expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
+      level: 'error',
+      message: 'API request',
+      category: 'failed',
+    })
   } finally {
     log.mockRestore()
   }

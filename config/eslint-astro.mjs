@@ -2,7 +2,13 @@ import { typedProject } from './eslint-base.mjs'
 import astro from 'eslint-plugin-astro'
 
 /** Check Astro templates for syntax and accessibility issues. */
-export const astroRecommended = [astro.configs.recommended, astro.configs['flat/jsx-a11y-recommended']]
+export const astroRecommended = [
+  astro.configs.recommended,
+  { files: ['src/**/*.ts'], settings: { 'import-x/core-modules': ['astro:i18n'] } },
+  astro.configs['flat/jsx-a11y-recommended'],
+  { files: ['src/content.config.ts'], settings: { 'import-x/core-modules': ['astro:content'] } },
+  { files: ['src/middleware.ts'], settings: { 'import-x/core-modules': ['astro:middleware'] } },
+]
 
 /** Astro sites with separate Worker, unit and browser projects. */
 export function astroProjects(sourceFiles) {

@@ -33,7 +33,7 @@ export const sharedModules = [
   'worker/lib/input-validation.ts',
   'worker/lib/json-input.ts',
   'worker/lib/rate-limit-decision.ts',
-  'worker/lib/rate-limit.ts',
+  'worker/lib/rate-limit-http.ts',
   'worker/lib/route-path.ts',
   'worker/lib/safe-log.ts',
   'worker/lib/turnstile-request.ts',

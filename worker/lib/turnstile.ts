@@ -1,7 +1,7 @@
 import { normalizeTurnstileToken } from '../../src/lib/turnstile-token'
 import { hosts } from './hosts'
-import { siteverifyRequest } from './turnstile-request'
-import { matchesTurnstile, turnstileHostname } from './turnstile-verification'
+import { verifyTurnstile as verifyProof } from './turnstile-transport'
+import { turnstileHostname } from './turnstile-verification'
 
 /** Public Cloudflare test secret: it accepts the tokens of the test site key. Development only. */
 const TEST_SECRET = '1x0000000000000000000000000000000AA'
@@ -28,26 +28,5 @@ export async function verifyTurnstile(
     return false
   }
 
-  try {
-    const { url, init } = siteverifyRequest(secret, token, 'json')
-    const res = await fetch(url, {
-      ...init,
-      redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
-    })
-
-    if (!res.ok) {
-      return false
-    }
-
-    const data: unknown = await res.json()
-
-    if (testing && typeof data === 'object' && data && (!('action' in data) || data.action === 'test')) {
-      return 'success' in data && data.success === true
-    }
-
-    return matchesTurnstile(data, hostname, action)
-  } catch {
-    return false
-  }
+  return verifyProof(secret, token, hostname, action, testing).catch(() => false)
 }

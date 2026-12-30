@@ -1,7 +1,7 @@
 {
-  "include": "tests/**/*.{test,spec}.{ts,tsx}",
+  "include": "tests/**/*.{test,spec}.ts",
   "coverage": {
-    "include": ["src/**/*.{ts,tsx}", "worker/**/*.ts", "public/**/*.js"],
+    "include": ["src/**/*.ts", "worker/**/*.ts", "public/**/*.js"],
     "thresholds": {
       "statements": 63,
       "branches": 62,
@@ -18,7 +18,7 @@
   "suites": [
     {
       "label": "chrome",
-      "pattern": "tests/**/*.browser.test.{ts,tsx}",
+      "pattern": "tests/**/*.browser.test.ts",
       "project": "chrome",
       "worker": false
     },
@@ -30,7 +30,7 @@
     },
     {
       "label": "node",
-      "pattern": "tests/**/*.{test,spec}.{ts,tsx}",
+      "pattern": "tests/**/*.{test,spec}.ts",
       "project": "node",
       "worker": false
     }

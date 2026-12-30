@@ -9,7 +9,6 @@ function visits() {
   const stop = startSiteVisits({
     page: () => 'home',
     placeNow: () => 'gallery',
-    languageKey: 'language',
     language: () => 'it',
     theme: () => 'dark',
     nameOf: (target) => (target.closest('button') ? 'details' : null),

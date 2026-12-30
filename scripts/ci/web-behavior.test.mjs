@@ -41,8 +41,8 @@ test('anonymous visits respect consent, theme, the batch limit and the public wi
   const click = { kind: 'click', name: 'more', place: 'home', internal: 'private' }
   const events = visitEventsForSend([click], 'home')
   assert.deepEqual(events, [{ kind: 'click', name: 'more', place: 'home' }])
-  const rules = { languages: ['it', 'en'], languageKey: 'lang', matchPage: true }
-  const batch = { lang: 'en', page: 'home', theme, events }
+  const rules = { languages: ['it', 'en'], matchPage: true }
+  const batch = { source: '', language: 'en', page: 'home', theme, events }
   const parsed = parseVisitData(batch, rules)
   assert.equal(parsed?.theme, 'dark')
   assert.equal(parsed?.language, 'en')

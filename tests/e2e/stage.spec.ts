@@ -1,6 +1,6 @@
 import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
-import { dictionary } from '../../src/i18n'
+import { getTranslations } from '../../src/i18n'
 import { homePath } from '../../src/lib/locale'
 import { expect, test } from './fixture'
 
@@ -42,7 +42,7 @@ for (const lang of ['it', 'en'] as const) {
       const matches = await document.fonts.load(font, word)
 
       return family.includes('Anybody') && matches.length === 1 && document.fonts.check(font, word)
-    }, dictionary[lang].stage.word)
+    }, getTranslations(lang).stage.word)
 
     expect(ready).toBe(true)
   })

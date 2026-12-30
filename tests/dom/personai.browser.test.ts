@@ -1,21 +1,14 @@
-import { createElement } from 'react'
-import { flushSync } from 'react-dom'
-import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
-import Ask from '../../src/features/home/ask'
+import { bindAsk } from '../../src/features/home/ask'
 import { PULSE_EVENT, stageSignal } from '../../src/features/stage/lib/signal'
-import { dictionary, type Lang } from '../../src/i18n'
+import { loadLanguage, getTranslations, type Lang } from '../../src/i18n'
+
+await Promise.all([loadLanguage('en'), loadLanguage('it')])
 
 const chat = vi.hoisted(() => ({ lang: 'en' as Lang, getToken: vi.fn<() => Promise<string>>() }))
 
-vi.mock('@/contexts/language-context', () => ({ useLanguage: () => ({ lang: chat.lang, t: dictionary[chat.lang] }) }))
-vi.mock('@/contexts/theme-context', () => ({ useTheme: () => ({ theme: 'light' }) }))
 vi.mock('@/lib/turnstile', () => ({ createTurnstile: () => ({ mount: () => undefined, getToken: chat.getToken }) }))
-vi.mock('@/features/stage/elastic-title', () => ({
-  default: ({ id, text }: { id: string; text: string }) => createElement('h2', { id }, text),
-}))
-
 const request = vi.fn<typeof fetch>()
 let dispose: (() => void) | undefined
 
@@ -24,17 +17,30 @@ function openChat(lang: Lang) {
   vi.stubGlobal('fetch', request)
   const target = document.createElement('main')
   document.body.append(target)
-  const root = createRoot(target)
+  const life = new AbortController()
+  const { ask } = getTranslations(lang)
+  const transcript = document.createElement('div')
+  transcript.setAttribute('role', 'log')
+  transcript.setAttribute('aria-live', 'polite')
+  const prompts = document.createElement('ul')
+  const first = document.createElement('button')
+  first.textContent = ask.chips[0]!
+  prompts.append(first)
+  const form = document.createElement('form')
+  const input = document.createElement('input')
+  input.setAttribute('aria-label', ask.placeholder)
+  const submit = document.createElement('button')
+  submit.type = 'submit'
+  form.append(input, submit)
+  target.append(transcript, prompts, form)
+  bindAsk(target, () => lang, life.signal)
   const pulse = vi.fn()
   window.addEventListener(PULSE_EVENT, pulse)
   dispose = () => {
     window.removeEventListener(PULSE_EVENT, pulse)
-    root.unmount()
+    life.abort()
     target.remove()
   }
-
-  flushSync(() => root.render(createElement(Ask)))
-  const { ask } = dictionary[lang]
 
   const [prompt] = ask.chips
 
@@ -69,8 +75,9 @@ it('keeps a second draft while the stage waits and renders the answer as text', 
   expect(request).toHaveBeenCalledOnce()
   expect(request).toHaveBeenCalledWith('/api/personai', {
     method: 'POST',
+    signal: expect.any(AbortSignal),
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question: dictionary.en.ask.chips[0], lang: 'en', turnstileToken: 'first' }),
+    body: JSON.stringify({ question: getTranslations('en').ask.chips[0], lang: 'en', turnstileToken: 'first' }),
   })
   expect(pulse).toHaveBeenCalledOnce()
   expect(log.getAttribute('aria-live')).toBe('polite')
@@ -96,10 +103,10 @@ it('blocks unverified questions and obtains a fresh token for each retry in Ital
     .mockResolvedValueOnce('retry')
     .mockResolvedValueOnce('next')
   request
-    .mockResolvedValueOnce(Response.json({ error: 'limit' }, { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ code: 'rate_limited', message: 'Wait' }, { status: 429 }))
     .mockRejectedValueOnce(new TypeError())
   const { prompt, log, question, submit } = openChat('it')
-  const { errors } = dictionary.it
+  const { errors } = getTranslations('it')
   await prompt.click()
   await vi.waitFor(() => expect(log.lastElementChild?.textContent).toBe(errors.security))
   expect(request).not.toHaveBeenCalled()
@@ -123,12 +130,12 @@ it('blocks unverified questions and obtains a fresh token for each retry in Ital
 })
 
 it.each([
-  { error: 'Wait', code: 'limit' },
-  { success: false, error: { code: 'limit', message: 'Wait' } },
+  { code: 'rate_limited', message: 'Wait' },
+  { code: 'rate_limited', message: 'Wait', requestId: 'sample' },
 ])('translates structured refusals using the local error code', async (body) => {
   chat.getToken.mockResolvedValueOnce('token')
   request.mockResolvedValueOnce(Response.json(body, { status: 429 }))
   const { prompt, log } = openChat('it')
   await prompt.click()
-  await vi.waitFor(() => expect(log.lastElementChild?.textContent).toBe(dictionary.it.errors.limit))
+  await vi.waitFor(() => expect(log.lastElementChild?.textContent).toBe(getTranslations('it').errors.limit))
 })

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { disposeInstances } from './dispose-instances'
 import type { Puffs } from '@/features/explore/lib/puffs'
 import type { Scene } from '@/features/explore/lib/scene'
 import { CELL, type World } from '@/features/explore/lib/world'
@@ -149,10 +150,6 @@ export function createDance({ world, scene, puffs, onEnd }: DanceOptions) {
       play(seconds, x, z)
       draw(seconds, time)
     },
-    dispose() {
-      geometry.dispose()
-      material.dispose()
-      mesh.dispose()
-    },
+    dispose: () => disposeInstances(mesh),
   }
 }

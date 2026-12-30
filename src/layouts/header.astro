@@ -1,0 +1,86 @@
+---
+import Icon from '@/components/ui/icon.astro'
+import ThemeIcon from '@/components/theme-icon.astro'
+import { getTranslations, type Lang } from '@/i18n'
+import { LANGS, SECTIONS, THEMES } from '@/lib/header-options'
+import { homePath } from '@/lib/locale'
+interface Props {
+  lang: Lang
+  map: boolean
+}
+const { lang, map } = Astro.props
+const t = getTranslations(lang)
+const home = homePath(lang)
+---
+
+<header data-part="site-header">
+  <a data-part="skip" href="#content">
+    {t.controls.skip}
+  </a>
+  <a href={`${home}#home`} data-part="mark" aria-label="MD, Marco D'Antonio, home">
+    MD
+  </a>
+  {map ? (
+    <a href={home + '#contact'} data-part="back">
+      <Icon name="ArrowUp" />
+      <span>{t.explore.up}</span>
+    </a>
+  ) : (
+    <nav aria-label={t.controls.sections}>
+      {SECTIONS.map((id) => (
+        <a href={`${home}#${id}`}>{t.nav[id]}</a>
+      ))}
+    </nav>
+  )}
+  <fieldset data-part="switch">
+    <legend>{t.controls.language}</legend>
+    {LANGS.map(({ id, name }) => (
+      <button
+        type="button"
+        lang={id}
+        aria-label={id.toUpperCase() + ', ' + name}
+        aria-pressed={lang === id ? 'true' : 'false'}
+      >
+        {lang === id && <i aria-hidden="true"></i>}
+        <span>{id.toUpperCase()}</span>
+      </button>
+    ))}
+  </fieldset>
+  <fieldset data-part="switch">
+    <legend>{t.controls.theme}</legend>
+    {THEMES.map((id) => (
+      <button
+        type="button"
+        data-preference={id}
+        aria-label={t.controls.themes[id]}
+        title={t.controls.themes[id]}
+        aria-pressed={id === 'system' ? 'true' : 'false'}
+      >
+        {id === 'system' && <i aria-hidden="true"></i>}
+        <ThemeIcon theme={id} />
+      </button>
+    ))}
+  </fieldset>
+  {!map && (
+    <button type="button" data-part="menu-open" popovertarget="menu" aria-label={t.controls.menu}>
+      <Icon name="Menu" aria-hidden="true" />
+    </button>
+  )}
+  <nav id="menu" data-part="menu" popover="auto" aria-label={t.controls.sections} data-lenis-prevent>
+    <button type="button" popovertarget="menu" popovertargetaction="hide" aria-label={t.controls.close}>
+      <Icon name="X" aria-hidden="true" />
+    </button>
+    <ul>
+      {SECTIONS.map((id) => (
+        <li>
+          <a href={`${home}#${id}`}>{t.nav[id]}</a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+</header>
+
+<script>
+  import { installNavigation } from '@/lib/document-navigation'
+  installNavigation()
+</script>

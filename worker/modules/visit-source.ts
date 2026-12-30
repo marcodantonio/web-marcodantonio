@@ -1,4 +1,4 @@
-/** Channels with an optional year. Refresh the SQL with node scripts/ci/visit-source.test.mjs --write. */
+/** Channels with an optional year. Refresh the SQL with npm run stats:generate. */
 export const channels: ReadonlySet<string> = new Set(
   `app blog campaign cv email launch newsletter portfolio qr referral search social
   bing facebook github google instagram linkedin reddit telegram tiktok twitter whatsapp x youtube`.split(/\s+/u)

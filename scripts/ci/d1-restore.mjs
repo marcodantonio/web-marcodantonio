@@ -166,7 +166,7 @@ export function loadMigrationBaseline(db) {
 }
 
 /**
- * Confine the export to a fresh in-memory connection, including legacy smoke checks.
+ * Inspect each export in an isolated in-memory connection.
  * @template T
  * @param {string} file
  * @param {(db: DatabaseSync) => T} inspect

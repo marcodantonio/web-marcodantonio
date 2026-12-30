@@ -1,3 +1,4 @@
+import { edgeAddress } from './edge-address'
 import { isAllowedOrigin, requestOrigin } from './http-security'
 import { hosts } from './hosts'
 import { decideRateWindow, rateLimitKey, rateWindowRetryAfter } from './rate-limit-decision'
@@ -75,21 +76,9 @@ export function isTrustedOrigin(origin: string | null, requestHost?: string | nu
   }
 }
 
-/** Prefer a client address when available. */
+// Requests without edge metadata share one bounded bucket.
 export function getClientFingerprint(headersLike: HeadersLike): string {
-  const ip =
-    headersLike.get('cf-connecting-ip')?.trim() ||
-    headersLike.get('x-real-ip')?.trim() ||
-    headersLike.get('x-forwarded-for')?.split(',')[0]?.trim()
-
-  if (ip) {
-    return ip
-  }
-
-  const ua = headersLike.get('user-agent')?.trim() || 'unknown-agent'
-  const origin = getRequestOrigin(headersLike) || 'unknown-origin'
-
-  return `${origin}|${ua}`
+  return edgeAddress((name) => headersLike.get(name)) ?? 'anonymous'
 }
 
 /** Count attempts within this isolate and report the time until reset. */

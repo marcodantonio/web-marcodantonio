@@ -16,7 +16,7 @@ export const itLabels = {
     close: 'Chiudi il menu',
     language: 'Lingua',
     theme: 'Tema',
-    themes: { auto: 'Auto', light: 'Chiaro', dark: 'Scuro' },
+    themes: { system: 'Auto', light: 'Chiaro', dark: 'Scuro' },
   },
   ask: {
     chips: ['Raccontami di Marco', 'Quali competenze ha?', 'Quali progetti ha fatto?', 'È disponibile?'] satisfies [
@@ -81,7 +81,7 @@ export const enLabels: typeof itLabels = {
     close: 'Close the menu',
     language: 'Language',
     theme: 'Theme',
-    themes: { auto: 'Auto', light: 'Light', dark: 'Dark' },
+    themes: { system: 'Auto', light: 'Light', dark: 'Dark' },
   },
   ask: {
     chips: ['Tell me about Marco', 'What are his skills?', 'Recent projects?', 'Is he available?'],

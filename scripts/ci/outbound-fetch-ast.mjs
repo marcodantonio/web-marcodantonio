@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import process from 'node:process'
 import ts from 'typescript'
@@ -270,7 +270,9 @@ export function createAudit(file, source, approved, advice, inboxPort) {
           seen.has(id) ||
           !(key === 'worker/modules/mail-contract.ts:capture'
             ? approvedLocalInbox(call, resolve, inboxPort)
-            : approved({ file, key, call, owner, resolve, embedded: tree.fileName !== file }))
+            : key === 'src/lib/browser-refresh.ts:requestRefresh'
+              ? approvedRefresh(call)
+              : approved({ file, key, call, owner, resolve, embedded: tree.fileName !== file }))
         ) {
           report(offset + node.getStart())
         } else {
@@ -289,6 +291,23 @@ export function createAudit(file, source, approved, advice, inboxPort) {
   }
 
   return { scan, report, issues }
+}
+
+/**
+ * Anchor the inventory to the checkout, including when invoked from another directory.
+ * @param {(file: string, source: string) => string[]} check
+ * @param {string[]} [required]
+ */
+export function auditWorkspace(check, required = []) {
+  const root = join(import.meta.dirname, '../..')
+
+  for (const file of required) {
+    if (!existsSync(join(root, file))) {
+      throw new Error('Missing outbound asset: ' + file)
+    }
+  }
+
+  runAudit(root, check, 'Verified browser and Worker fetch transports.')
 }
 
 /** @param {string} root @param {(file: string, source: string) => string[]} check @param {string} success */
@@ -335,40 +354,43 @@ const inboxSite = 'worker/lib/inbox-site.ts'
 /** @param {string} source @param {number} port */
 function approvedInboxSite(source, port) {
   const tree = ts.createSourceFile(inboxSite, source, ts.ScriptTarget.Latest, true)
-  let found = false
+  const remaining = new Set(['inboxTitle', 'inboxUrl'])
 
   for (const statement of tree.statements) {
-    if (!ts.isVariableStatement(statement)) {
+    if (
+      !ts.isVariableStatement(statement) ||
+      !(statement.declarationList.flags & ts.NodeFlags.Const) ||
+      !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+    ) {
       return false
     }
 
     for (const item of statement.declarationList.declarations) {
-      if (!ts.isIdentifier(item.name) || !item.initializer || !ts.isStringLiteral(item.initializer)) {
+      if (
+        !ts.isIdentifier(item.name) ||
+        !remaining.delete(item.name.text) ||
+        !item.initializer ||
+        !ts.isStringLiteral(item.initializer)
+      ) {
         return false
       }
 
-      if (item.name.text === 'inboxUrl') {
-        if (
-          found ||
-          !(statement.declarationList.flags & ts.NodeFlags.Const) ||
-          !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) ||
-          item.initializer.text !== `http://127.0.0.1:${port}/send-email`
-        ) {
-          return false
-        }
+      const value = item.initializer.text
 
-        found = true
+      if (item.name.text === 'inboxUrl' ? value !== `http://127.0.0.1:${port}/send-email` : !value.trim()) {
+        return false
       }
     }
   }
 
-  return found
+  return remaining.size === 0
 }
 
 /** @param {ts.CallExpression} call @param {Resolve} resolve @param {number} port */
 function approvedLocalInbox(call, resolve, port) {
   const [target, init] = call.arguments
   const options = optionsOf(init)
+  const signal = options?.get('signal')
 
   return (
     ts.isIdentifier(call.expression) &&
@@ -378,8 +400,29 @@ function approvedLocalInbox(call, resolve, port) {
     options.has('headers') &&
     literal(options.get('method')) === 'POST' &&
     literal(options.get('redirect')) === 'manual' &&
-    syntax(options.get('signal')) === 'AbortSignal.timeout(10000)' &&
+    signal &&
+    ts.isCallExpression(signal) &&
+    syntax(signal) === 'AbortSignal.timeout(receiptTimeoutMs)' &&
+    syntax(initializer(signal.arguments[0], resolve)) === '10000' &&
     syntax(options.get('body')) === 'JSON.stringify(letter)' &&
     approvedInboxSite(readFileSync(join(import.meta.dirname, '../..', inboxSite), 'utf8'), port)
+  )
+}
+
+/** @param {ts.CallExpression} call */
+function approvedRefresh(call) {
+  const [target, init] = call.arguments
+  const options = optionsOf(init)
+  return (
+    ts.isIdentifier(call.expression) &&
+    call.arguments.length === 2 &&
+    literal(target) === '/api/auth/refresh' &&
+    options?.size === 6 &&
+    literal(options.get('method')) === 'POST' &&
+    literal(options.get('credentials')) === 'same-origin' &&
+    literal(options.get('mode')) === 'same-origin' &&
+    literal(options.get('redirect')) === 'error' &&
+    syntax(options.get('headers')) === "{ 'X-CSRF-Token': csrf }" &&
+    syntax(options.get('signal')) === 'AbortSignal.timeout(10000)'
   )
 }

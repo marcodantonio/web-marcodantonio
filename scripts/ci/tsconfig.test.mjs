@@ -29,6 +29,7 @@ test('the application and Worker share bundler and JSON resolution without shari
   const worker = project('tsconfig.worker.json')
   assert.equal(worker.extends, './tsconfig.base.json')
   assert.equal(worker.compilerOptions.target, 'ESNext')
+  assert.deepEqual(worker.compilerOptions.paths, app.compilerOptions.paths)
   assert.ok(worker.compilerOptions.types.includes('./.cloudflare/types/index.d.ts'))
   assert.ok(worker.include.includes('worker'))
   assert.ok(worker.include.includes('config/*.ts'))
@@ -36,19 +37,30 @@ test('the application and Worker share bundler and JSON resolution without shari
 
   if (name === 'web') {
     assert.equal(worker.compilerOptions.erasableSyntaxOnly, true)
-  } else {
-    assert.equal(app.compilerOptions.jsx, 'react-jsx')
-    assert.equal(app.compilerOptions.jsxImportSource, 'react')
-    assert.deepEqual(app.compilerOptions.paths, { '@/*': ['./src/*'] })
   }
+
+  assert.equal(app.compilerOptions.jsx, undefined)
+  assert.equal(app.compilerOptions.jsxImportSource, undefined)
+  assert.deepEqual(app.compilerOptions.paths, { '@/*': ['./src/*'] })
 })
 
 test('browser and Worker test projects retain their separate source sets', () => {
   const unit = project('tsconfig.test.json')
   const browser = project('tsconfig.e2e.json')
+  assert.equal(browser.extends, './tsconfig.base.json')
+  assert.deepEqual(browser.compilerOptions.lib, ['ESNext', 'DOM', 'DOM.Iterable'])
+  assert.equal(browser.compilerOptions.noUncheckedIndexedAccess, undefined)
+  assert.equal(browser.compilerOptions.exactOptionalPropertyTypes, undefined)
   assert.equal(unit.extends, './tsconfig.worker.json')
   assert.ok(unit.include.includes('tests/**/*.ts'))
-  assert.ok(unit.include.includes('tests/**/*.tsx'))
+  assert.equal(
+    unit.include.some((glob) => glob.endsWith('.tsx')),
+    false
+  )
+  assert.equal(
+    browser.include.some((glob) => glob.endsWith('.tsx')),
+    false
+  )
   assert.ok(unit.exclude.includes('tests/e2e/**'))
   assert.ok(browser.include.some((path) => path.includes('tests/e2e')))
   assert.ok(browser.include.includes('playwright.config.ts'))
@@ -56,7 +68,6 @@ test('browser and Worker test projects retain their separate source sets', () =>
   if (name === 'web' || name === 'portfolio') {
     assert.ok(unit.exclude.includes('tests/dom/**'))
     assert.ok(browser.include.includes('tests/dom'))
-    assert.equal(browser.compilerOptions.noUncheckedIndexedAccess, undefined)
   }
 
   if (name === 'aircheck-saas') {

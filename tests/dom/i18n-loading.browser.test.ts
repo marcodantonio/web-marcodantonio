@@ -4,7 +4,8 @@ import { resources } from '../../src/i18n/resources'
 it('loads the other language only on demand and keeps the selected copy and document intact', async () => {
   const english = vi.spyOn(resources, 'en')
   const previous = document.documentElement.lang
-  const island = document.body.appendChild(document.createElement('astro-island'))
+  const container = document.body.appendChild(document.createElement('div'))
+  container.dataset.scene = 'home'
   document.documentElement.lang = 'IT-CH'
 
   try {
@@ -27,7 +28,7 @@ it('loads the other language only on demand and keeps the selected copy and docu
     expect(document.documentElement.lang).toBe('IT-CH')
   } finally {
     english.mockRestore()
-    island.remove()
+    container.remove()
     document.documentElement.lang = previous
   }
 })

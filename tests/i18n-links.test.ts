@@ -3,15 +3,15 @@ import { localizedPages, switchedPath } from '../src/lib/locale'
 
 test('uses the generated paths in both directions, including after navigating to the map', () => {
   const relative = vi.fn((code: string, slug = '') => {
-    const prefix = code === 'it' ? '' : '/en'
+    const prefix = '/' + code
 
     return slug ? `${prefix}/${slug}` : prefix || '/'
   })
   const pages = localizedPages(relative)
   expect(pages).toEqual([
-    { it: '/', en: '/en' },
-    { it: '/esplora', en: '/en/explore' },
-    { it: '/privacy', en: '/en/privacy' },
+    { it: '/it', en: '/en' },
+    { it: '/it/explore', en: '/en/explore' },
+    { it: '/it/privacy', en: '/en/privacy' },
   ])
   expect(relative).toHaveBeenCalledTimes(6)
 

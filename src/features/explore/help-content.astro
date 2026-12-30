@@ -1,0 +1,22 @@
+---
+import { getTranslations, type Lang } from '@/i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { keys, touch, goals } = getTranslations(Astro.props.lang).explore.help
+---
+
+<dl data-part="map-commands">
+  {keys.map(([key, action]) => (
+    <div>
+      <dt>
+        <kbd>{key}</kbd>
+      </dt>
+      <dd>{action}</dd>
+    </div>
+  ))}
+</dl>
+<p data-for="touch">{touch}</p>
+<p>{goals}</p>

@@ -1,3 +1,4 @@
+import { matchesErrorLog } from './diagnostic'
 import { expect, test, vi } from 'vitest'
 import { healthCheck } from '../worker/lib/health'
 import { logFailure, sanitizeLogMessage } from '../worker/lib/safe-log'
@@ -21,7 +22,9 @@ test('diagnostics keep fixed labels and strip sensitive text', () => {
   try {
     logFailure('API request', 'server_error')
     logFailure('contact: delivery failed')
-    expect(output.mock.calls).toEqual([['API request', 'server_error'], ['contact: delivery failed']])
+    expect(output.mock.calls).toHaveLength(2)
+    expect(matchesErrorLog(output.mock.calls[0]!, 'API request', 'server_error')).toBe(true)
+    expect(matchesErrorLog(output.mock.calls[1]!, 'contact: delivery failed')).toBe(true)
   } finally {
     output.mockRestore()
   }

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { disposeInstances } from './dispose-instances'
 import type { Scene } from '@/features/explore/lib/scene'
 
 const MOST = 760
@@ -79,10 +80,6 @@ export function createPuffs(scene: Scene, still: boolean) {
       })
       mesh.instanceMatrix.needsUpdate = true
     },
-    dispose() {
-      geometry.dispose()
-      material.dispose()
-      mesh.dispose()
-    },
+    dispose: () => disposeInstances(mesh),
   }
 }

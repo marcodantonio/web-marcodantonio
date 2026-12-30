@@ -8,7 +8,7 @@ CREATE TABLE events (
   place TEXT NOT NULL,
   seconds INTEGER NOT NULL,
   page TEXT NOT NULL,
-  lang TEXT NOT NULL,
+  language TEXT NOT NULL,
   theme TEXT NOT NULL,
   device TEXT NOT NULL,
   country TEXT NOT NULL,

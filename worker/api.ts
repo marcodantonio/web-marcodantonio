@@ -1,17 +1,17 @@
-import { homePath, LANG_COOKIE, preferredLang } from '@/lib/locale'
+import { edgeAddress } from './lib/edge-address'
+import { localizedHome } from './lib/home-language'
 import { CROWD_PATH } from '@/features/explore/lib/steps'
 import { sendContact } from './modules/contact'
 import { varyByCredentials } from './lib/cache-public'
 import { cvCache, preventStorage } from './lib/cache-policy'
 import { healthCheck } from './lib/health'
-import { failure, json, secureResponse } from './lib/http-response'
-import { createRouter, type Handler } from './lib/native-router'
+import { apiNotFound, failure, json, secureResponse } from './lib/http-response'
+import { NativeRouter, type MiddlewareHandler } from './lib/native-router'
 import { isApiPath } from './lib/route-path'
 import { routePolicy } from './lib/route-policy'
 import { routingPath } from './lib/route-selection'
 import { logFailure } from './lib/safe-log'
-import { bindingFailure } from './lib/rate-limit'
-import { readCookie } from './lib/cookies'
+import { bindingFailure } from './lib/rate-limit-http'
 import { joinCrowd } from './modules/crowd'
 import { sendCv } from './modules/cv'
 import { askPersonAI } from './modules/personai'
@@ -20,39 +20,32 @@ import { forgetVisitor, saveVisits } from './modules/visits'
 
 export { Crowd } from './modules/crowd'
 
-const ROUTES: Record<string, Record<string, Handler>> = {
-  '/api/health': { GET: () => json(healthCheck()) },
-  '/api/contact': { POST: sendContact },
-  '/api/personai': { POST: askPersonAI },
-  '/api/scores': { GET: readScores, POST: saveScore },
-  '/api/visits': { POST: saveVisits, DELETE: forgetVisitor },
-  '/cv/it': { GET: () => sendCv('it') },
-  '/cv/en': { GET: () => sendCv('en') },
-  [CROWD_PATH]: { GET: joinCrowd },
-}
-
-/** The first page is Italian. A visitor who prefers English goes to the English one. */
-function chooseHome(headers: Headers, search: string): Response | null {
-  const lang = preferredLang(readCookie(headers, LANG_COOKIE), headers.get('accept-language'))
-
-  return lang === 'it' ? null : new Response(null, { status: 307, headers: { Location: homePath(lang) + search } })
+function siteGuard(cache?: ReturnType<typeof cvCache>): MiddlewareHandler {
+  return async ({ req, env, url, method, matched }, next) => {
+    const { pathname } = url
+    if (pathname === '/') return localizedHome(req.raw)
+    if (!matched || pathname === '/api/health') return next()
+    const address = edgeAddress((name) => req.header(name)) ?? 'anonymous'
+    const key = method + ':' + pathname + ':' + address
+    return (await bindingFailure(env.PUBLIC_RATE_LIMIT, key)) ?? (await cache?.match()) ?? next()
+  }
 }
 
 function createDispatch(cache?: ReturnType<typeof cvCache>) {
-  return createRouter(ROUTES, {
+  const routes = new NativeRouter<Env>()
+    .use('*', siteGuard(cache))
+    .get('/api/health', () => json(healthCheck()))
+    .post('/api/contact', sendContact)
+    .post('/api/personai', askPersonAI)
+    .get('/api/scores', readScores)
+    .post('/api/scores', saveScore)
+    .post('/api/visits', saveVisits)
+    .delete('/api/visits', forgetVisitor)
+    .get('/cv/it', () => sendCv('it'))
+    .get('/cv/en', () => sendCv('en'))
+    .get(CROWD_PATH, joinCrowd)
+  return routes.handler({
     ...routePolicy,
-    beforeMatch: (request, _env, url) => (url.pathname === '/' ? chooseHome(request.headers, url.search) : undefined),
-    async beforeHandler(request, env, { pathname }, method) {
-      if (pathname === '/api/health') {
-        return undefined
-      }
-
-      // Only registered methods consume quota. Implicit HEAD shares the GET budget.
-      const address = request.headers.get('cf-connecting-ip')?.trim() || 'anonymous'
-      const key = `${method}:${pathname}:${address}`
-
-      return (await bindingFailure(env.PUBLIC_RATE_LIMIT, key)) ?? cache?.match()
-    },
     onHandlerError(error, { pathname }) {
       // Only the service-backed API routes share the compact availability error.
       if (!isApiPath(pathname) || pathname === '/api/health') {
@@ -77,8 +70,7 @@ export async function answer(
   const cache = cvCache(request, context)
   const handle = cache ? createDispatch(cache) : dispatch
   const response =
-    (await handle(request, env)) ??
-    (isApiPath(routingPath(new URL(request.url).pathname)) ? failure('not_found', 404) : null)
+    (await handle(request, env)) ?? (isApiPath(routingPath(new URL(request.url).pathname)) ? apiNotFound() : null)
 
   if (!response || response.status === 101) {
     return response

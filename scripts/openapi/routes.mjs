@@ -1,3 +1,4 @@
+import { registrations } from './native-registrations.mjs'
 import assert from 'node:assert/strict'
 import ts from 'typescript'
 import { CROWD_PATH } from '../../src/features/explore/lib/steps.ts'
@@ -8,10 +9,7 @@ function routePath(name, file) {
     return name.text
   }
 
-  assert.ok(
-    ts.isComputedPropertyName(name) && ts.isIdentifier(name.expression) && name.expression.text === 'CROWD_PATH',
-    'Dynamic Worker path'
-  )
+  assert.ok(ts.isIdentifier(name) && name.text === 'CROWD_PATH', 'Dynamic Worker path')
   const imported = file.statements.some((node) => {
     if (!ts.isImportDeclaration(node) || node.moduleSpecifier.text !== '@/features/explore/lib/steps') {
       return false
@@ -30,36 +28,40 @@ function routePath(name, file) {
   return CROWD_PATH
 }
 
-/** Read the explicit method table, including the upgrade handshake. HEAD fallback is implicit. */
+/** Read the route chain before evaluating the public discovery subset. */
 export function readWorkerRoutes(source) {
-  const file = ts.createSourceFile('worker/api.ts', source, ts.ScriptTarget.Latest)
-  const tables = file.statements
-    .filter(ts.isVariableStatement)
-    .filter((node) => node.declarationList.flags & ts.NodeFlags.Const)
-    .flatMap((node) => [...node.declarationList.declarations])
-    .filter(({ name }) => ts.isIdentifier(name) && name.text === 'ROUTES')
-  const table = tables[0]?.initializer
-  assert.ok(tables.length === 1 && table && ts.isObjectLiteralExpression(table), 'Expected one Worker route table')
-  const paths = new Set()
+  const file = ts.createSourceFile('api.ts', source, ts.ScriptTarget.Latest, true)
+  assert.equal(file.parseDiagnostics.length, 0, 'Invalid Worker source')
+  const factories = file.statements.filter(
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'createDispatch'
+  )
+  assert.equal(factories.length, 1, 'Expected one dispatch factory')
+  const statements = factories[0].body?.statements
+  assert.ok(statements?.length === 2, 'Unexpected Worker dispatch')
+  const [declaration, result] = statements
+  assert.ok(
+    ts.isVariableStatement(declaration) &&
+      declaration.declarationList.flags & ts.NodeFlags.Const &&
+      declaration.declarationList.declarations.length === 1,
+    'Expected a constant router'
+  )
+  const variable = declaration.declarationList.declarations[0]
+  assert.ok(
+    variable.name.getText() === 'routes' &&
+      variable.initializer &&
+      ts.isReturnStatement(result) &&
+      result.expression &&
+      ts.isCallExpression(result.expression) &&
+      result.expression.expression.getText() === 'routes.handler',
+    'Inactive Worker registrations'
+  )
+  const routes = registrations(variable.initializer, {
+    guard: 'siteGuard(cache)',
+    resolvePath: (node) => routePath(node, file),
+  })
   const entries = []
-
-  for (const entry of table.properties) {
-    assert.ok(ts.isPropertyAssignment(entry), 'Dynamic Worker registration')
-    const path = routePath(entry.name, file)
-    assert.ok(!paths.has(path), 'Duplicate Worker path ' + path)
-    paths.add(path)
-    const methods = entry.initializer
-    assert.ok(ts.isObjectLiteralExpression(methods) && methods.properties.length, 'Expected a method table for ' + path)
-
-    for (const item of methods.properties) {
-      assert.ok(
-        ts.isPropertyAssignment(item) && (ts.isIdentifier(item.name) || ts.isStringLiteralLike(item.name)),
-        'Dynamic Worker method'
-      )
-      assert.equal(item.name.text, item.name.text.toUpperCase(), 'Worker method must be uppercase')
-      entries.push({ method: item.name.text.toLowerCase(), path })
-    }
+  for (const [path, methods] of routes) {
+    for (const method of methods.keys()) entries.push({ method: method.toLowerCase(), path })
   }
-
   return indexApiCatalog(entries)
 }

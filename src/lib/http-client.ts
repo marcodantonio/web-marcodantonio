@@ -1,48 +1,12 @@
 import { isInputObject } from './input-validation.ts'
 
-type HttpError = { code?: string; message?: string; compact?: true }
+type HttpError = { code: string; message: string }
 
-/** Decode public fields only. An explicit code takes precedence over a legacy string diagnostic. */
 export function decodeHttpError(payload: unknown): HttpError | null {
-  if (!isInputObject(payload)) {
-    return null
-  }
-
-  const publicCode = payload['code']
-  const publicMessage = payload['message']
-
-  if (typeof publicCode === 'string' && publicCode.trim() && typeof publicMessage === 'string') {
-    return { code: publicCode.trim(), message: publicMessage }
-  }
-
-  const error = payload['error']
-  const nested = isInputObject(error)
-  const fields = nested ? error : payload
-  const code = Object.hasOwn(fields, 'code') ? fields['code'] : undefined
-  const message = nested ? fields['message'] : error
-
-  if (
-    nested &&
-    ((code !== undefined && typeof code !== 'string') || (message !== undefined && typeof message !== 'string'))
-  ) {
-    return null
-  }
-
-  if (!nested && !Object.hasOwn(payload, 'code') && typeof error === 'string' && /^[a-z][a-z0-9_]*$/u.test(error)) {
-    return { code: error, compact: true }
-  }
-
-  const result: HttpError = {}
-
-  if (typeof code === 'string' && code.trim()) {
-    result.code = code.trim()
-  }
-
-  if (typeof message === 'string') {
-    result.message = message
-  }
-
-  return result.code !== undefined || result.message !== undefined ? result : null
+  if (!isInputObject(payload)) return null
+  const { code, message } = payload
+  if (typeof code !== 'string' || !code.trim() || typeof message !== 'string') return null
+  return { code: code.trim(), message }
 }
 
 /** Read the body once, leaving the choice of a local fallback to the endpoint. */

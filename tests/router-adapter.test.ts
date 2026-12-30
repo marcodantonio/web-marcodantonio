@@ -1,5 +1,6 @@
+import { NativeRouter as ContractRouter } from '../worker/lib/native-router-adapter'
 import { expect, test } from 'vitest'
-import { createRouter } from '../worker/lib/native-router.ts'
+import { createRouter } from './fetch-router.fixture.ts'
 
 const policies = [
   { head: 'explicit', methodMismatch: 'not-found' },
@@ -123,4 +124,34 @@ test.each(policies)('only endpoint errors enter the $head router error policy', 
   expect(await response?.text()).toBe('unavailable')
   await expect(dispatch(request('/api/items/a%2Fb?block'), {})).rejects.toBe(guard)
   expect(events).toEqual(['/api/items/a%2Fb'])
+})
+
+test('dispatches every explicit verb with scoped parameters and rejects malformed escapes', async () => {
+  const router = new ContractRouter<object>()
+  const seen: string[] = []
+  router.use('/api/:id', (c, next) => {
+    seen.push(c.params.get('id') ?? '')
+    return next()
+  })
+  for (const method of ['put', 'patch', 'post', 'delete', 'options', 'get', 'head'] as const) {
+    router[method]('/api/:id', () => new Response(null, { status: 202 }))
+  }
+  router.all('/catch', () => new Response(null, { status: 203 }))
+  router.get('/failure', () => {
+    throw new Error('handler failure')
+  })
+  const run = router.handler({
+    head: 'implicit',
+    methodMismatch: 'method-not-allowed',
+    onHandlerError: () => new Response(null, { status: 503 }),
+  })
+  const call = (path: string, method = 'GET') => run(new Request('https://example.test' + path, { method }), {})
+  for (const method of ['PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS', 'GET', 'HEAD']) {
+    expect((await call('/api/id', method))?.status).toBe(202)
+  }
+  expect(seen).toEqual(Array(7).fill('id'))
+  expect((await call('/api/%FF'))?.status).toBe(400)
+  expect((await call('/catch'))?.status).toBe(203)
+  expect((await call('/failure'))?.status).toBe(503)
+  await expect(router.handler()(new Request('https://example.test/failure'), {})).rejects.toThrow('handler failure')
 })

@@ -1,7 +1,7 @@
 import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
 import { CROWD_PATH } from '../../src/features/explore/lib/steps'
-import { dictionary, type Lang } from '../../src/i18n'
+import { getTranslations, type Lang } from '../../src/i18n'
 import { explorePath, homePath, missingPath, privacyPath } from '../../src/lib/locale'
 import { expect, readSidewaysScroll, test } from './fixture'
 
@@ -44,7 +44,7 @@ async function audit(page: Page) {
 
 async function openForm(page: Page, lang: Lang, chapter: 'contact' | 'ask') {
   await visit(page, homePath(lang), lang)
-  const { controls, nav } = dictionary[lang]
+  const { controls, nav } = getTranslations(lang)
   const header = page.getByRole('banner')
 
   if (test.info().project.name === 'phone') {
@@ -61,7 +61,7 @@ async function openForm(page: Page, lang: Lang, chapter: 'contact' | 'ask') {
 }
 
 async function fillContact(page: Page, lang: Lang) {
-  const { contact } = dictionary[lang]
+  const { contact } = getTranslations(lang)
   await openForm(page, lang, 'contact')
   const email = page.getByRole('textbox', { name: contact.email, exact: true })
   const message = page.getByRole('textbox', { name: contact.message, exact: true })
@@ -80,7 +80,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.use({ colorScheme, contextOptions: { reducedMotion: 'reduce' } })
 
     for (const lang of ['it', 'en'] as const) {
-      const t = dictionary[lang]
+      const t = getTranslations(lang)
 
       test(`${lang} home`, async ({ page }) => {
         await visit(page, homePath(lang), lang)

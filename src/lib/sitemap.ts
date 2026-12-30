@@ -6,6 +6,22 @@ export type SitemapEntry = {
   priority?: string
 }
 
+export function withDefaultAlternate<T extends Record<string, string>>(links: T, primary: keyof T & string) {
+  const target = links[primary]
+  if (!target) throw new Error('Missing default locale URL')
+  return { ...links, 'x-default': target }
+}
+
+// x-default is a link relation, never an additional page.
+export function sitemapLanguages(
+  alternates: Readonly<Record<string, string>>,
+  metadata: Omit<SitemapEntry, 'loc' | 'alternates'> = {}
+): SitemapEntry[] {
+  return Object.entries(alternates)
+    .filter(([code]) => code !== 'x-default')
+    .map(([, loc]) => ({ ...metadata, loc, alternates }))
+}
+
 function escapeXml(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 }

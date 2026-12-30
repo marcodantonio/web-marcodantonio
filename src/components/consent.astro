@@ -1,0 +1,47 @@
+---
+import type { Lang, Copy } from '@/i18n'
+import { CONSENT_PANEL } from '@/components/consent-id'
+import { privacyPath } from '@/lib/locale'
+interface Props {
+  lang: Lang
+  t: Copy
+  prefetch?: 'tap' | undefined
+}
+const { lang, t, prefetch } = Astro.props
+const COOKIE = [' ccccc  ', 'cddddc  ', 'cdxdddcc', 'cddddxdc', 'cdddxddc', 'cxdddddc', 'ccddxdcc', ' cccccc ']
+const COLORS: Record<string, string> = { c: '#b86f2c', d: '#e9a655', x: '#4a2412' }
+---
+
+<aside id={CONSENT_PANEL} popover="manual" data-part="consent" aria-labelledby="consent-title">
+  <span aria-hidden="true">cookie 0.98</span>
+  <div>
+    <svg viewBox="0 0 8 8" aria-hidden="true">
+      {COOKIE.flatMap((row, y) =>
+        Array.from(
+          row,
+          (mark, x) =>
+            COLORS[mark] && <rect x={x + 0.04} y={y + 0.04} width="0.92" height="0.92" rx="0.14" fill={COLORS[mark]} />
+        )
+      )}
+    </svg>
+    <h2 id="consent-title">{t.consent.title}</h2>
+  </div>
+  <p>
+    {t.consent.text} <span data-choice-status data-yes={t.consent.now.yes} data-no={t.consent.now.no}></span>{' '}
+    <a data-astro-prefetch={prefetch} href={privacyPath(lang)}>
+      {t.privacy.title}
+    </a>
+  </p>
+  <menu>
+    <li>
+      <button type="button" data-part="action" value="no">
+        {t.consent.no}
+      </button>
+    </li>
+    <li>
+      <button type="button" data-part="action" value="yes">
+        {t.consent.yes}
+      </button>
+    </li>
+  </menu>
+</aside>

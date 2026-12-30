@@ -1,11 +1,11 @@
 /** The contact chapter is rendered by Astro before the existing island mounts. */
-import { dictionary } from '../../src/i18n'
+import { getTranslations } from '../../src/i18n'
 import { expect, test } from './fixture'
 
 test.use({ javaScriptEnabled: false, reducedMotion: 'reduce' })
 
 test('native contact fields keep their labels, submission names and focus without hydration', async ({ page }) => {
-  const { contact } = dictionary.it
+  const { contact } = getTranslations('it')
   await page.goto('/')
   const form = page.getByRole('form', { name: `${contact.title} ${contact.titleEm}` })
   const email = form.getByRole('textbox', { name: contact.email })

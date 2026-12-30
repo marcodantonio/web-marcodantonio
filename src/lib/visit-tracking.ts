@@ -240,7 +240,6 @@ function runClock(
 type VisitRequest = (url: string, options: RequestInit) => Promise<Response>
 type SiteVisits = VisitAdapter & {
   request: VisitRequest
-  languageKey: 'language' | 'lang'
   languages?: readonly string[]
 }
 
@@ -267,7 +266,7 @@ export function startSiteVisits(site: SiteVisits) {
       const first = events[0]
       const opening = first?.kind === 'open'
       const page = opening ? first.name : site.page()
-      const batch = visitEventsForSend(events, page, opening ? site.previousPage?.() : undefined)
+      const batch = visitEventsForSend(events, page)
 
       if (!batch) {
         return
@@ -279,8 +278,6 @@ export function startSiteVisits(site: SiteVisits) {
         if (refused || !eligible()) {
           return
         }
-
-        site.onDispatch?.(events)
 
         const response = await site.request(endpoint, {
           ...visitTransport,
@@ -307,14 +304,28 @@ export function forgetSiteVisits(request: VisitRequest) {
 }
 
 /** Bind both methods to the same site transport and language contract. */
-export function createVisitClient(
-  request: VisitRequest,
-  { languageKey, languages }: { languageKey: SiteVisits['languageKey']; languages: readonly string[] }
-) {
+export function createVisitClient(request: VisitRequest, { languages }: { languages: readonly string[] }) {
+  let stopCurrent: (() => void) | undefined
+
   return {
     start(site: VisitAdapter) {
-      return startSiteVisits({ ...site, request, languageKey, languages })
+      stopCurrent?.()
+      const stop = startSiteVisits({ ...site, request, languages })
+      const dispose = () => {
+        if (stopCurrent === dispose) {
+          stopCurrent = undefined
+          stop()
+        }
+      }
+
+      stopCurrent = dispose
+
+      return dispose
     },
-    forget: () => forgetSiteVisits(request),
+    forget() {
+      stopCurrent?.()
+
+      return forgetSiteVisits(request)
+    },
   }
 }

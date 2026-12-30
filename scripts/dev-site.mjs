@@ -17,7 +17,7 @@ export async function configureDevelopment() {
   // Resolve and migrate the local binding in a process without mailbox credentials.
   const env = { ...process.env }
   delete env.DEV_INBOX_LAUNCH
-  delete env.RELAY_TOKEN
+  delete env.MAIL_INBOX_TOKEN
   execFileSync(process.execPath, ['scripts/cf.mjs'], { env, stdio: 'inherit' })
 
   return {}

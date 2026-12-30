@@ -1,0 +1,87 @@
+---
+import { getTranslations, type Lang } from '@/i18n'
+import { TEXT_SIDE } from '@/features/stage/lib/palette'
+import ElasticTitle from '@/features/stage/elastic-title.astro'
+import Icon from '@/components/ui/icon.astro'
+import { nativeField } from '@/components/ui/native-field'
+import { nativeButton } from '@/components/ui/native-button'
+import { contactEmailLimit, contactMessageLimit } from '@/lib/contact-form'
+interface Props {
+  lang: Lang
+}
+const { ask, contact } = getTranslations(Astro.props.lang)
+---
+
+<section data-chapter="ask" id="ask" aria-labelledby="ask-title">
+  <div data-part="sheet" data-side={TEXT_SIDE.ask}>
+    <ElasticTitle id="ask-title" text={ask.title} />
+    <p data-part="copy" data-size="large">
+      {ask.sub}
+    </p>
+    <div data-part="log" role="log" aria-live="polite" data-lenis-prevent></div>
+    <ul data-part="prompts">
+      {ask.chips.map((chip) => (
+        <li>
+          <button type="button">{chip}</button>
+        </li>
+      ))}
+    </ul>
+    <form data-part="ask-form" method="post" action="/api/personai">
+      <input
+        name="question"
+        aria-label={ask.placeholder}
+        placeholder={ask.placeholder}
+        maxlength="500"
+        autocomplete="off"
+      />
+      <button type="submit" disabled aria-label={ask.send}>
+        <Icon name="ArrowUp" />
+      </button>
+    </form>
+  </div>
+</section>
+<section data-chapter="contact" id="contact" aria-labelledby="contact-title">
+  <div data-part="sheet" data-side={TEXT_SIDE.contact}>
+    <ElasticTitle id="contact-title" text={contact.title + ' ' + contact.titleEm} />
+    <p data-part="copy" data-size="large">
+      {contact.sub}
+    </p>
+    <form
+      method="post"
+      action="/api/contact"
+      enctype="multipart/form-data"
+      data-part="contact-form"
+      aria-busy="false"
+      aria-labelledby="contact-title"
+    >
+      <label {...nativeField.label} for="contact-email">
+        {contact.email}
+      </label>
+      <input
+        {...nativeField.input}
+        id="contact-email"
+        name="senderEmail"
+        type="email"
+        required
+        maxlength={contactEmailLimit}
+        autocomplete="email"
+      />
+      <label {...nativeField.label} for="contact-message">
+        {contact.message}
+      </label>
+      <textarea
+        {...nativeField.textarea}
+        id="contact-message"
+        name="message"
+        required
+        maxlength={contactMessageLimit}
+        rows="4"
+      ></textarea>
+      <button {...nativeButton({ type: 'submit' })} data-part="action">
+        {contact.send}
+        <Icon name="ArrowRight" />
+      </button>
+    </form>
+    <slot />
+  </div>
+</section>

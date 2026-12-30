@@ -7,7 +7,8 @@ export function visitLabels(values, group) {
     throw new Error('Invalid visit group')
   }
 
-  const allowed = group === 'channels' || group === 'fixedSources' ? /^[a-z0-9._/-]+$/u : /^[a-zA-Z0-9._/: #'-]+$/u
+  const allowed =
+    group === 'channels' || group === 'fixedSources' ? /^[a-z0-9._/-]+$/u : /^[a-zA-Z0-9._/: #'?!,()+&-]+$/u
   const items = [...values].map((value, index) => {
     if (typeof value !== 'string' || !allowed.test(value)) {
       throw new Error('Invalid public visit label')
@@ -25,7 +26,7 @@ export function visitLabels(values, group) {
   return group ? `/* ${group} */${items.join(',')}\n    ` : items.join(',')
 }
 
-function sources(from, { language, languages }) {
+function sources(from, { languages }) {
   return `SELECT CASE
     WHEN label = '' THEN 'direct'
     WHEN instr(label, char(0)) > 0 THEN 'other'
@@ -33,23 +34,23 @@ function sources(from, { language, languages }) {
     WHEN CASE WHEN substr(label, -5) GLOB '[-_]20[0-9][0-9]' THEN substr(label, 1, length(label) - 5)
               ELSE label END IN (${visitLabels(channels, 'channels')}) THEN label
     ELSE 'other'
-  END AS came_from, country, device, ${language}, count(DISTINCT visit) AS visits
+  END AS came_from, country, device, language, count(DISTINCT visit) AS visits
 FROM (
   SELECT lower(trim(source)) AS label,
     CASE WHEN country IN ('', 'T1') OR (instr(country, char(0)) = 0 AND country GLOB '[A-Z][A-Z]')
       THEN country ELSE 'other' END AS country,
     CASE WHEN device IN ('desktop', 'phone', 'tablet') THEN device ELSE 'other' END AS device,
-    CASE WHEN ${language} IN (${visitLabels(languages)}) THEN ${language} ELSE 'other' END AS ${language}, visit
+    CASE WHEN language IN (${visitLabels(languages)}) THEN language ELSE 'other' END AS language, visit
   ${from} AND kind = 'open'
 )
-GROUP BY came_from, country, device, ${language} ORDER BY visits DESC LIMIT 20`
+GROUP BY came_from, country, device, language ORDER BY visits DESC LIMIT 20`
 }
 
 /** The CLI and standalone SQL share the same four read-only projections. */
 export function buildVisitReport(dimensions) {
-  const { table, language, siteSections } = dimensions
+  const { table, siteSections } = dimensions
 
-  if (!['events', 'visit_events'].includes(table) || !['lang', 'language'].includes(language)) {
+  if (Object.hasOwn(dimensions, 'language') || !['events', 'visit_events'].includes(table)) {
     throw new Error('Invalid visit report schema')
   }
 
@@ -59,6 +60,28 @@ export function buildVisitReport(dimensions) {
 
   const from = `FROM ${table} WHERE at > (unixepoch() - 2592000) * 1000`
 
+  const sections = siteSections(from, dimensions)
+  const projections = [
+    ['seen,visits,seconds_each', 'section,visits,opens,seconds_each'],
+    ['clicked,place,clicks,visits', 'destination,section,clicks,visits'],
+  ]
+
+  if (
+    !Array.isArray(sections) ||
+    sections.length !== projections.length ||
+    !projections.every((allowed, index) => {
+      const columns = sections[index]?.columns
+
+      return (
+        Array.isArray(columns) &&
+        columns.every((column) => typeof column === 'string' && !column.includes(',')) &&
+        allowed.includes(columns.join(','))
+      )
+    })
+  ) {
+    throw new Error('Invalid visit projections')
+  }
+
   return [
     {
       title: 'Visits per day',
@@ -67,10 +90,10 @@ export function buildVisitReport(dimensions) {
     },
     {
       title: 'Where they come from',
-      columns: ['came_from', 'country', 'device', language, 'visits'],
+      columns: ['came_from', 'country', 'device', 'language', 'visits'],
       sql: sources(from, dimensions),
     },
-    ...siteSections(from, dimensions),
+    ...sections,
   ]
 }
 

@@ -14,7 +14,7 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 
 ## Architecture summary
 
-- **One-page** single-scroll site. Chapters are stacked in `src/components/site-content.tsx`.
+- **One-page** single-scroll site. Chapters are stacked in `src/features/home/home.astro`.
 - **No multi-page routes** — `/about`, `/projects`, `/experience`, `/contact` do not exist.
 - **Worker routes** in `worker/api.ts` include chat, contact, scores, health and visits. Contact uses Cloudflare's `EMAIL` binding. [Visit statistics](./docs/STATISTICS.md) require consent before writing events to D1.
 - **i18n**: `src/i18n/` is the source of truth for all visible text (IT + EN).
@@ -24,7 +24,7 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 
 | File | Purpose |
 |---|---|
-| `src/components/site-content.tsx` | One-page layout: order of all chapters |
+| `src/features/home/home.astro` | One-page layout: order of all chapters |
 | `src/layouts/document.astro` | Document of every page: fonts, styles and pre-paint theme script |
 | `src/styles/site.css` | All styles |
 | `src/features/stage/lib/` | Shapes, palettes, shader and engine of the 3D body |
@@ -32,7 +32,7 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 | `src/site.ts` | Facts without language |
 | `src/lib/scroll-signal.ts` | Shared rAF scroll listener — subscribe here, never add own listeners |
 | `src/lib/motion.ts` | Reduced motion and pointer checks |
-| `src/hooks/` | React hooks that more than one topic uses |
+| `src/layouts/site.ts` | Native scene lifecycle, theme and language controls |
 | `worker/modules/personai.ts` | Knowledge, prompt and Workers AI call |
 | `worker/modules/cv-text.ts` | CV text for personAI, written by a script |
 | `worker/modules/personai.ts` | personAI HTTP endpoint |
@@ -56,3 +56,7 @@ npm run check
 ```
 
 All must pass before considering work complete.
+
+## Web behavior
+
+Follow the local README section on web behavior and local verification. Preserve project-specific authorization rules, mail delivery guarantees, storage bindings and release targets when changing common primitives. Keep test fixtures local to this checkout.

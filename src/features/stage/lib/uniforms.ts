@@ -3,7 +3,7 @@ import { AWAY, SUNSET, TILT } from '@/features/stage/lib/config'
 import { CHAPTERS, PAINTS } from '@/features/stage/lib/palette'
 import { stageSignal } from '@/features/stage/lib/signal'
 import { AGENTS, TOYS } from '@/features/stage/lib/worlds'
-import type { Theme } from '@/lib/theme'
+import type { ExplicitTheme as Theme } from '@/lib/theme-preference'
 
 type UniformOptions = {
   shapes: THREE.DataTexture

@@ -16,7 +16,7 @@ Visitors can ask about Marco's experience, skills, projects or availability.
 
 ## Technical implementation
 
-- `src/features/home/ask.tsx` requests a fresh Turnstile token through `guard.tsx` before each question. If the check fails, the chat shows a localized error and skips the API call.
+- `src/features/home/ask.ts` requests a fresh Turnstile token through `src/components/guard.ts` before each question. If the check fails, the chat shows a localized error and skips the API call.
 - `worker/modules/personai.ts` verifies the token, checks the question, builds the prompt with all the knowledge and calls the model.
 - `worker/lib/workers-ai.ts` reads the model response.
 - The sources are `src/i18n/en.ts`, `src/site.ts` and `worker/modules/cv-text.ts`.

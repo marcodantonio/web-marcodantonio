@@ -1,4 +1,4 @@
-import type { Theme } from '@/lib/theme'
+import type { ExplicitTheme as Theme } from '@/lib/theme-preference'
 
 export const CHAPTERS = ['home', 'about', 'projects', 'path', 'skills', 'ask', 'contact'] as const
 export type Chapter = (typeof CHAPTERS)[number]

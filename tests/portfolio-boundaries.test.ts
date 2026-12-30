@@ -27,8 +27,11 @@ test('the portfolio transport rejects alternate endpoints and methods before fet
     }
 
     expect(fetcher.mock.calls).toEqual([
-      [endpoint, { ...defaults, method: 'POST', body: null, headers: { 'Content-Type': 'application/json' } }],
-      [endpoint, { ...defaults, method: 'DELETE' }],
+      [
+        endpoint,
+        { ...defaults, method: 'POST', body: null, headers: new Headers({ 'Content-Type': 'application/json' }) },
+      ],
+      [endpoint, { ...defaults, method: 'DELETE', headers: new Headers(), body: null }],
     ])
   } finally {
     vi.unstubAllGlobals()

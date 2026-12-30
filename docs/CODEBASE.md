@@ -27,7 +27,7 @@ The release scripts validate the production target before deployment.
 ## Stack
 
 - Astro 7 uses the shared Worker defaults in `config/astro-base.ts`. The portfolio prerenders every page in `astro.config.ts`.
-- React 19 (one island for each page)
+- TypeScript modules and native browser APIs
 - Astro selects the initial language in HTML. The browser loads that i18next catalog first and prepares the other one when the user requests it.
 - Three.js draws one instanced body of blocks behind the page. `astro.config.ts` splits the Three.js core from the WebGL renderer.
 - GSAP 3 with ScrollTrigger (type driven by scroll)
@@ -46,15 +46,14 @@ The release scripts validate the production target before deployment.
 src/
   pages/             # One file for each address, Italian and English
   layouts/           # document.astro: head, fonts, styles, first theme
-  islands/           # The React entry of each page
+    site.ts            # Scene lifetime and browser controls
   features/          # One folder for each topic: interface, and its code in lib/
-    home/              # One file for each chapter
+    home/              # home.astro orders the chapters
     stage/             # The 3D body: canvas, elastic titles, shapes, shader
     explore/           # The map: page, cards and engine
     descent/           # The way between the site and the map
   components/        # Parts that every page uses
-    site-content.tsx   # Order of the chapters
-  contexts/          # Theme, language and change of page
+    scene.astro        # Active scene and its canvas markup
   i18n/              # it.ts and en.ts: all visible texts
   lib/               # Code without interface, for every topic
   styles/            # reset.css, site.css and interface-motion.css
@@ -70,8 +69,8 @@ tests/               # Vitest for the site and Worker, Playwright in e2e/
 
 Pages:
 
-- Each file of `src/pages/` gives its head to `src/layouts/document.astro` and shows one island. The island has the whole page, so the 3D body, the language and the theme stay alive when the address changes.
-- `src/contexts/navigation-context.tsx` changes the page without a load. `src/layouts/site-shell.tsx` is the frame around every page.
+- Astro renders the active scene and keeps inactive content in HTML templates. The 404 document only needs its two translations.
+- The site shell in src/layouts/site-shell.astro starts src/layouts/site.ts. A scene change releases the old handlers, swaps the content and binds the new controls. Language changes keep the current engine and form elements.
 - `404.astro` is the page that is not there, one for each language.
 
 Local development and tests:
@@ -103,7 +102,7 @@ Client helpers in `src/lib/`:
 The Worker handles language selection at `/` before Astro runs. With manual
 i18n, `src/middleware.ts` passes the resulting path to Astro without a second redirect.
 
-`/` and `/en` show the same seven chapters: home, about, projects, path (`#experience`, work and studies), skills, ask, contact. `src/components/site-content.tsx` sets the order.
+`/` and `/en` show the same seven chapters: home, about, projects, path (`#experience`, work and studies), skills, ask, contact. `src/features/home/home.astro` sets the order.
 
 ## Data flow
 
@@ -118,7 +117,7 @@ The Worker exposes the router through `worker/lib/native-router.ts`. The Fetch a
 - **Errors**: the server sends an `ErrorCode`, and the page shows `t.errors[code]`. Technical details go only to the server log
 - **Locale routing**: `/` is Italian and `/en` is English. The cookie `lang` keeps the choice of the visitor. Without it, `/` sends a browser that does not prefer Italian to `/en`. A crawler sends no language and stays on the page that it asked for
 - **Social image**: `public/share-it.jpg` and `public/share-en.jpg`, 1200 x 630. Take a new photo when the home page changes
-- **Scroll**: `stage.tsx` reads chapter positions through `src/lib/scroll-signal` and writes `stageSignal`; the engine reads it on each frame
+- **Scroll**: `stage.ts` reads chapter positions through `src/lib/scroll-signal` and writes `stageSignal`; the engine reads it on each frame
 - **Agent docs**: `/docs/api` is the service documentation entry point, and `/.well-known/api-catalog` is the machine-readable catalog advertised from the homepage via `Link` headers
 
 ## Stage modules (`src/features/stage/lib/`)
@@ -181,7 +180,7 @@ A map of small blocks where a small Marco walks between nine places. Each place 
   - `figure.ts` is the body of a small person, for the walker and for the other visitors. `crowd.ts` draws the others and talks to the server with the messages of `steps.ts`.
 - `worker/index.ts` is the entry of the Worker. It also answers `/api/crowd`, the live connection of the map. `worker/modules/crowd.ts` is the Durable Object behind it: it passes the place of each visitor to the others and saves nothing. One map shows 16 visitors. To see two visitors, open the map in two windows.
 - `src/features/explore/lib/scores.ts` has the rules of the shared lists, for the page and for `worker/modules/scores.ts`. The table is in `migrations/0002_scores.sql`, in the database of the visits. The server refuses impossible results, but a skilled visitor can still send a false one.
-- `src/features/descent/lib/` is the way between the site and the map. `pull.ts` feels the pull on the lower edge of the page. `director.ts` holds the acts and their times. `painter.ts` draws them on a 2D canvas, so they run while the 3D of the next page loads. `src/features/descent/descent.tsx` is in the shell, above both pages, and it changes the route behind the paint.
+- `src/features/descent/lib/` is the way between the site and the map. `pull.ts` feels the pull on the lower edge of the page. `director.ts` holds the acts and their times. `painter.ts` draws them on a 2D canvas, so they run while the 3D of the next page loads. `src/features/descent/descent.ts` is in the shell, above both pages, and it changes the route behind the paint.
 - `src/features/stage/lib/device.ts` is shared with the home page: the check for 3D, and fewer pixels on slow devices.
 - `src/features/explore/` holds the page and its cards. The texts are in `src/i18n/`.
 - `public/explore/map.webp` is the picture for browsers without WebGL.

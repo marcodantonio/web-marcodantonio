@@ -3,7 +3,7 @@ import { mock } from 'node:test'
 import { afterEach, expect, test, vi } from 'vitest'
 import { watchVisitConsent } from '../src/lib/consent-state'
 import { startVisitTracking } from '../src/lib/visit-tracking'
-import { dictionary } from '../src/i18n/index.ts'
+import { getTranslations } from '../src/i18n/index.ts'
 import { forgetVisits, startVisits as start } from '../src/lib/visits.ts'
 
 class Link {
@@ -95,7 +95,7 @@ test('opens once and batches captured clicks and active seconds by chapter every
       keepalive: true,
       referrerPolicy: 'origin',
       body: expect.any(String),
-      headers: { 'Content-Type': 'application/json' },
+      headers: new Headers({ 'Content-Type': 'application/json' }),
     },
   ])
   expect(batch(0)).toStrictEqual({
@@ -139,7 +139,7 @@ test('skips empty space, identifies the active project and keeps mail addresses 
   link.textContent = 'Invia messaggio'
   click()
   await vi.advanceTimersByTimeAsync(10_000)
-  const place = `projects: ${dictionary.en.projects.items[0].short}`
+  const place = `projects: ${getTranslations('en').projects.items[0].short}`
   expect(batch(1)).toMatchObject({
     language: 'it',
     events: [
@@ -178,14 +178,14 @@ test('only sends allowed destinations and categories, even when a link looks lik
   }
 
   link.tagName = 'BUTTON'
-  link.textContent = dictionary.it.ask.chips[1]
+  link.textContent = getTranslations('it').ask.chips[1]
   click()
   link.textContent = 'https://reader:private@example.test'
   click()
   await vi.advanceTimersByTimeAsync(15_000)
   expect(batch(1).events).toEqual([
     ...links.map(([, name]) => ({ kind: 'click', name, place: 'home' })),
-    { kind: 'click', name: dictionary.en.ask.chips[1], place: 'home' },
+    { kind: 'click', name: getTranslations('en').ask.chips[1], place: 'home' },
     { kind: 'click', name: 'other', place: 'home' },
     { kind: 'view', name: 'home', seconds: 15 },
   ])
@@ -249,7 +249,7 @@ test('ignores unnamed buttons and uses the light palette when no theme is select
 test('uses the public fallback for an active project beyond the translated catalog', async () => {
   const { root, projects, click, batch } = browser()
   root.dataset.chapter = 'projects'
-  projects.push(...dictionary.en.projects.items.map(() => ({ matches: () => false })))
+  projects.push(...getTranslations('en').projects.items.map(() => ({ matches: () => false })))
   projects.push({ matches: (selector) => selector === "[data-state='active']" })
   const stop = start()
   click()
@@ -367,6 +367,8 @@ test('a revoked cookie blocks a pending batch even before the page calls stop', 
     '/api/visits',
     {
       method: 'DELETE',
+      body: null,
+      headers: new Headers(),
       keepalive: true,
       referrerPolicy: 'origin',
       credentials: 'same-origin',

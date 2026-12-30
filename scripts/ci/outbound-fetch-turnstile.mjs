@@ -1,5 +1,5 @@
 import ts from 'typescript'
-import { importedFrom, literal, optionsOf, syntax } from './outbound-fetch-ast.mjs'
+import { createAudit, importedFrom, literal, optionsOf, syntax } from './outbound-fetch-ast.mjs'
 
 /** @typedef {import('./outbound-fetch-ast.mjs').Resolve} Resolve */
 
@@ -14,8 +14,8 @@ function constant(statement, name) {
   return !extra && syntax(item.name) === name ? item.initializer : undefined
 }
 
-/** @param {ts.Statement} statement @param {boolean} form */
-function approvedReturn(statement, form) {
+/** @param {ts.Statement} statement */
+function approvedReturn(statement) {
   const request = ts.isReturnStatement(statement) && optionsOf(statement.expression)
 
   if (!request || request.size !== 2 || syntax(request.get('url')) !== 'url') {
@@ -28,10 +28,6 @@ function approvedReturn(statement, form) {
     return false
   }
 
-  if (form) {
-    return init.size === 2 && syntax(init.get('body')) === 'body'
-  }
-
   const headers = optionsOf(init.get('headers'))
 
   return (
@@ -42,7 +38,7 @@ function approvedReturn(statement, form) {
   )
 }
 
-/** Validate both executable branches independently of the caller's selected encoding.
+/** Only the fixed JSON encoder can build a Siteverify request.
  * @param {ts.SourceFile} tree
  */
 export function approvedSiteverifyBuilder(tree) {
@@ -55,41 +51,23 @@ export function approvedSiteverifyBuilder(tree) {
     !ts.isFunctionDeclaration(builder) ||
     builder.name?.text !== 'siteverifyRequest' ||
     !builder.body ||
-    builder.body.statements.length !== 3 ||
+    builder.body.statements.length !== 2 ||
     builder.modifiers?.length !== 1 ||
     builder.modifiers[0].kind !== ts.SyntaxKind.ExportKeyword ||
-    builder.parameters.map(syntax).join(', ') !== 'secret: string, response: string, format: SiteverifyFormat'
+    builder.parameters.map(syntax).join(', ') !== 'secret: string, response: string, context: ProofContext'
   ) {
     return false
   }
 
-  const [branch, fields, json] = builder.body.statements
-
-  if (
-    !ts.isIfStatement(branch) ||
-    branch.elseStatement ||
-    syntax(branch.expression) !== "format === 'form'" ||
-    !ts.isBlock(branch.thenStatement) ||
-    branch.thenStatement.statements.length !== 4
-  ) {
-    return false
-  }
-
-  const [body, secret, token, form] = branch.thenStatement.statements
-  const value = constant(fields, 'fields')
-
+  const [fields, json] = builder.body.statements
+  const values = optionsOf(constant(fields, 'fields'))
   return (
-    syntax(constant(body, 'body')) === 'new FormData()' &&
-    syntax(secret) === "body.append('secret', secret);" &&
-    syntax(token) === "body.append('response', response);" &&
-    approvedReturn(form, true) &&
-    !!value &&
-    ts.isConditionalExpression(value) &&
-    syntax(value.condition) === "format === 'json'" &&
-    syntax(value.whenTrue) === '{ secret, response }' &&
-    syntax(value.whenFalse) ===
-      '{ secret, response, remoteip: format.remoteip, idempotency_key: format.idempotency_key }' &&
-    approvedReturn(json, false)
+    values?.size === 4 &&
+    syntax(values.get('secret')) === 'secret' &&
+    syntax(values.get('response')) === 'response' &&
+    syntax(values.get('remoteip')) === 'context.remoteip' &&
+    syntax(values.get('idempotency_key')) === 'context.idempotency_key' &&
+    approvedReturn(json)
   )
 }
 
@@ -97,9 +75,8 @@ export function approvedSiteverifyBuilder(tree) {
  * @param {ts.Expression} target
  * @param {ts.Expression | undefined} init
  * @param {Resolve} resolve
- * @param {'form' | 'json' | 'extended'} format
  */
-export function approvedSiteverifyRequest(target, init, resolve, format) {
+function approvedSiteverifyRequest(target, init, resolve) {
   if (!target || !init || !ts.isIdentifier(target) || !ts.isIdentifier(init)) {
     return false
   }
@@ -123,7 +100,7 @@ export function approvedSiteverifyRequest(target, init, resolve, format) {
 
   const declaration = url.parent.parent
   const call = declaration.initializer
-  const path = format === 'form' ? '../../lib/turnstile-request' : './turnstile-request'
+  const path = './turnstile-request'
 
   if (
     !(declaration.parent.flags & ts.NodeFlags.Const) ||
@@ -132,7 +109,7 @@ export function approvedSiteverifyRequest(target, init, resolve, format) {
     call.questionDotToken ||
     !importedFrom(call.expression, resolve, 'siteverifyRequest', path) ||
     call.arguments.length !== 3 ||
-    syntax(call.arguments[0]) !== (format === 'form' ? 'config.secretKey' : 'secret') ||
+    syntax(call.arguments[0]) !== 'secret' ||
     syntax(call.arguments[1]) !== 'token'
   ) {
     return false
@@ -153,15 +130,66 @@ export function approvedSiteverifyRequest(target, init, resolve, format) {
 
   const extra = call.arguments[2]
 
-  if (format !== 'extended') {
-    return literal(extra) === format
-  }
-
   const fields = optionsOf(extra)
-
   return (
     fields?.size === 2 &&
-    syntax(fields.get('remoteip')) === 'input.remoteIp' &&
+    syntax(fields.get('remoteip')) === 'remoteIp' &&
     syntax(fields.get('idempotency_key')) === 'crypto.randomUUID()'
   )
+}
+
+/**
+ * Verify the builder independently of the caller's site-specific transport allowlist.
+ * @param {string} file
+ * @param {string} source
+ * @param {(offset: number, message: string) => void} report
+ * @param {ts.SourceFile} [parsed]
+ */
+export function auditSiteverifyBuilder(file, source, report, parsed) {
+  if (file !== 'worker/lib/turnstile-request.ts') {
+    return
+  }
+
+  const tree = parsed ?? ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
+
+  if (!approvedSiteverifyBuilder(tree)) {
+    report(0, 'requires the fixed Siteverify endpoint and JSON POST')
+  }
+}
+
+/** @param {string} source */
+export function auditSiteverifyTransport(source) {
+  const file = 'worker/lib/turnstile-transport.ts'
+  let found = false
+  const audit = createAudit(
+    file,
+    source,
+    ({ key, call, resolve }) => {
+      const [target, init] = call.arguments
+      if (
+        found ||
+        key !== file + ':verifyTurnstile' ||
+        !ts.isIdentifier(call.expression) ||
+        call.arguments.length !== 2 ||
+        !init ||
+        !ts.isObjectLiteralExpression(init)
+      )
+        return false
+      const first = init.properties[0]
+      const options = optionsOf(init, 'init')
+      found =
+        !!first &&
+        ts.isSpreadAssignment(first) &&
+        approvedSiteverifyRequest(target, first.expression, resolve) &&
+        options?.size === 2 &&
+        literal(options.get('redirect')) === 'error' &&
+        syntax(options.get('signal')) === 'AbortSignal.timeout(10000)'
+      return found
+    },
+    'use the fixed Siteverify transport',
+    0
+  )
+  audit.scan(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true), 0)
+  if (!found && !audit.issues.length) audit.report(0, 'missing bounded Siteverify call')
+  return audit.issues
 }

@@ -12,7 +12,7 @@ export type Sighting = {
 
 /**
  * What the page tells the 3D stage. Plain mutable state: it changes on every
- * scroll frame, so it must not go through React.
+ * scroll frame, so it stays outside the DOM.
  */
 export const stageSignal = {
   progress: 0,
@@ -39,14 +39,17 @@ export const stageSignal = {
 
 /** Fired after a question is sent and after its answer arrives. */
 export const PULSE_EVENT = 'stage:pulse'
+/** Trigger the stage response to a chat turn. */
 export const pulseStage = () => window.dispatchEvent(new Event(PULSE_EVENT))
 
 /** Fired to spell another word with the blocks, for example after an email is sent. */
 export const WORD_EVENT = 'stage:word'
+/** Set the temporary word drawn by the stage. */
 export const spellWord = (word: string) => window.dispatchEvent(new CustomEvent(WORD_EVENT, { detail: word }))
 
 /** Fired when the skill in focus changes, so the list and the canvas agree. */
 export const SKILL_EVENT = 'stage:skill'
+/** Publish only changes of the highlighted skill. */
 export const focusSkill = (index: number) => {
   if (stageSignal.skill !== index) {
     stageSignal.skill = index
@@ -58,6 +61,7 @@ export type Hold = '' | 'follow' | 'anchor'
 
 /** Fired when the pointer moves the gate of the timeline, fixes it or frees it. */
 export const TIME_EVENT = 'stage:time'
+/** Share the timeline position and pointer mode. */
 export const moveGate = (when: number, hold: Hold) =>
   window.dispatchEvent(new CustomEvent<{ when: number; hold: Hold }>(TIME_EVENT, { detail: { when, hold } }))
 

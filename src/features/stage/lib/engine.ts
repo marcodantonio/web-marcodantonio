@@ -15,7 +15,7 @@ import { createTurns } from '@/features/stage/lib/turns'
 import { createVisitors } from '@/features/stage/lib/visitors'
 import { createWords } from '@/features/stage/lib/words'
 import { AGENTS, createWorld, STRIDE, WORLDS } from '@/features/stage/lib/worlds'
-import type { Theme } from '@/lib/theme'
+import type { ExplicitTheme as Theme } from '@/lib/theme-preference'
 
 type Options = {
   canvas: HTMLCanvasElement

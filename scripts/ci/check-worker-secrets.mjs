@@ -4,7 +4,7 @@ import process from 'node:process'
 const requiredBySite = new Map([
   ['aircheck-saas', ['ENCRYPTION_KEY_B64', 'STRIPE_SECRET_KEY', 'TURNSTILE_SECRET_KEY']],
   ['ameliepetrillo', ['JWT_SECRET', 'ENCRYPTION_KEY']],
-  ['web', ['TURNSTILE_SECRET_KEY', 'TOTP_ENCRYPTION_KEY']],
+  ['web', ['TURNSTILE_SECRET_KEY', 'TOTP_ENCRYPTION_KEY', 'JWT_SECRET']],
   ['portfolio', ['TURNSTILE_SECRET_KEY']],
 ])
 
@@ -14,9 +14,10 @@ export function checkBindings(env, required, optional = []) {
   const entries = Object.entries(env)
   const declared = entries.filter(([, binding]) => binding?.type === 'secret')
   const invalid = entries.some(([name, binding]) => {
-    const privateName = /(?:^|_)(?:SECRET|SECRET_KEY|PRIVATE_KEY|ENCRYPTION_KEY(?:_B64)?|API_TOKEN|RELAY_TOKEN)$/u.test(
-      name
-    )
+    const privateName =
+      /(?:^|_)(?:SECRET|SECRET_KEY|PRIVATE_KEY|ENCRYPTION_KEY(?:_B64)?|API_TOKEN|RELAY_TOKEN|MAIL_INBOX_TOKEN)$/u.test(
+        name
+      )
 
     return binding?.type === 'secret' ? !permitted.has(name) : permitted.has(name) || privateName
   })
@@ -53,7 +54,9 @@ export async function checkWorkerSecrets() {
   for (const mode of modes) {
     const { worker } = typeof config === 'function' ? config({ mode, isPreview: false }) : config
     const configuredSecrets = flexible.filter((key) => worker.env[key]?.type === 'secret')
-    counts[mode] = checkBindings(worker.env, required, [...optional, ...configuredSecrets])
+    const expected =
+      mode === 'staging' ? required.map((key) => (key === 'STRIPE_SECRET_KEY' ? 'STRIPE_SANDBOX_KEY' : key)) : required
+    counts[mode] = checkBindings(worker.env, expected, [...optional, ...configuredSecrets])
   }
 
   return counts

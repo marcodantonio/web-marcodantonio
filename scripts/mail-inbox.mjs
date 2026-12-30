@@ -8,12 +8,12 @@ import { createLocalMailbox, submitMail } from '../worker/modules/mail-contract.
 import { inboxTitle, inboxUrl } from '../worker/lib/inbox-site.ts'
 import { inboxPort, inboxToken } from './dev-inbox.mjs'
 
-const { RELAY_PORT = new URL(inboxUrl).port, RELAY_TOKEN } = process.env
+const { MAIL_INBOX_PORT = new URL(inboxUrl).port, MAIL_INBOX_TOKEN } = process.env
 
 // Separate launches share the site's fixed port. Embedded callers can request an ephemeral loopback listener.
 if (import.meta.main) {
-  inboxPort(undefined, RELAY_PORT)
-  inboxToken(RELAY_TOKEN)
+  inboxPort(undefined, MAIL_INBOX_PORT)
+  inboxToken(MAIL_INBOX_TOKEN)
 }
 
 const mailbox = createLocalMailbox()
@@ -152,7 +152,7 @@ async function handleRequest(req, res) {
     return json(res, 404, { error: 'Percorso non trovato' })
   }
 
-  if (RELAY_TOKEN && req.headers['x-relay-token'] !== RELAY_TOKEN) {
+  if (MAIL_INBOX_TOKEN && req.headers['x-inbox-token'] !== MAIL_INBOX_TOKEN) {
     res.setHeader('connection', 'close')
 
     return json(res, 401, { error: 'Token relay non valido' })
@@ -189,7 +189,7 @@ async function handleRequest(req, res) {
 
 /** The dev launcher owns the lifetime of this loopback listener. */
 export const server = new Server(handleRequest)
-server.listen(Number(RELAY_PORT), '127.0.0.1', () => {
+server.listen(Number(MAIL_INBOX_PORT), '127.0.0.1', () => {
   console.log(`Posta locale ${escapeHtml(inboxTitle)} http://127.0.0.1:${server.address().port}/`)
 })
 await once(server, 'listening')

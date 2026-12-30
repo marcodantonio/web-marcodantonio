@@ -1,15 +1,17 @@
 import { agentDiscoveryLinks } from '@/lib/agent-discovery'
-import { alternates, exploreAlternates, privacyAlternates } from '@/lib/seo'
-import { sitemapResponse, type SitemapEntry } from '@/lib/sitemap'
-import { absoluteUrl } from '@/site'
+import { getRelativeLocaleUrl } from 'astro:i18n'
+import { localizedPages } from '@/lib/locale'
+import { localizedUrls } from '@/lib/locale-urls'
+import { sitemapLanguages, sitemapResponse, type SitemapEntry } from '@/lib/sitemap'
+import { SITE_URL, absoluteUrl } from '@/site'
 
 /** Build this endpoint with the static site. */
 export const prerender = true
 
 /** List the public documents. A build date does not describe when their content changed. */
 export function GET() {
-  const entries: SitemapEntry[] = [alternates, exploreAlternates, privacyAlternates].flatMap((languages) =>
-    [languages.it, languages.en].map((loc) => ({ loc, alternates: languages }))
+  const entries: SitemapEntry[] = localizedPages(getRelativeLocaleUrl).flatMap((paths) =>
+    sitemapLanguages(localizedUrls(new URL(SITE_URL), (lang) => paths[lang]))
   )
   entries.push({ loc: absoluteUrl(agentDiscoveryLinks.serviceDoc) })
 

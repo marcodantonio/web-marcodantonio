@@ -12,7 +12,7 @@ New to this portfolio? Start here to understand the DNA and add a feature withou
 ## The Stack
 
 - **Astro 7** (static pages) and **Cloudflare Workers** (server)
-- **React 19** (one island for each page)
+- **TypeScript** and native browser APIs
 - **Plain CSS** in `src/styles/site.css`, with color tokens for each chapter
 - **Lenis** smooths scrolling when reduced motion is off.
 - **Three.js** draws the 3D body behind the page, with a [2D fallback](./ANIMATION-GUIDE.md#limits).
@@ -24,15 +24,14 @@ New to this portfolio? Start here to understand the DNA and add a feature withou
 src/
   pages/             # One file for each address, Italian and English
   layouts/           # document.astro: head, fonts, styles, first theme
-  islands/           # The React entry of each page
+    site.ts            # Scene lifetime and browser controls
   features/          # One folder for each topic: interface, and its code in lib/
-    home/              # One file for each chapter
+    home/              # home.astro orders the chapters
     stage/             # The 3D body: canvas, elastic titles, shapes, shader
     explore/           # The map: page, cards and engine
     descent/           # The way between the site and the map
   components/        # Parts that every page uses
-    site-content.tsx   # Order of the chapters
-  contexts/          # Theme, language and change of page
+    scene.astro        # Active scene and its canvas markup
   i18n/              # it.ts and en.ts: all visible texts
   lib/               # Code without interface, for every topic
   styles/            # reset.css, site.css and interface-motion.css
@@ -83,31 +82,28 @@ mysection: {
 
 ### 2. Create the chapter
 
-```tsx
-// src/features/home/my-section.tsx
-import ElasticTitle from '@/features/stage/elastic-title'
-import { useLanguage } from '@/contexts/language-context'
-
-export default function MySection() {
-  const { t } = useLanguage();
-  return (
-    <section data-chapter="mysection" id="mysection" aria-labelledby="mysection-title">
-      <div data-part="sheet">
-        <ElasticTitle id="mysection-title" text={t.mysection.title} />
-        <p data-part="copy">{t.mysection.description}</p>
-      </div>
-    </section>
-  )
-}
+```astro
+---
+import ElasticTitle from '@/features/stage/elastic-title.astro'
+import { getTranslations, type Lang } from '@/i18n'
+interface Props { lang: Lang }
+const t = getTranslations(Astro.props.lang)
+---
+<section data-chapter="mysection" id="mysection" aria-labelledby="mysection-title">
+  <div data-part="sheet">
+    <ElasticTitle id="mysection-title" text={t.mysection.title} />
+    <p data-part="copy">{t.mysection.description}</p>
+  </div>
+</section>
 ```
 
 ### 3. Add it to the page
 
-Put it in `src/components/site-content.tsx`. Then give it a shape and two palettes, as [ANIMATION-GUIDE.md](./ANIMATION-GUIDE.md) explains.
+Put it in `src/features/home/home.astro`. Refresh any localized content in `src/features/home/home.ts` on language changes. Then give it a shape and two palettes, as [ANIMATION-GUIDE.md](./ANIMATION-GUIDE.md) explains.
 
 ### 4. Update navigation
 
-Add the ID to `SECTIONS` in `src/components/header.tsx`.
+Add the ID to `SECTIONS` in `src/lib/header-options.ts`.
 
 Check the result. The section should meet these conditions.
 

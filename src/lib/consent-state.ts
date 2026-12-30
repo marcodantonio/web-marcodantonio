@@ -45,6 +45,17 @@ export function changeChoice(cookies: string, current: Choice | undefined, next:
   }
 }
 
+/** Only explicit answers may write a cookie. Dismissal and retry are separate actions. */
+export function submitConsent(watcher: { choose(choice: Choice): void }, value: string | undefined) {
+  if (value !== 'yes' && value !== 'no') {
+    return false
+  }
+
+  watcher.choose(value)
+
+  return true
+}
+
 /** Keep one tracker per page, including when another tab changes the consent cookie. */
 export function watchVisitConsent(
   start: (onLost: () => void) => () => void,
@@ -118,11 +129,11 @@ export function watchVisitConsent(
   return {
     refresh,
     cancelPrompt,
-    // Astro can restore a saved choice immediately. React can defer the first read until mounted.
+    // Restore a saved choice immediately when the document is ready.
     ask(show: () => void, delay?: number) {
       cancelPrompt()
 
-      if (delay === undefined && refresh()) {
+      if (refresh()) {
         return
       }
 

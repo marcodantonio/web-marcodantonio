@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { envelopeError, flatError } from '../worker/lib/http-adapters'
+import { httpFailure } from '../worker/lib/http-adapters'
 import { failure, json, respondError, secureResponse } from '../worker/lib/http-response'
 import { render, sitemapHeaders } from './http.fixture'
 
@@ -26,7 +26,7 @@ it.each(['GET', 'HEAD'])('preserves the same failure metadata through Worker and
     if (method === 'HEAD') {
       expect(response.body).toBeNull()
     } else {
-      expect(await response.json()).toEqual({ error: 'limited', code: 'limited', message: 'Too many requests.' })
+      expect(await response.json()).toEqual({ code: 'limited', message: 'Too many requests.' })
     }
   }
 })
@@ -51,8 +51,8 @@ it.each(['GET', 'HEAD'])('keeps public cache directives and validators for %s', 
 it('keeps private JSON and both public error formats uncacheable', async () => {
   const request = new Request('https://example.test/api/items')
   const created = await render(request, () => Promise.resolve(json({ id: 1 }, 201)))
-  const invalid = respondError(flatError(422, 'invalid', 'Invalid', 'r1', {}), {})
-  const failed = respondError(envelopeError(500, 'failed', 'Failed', null), {})
+  const invalid = respondError(httpFailure(422, 'invalid', 'Invalid', 'r1', {}), {})
+  const failed = respondError(httpFailure(500, 'failed', 'Failed', undefined, null), {})
 
   for (const response of [created, invalid, failed]) {
     expect(response.headers.get('Cache-Control')).toBe('no-store')
@@ -61,13 +61,12 @@ it('keeps private JSON and both public error formats uncacheable', async () => {
   expect(created.status).toBe(201)
   expect(await created.json()).toEqual({ id: 1 })
   expect(invalid.status).toBe(422)
-  expect(await invalid.json()).toEqual({ code: 'invalid', error: 'Invalid', message: 'Invalid', requestId: 'r1' })
+  expect(await invalid.json()).toEqual({ code: 'invalid', message: 'Invalid', requestId: 'r1', details: {} })
   expect(failed.status).toBe(500)
   expect(await failed.json()).toEqual({
     code: 'failed',
     message: 'Failed',
-    success: false,
-    error: { code: 'failed', message: 'Failed', details: null },
+    details: null,
   })
 })
 

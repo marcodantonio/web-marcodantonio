@@ -30,7 +30,7 @@ import {
   type Spot,
 } from '@/features/explore/lib/world'
 import { hasWebGL2 } from '@/lib/three-lifecycle'
-import type { Theme, ThemePreference } from '@/lib/theme'
+import type { ExplicitTheme as Theme, ThemePreference } from '@/lib/theme-preference'
 
 const FILE = '/explore/world.bin'
 /** Meters. A place counts as reached inside this circle. */

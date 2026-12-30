@@ -39,16 +39,6 @@ function target(file, node) {
       return undefined
     }
 
-    // Route modules may forward just the framework's server entry points.
-    if (
-      file.endsWith('.route.tsx') &&
-      ts.isExportDeclaration(node) &&
-      names?.length &&
-      names.every((item) => item.isTypeOnly || ['loader', 'action'].includes(item.name.text))
-    ) {
-      return undefined
-    }
-
     specifier = node.moduleSpecifier
   } else if (
     ts.isCallExpression(node) &&
@@ -113,13 +103,35 @@ function databaseCall(node) {
 }
 
 function privateBinding(node) {
-  const name = member(node)
+  let name = member(node)
+  let expression = node.expression
 
-  if (!name || !/(?:^|_)(?:SECRET|SECRET_KEY|PRIVATE_KEY|ENCRYPTION_KEY(?:_B64)?|API_TOKEN|RELAY_TOKEN)$/u.test(name)) {
+  if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+    const declaration = node.parent.parent
+    const key = node.propertyName ?? node.name
+
+    if (
+      !ts.isVariableDeclaration(declaration) ||
+      !declaration.initializer ||
+      !(ts.isIdentifier(key) || ts.isStringLiteralLike(key))
+    ) {
+      return false
+    }
+
+    name = key.text
+    expression = declaration.initializer
+  }
+
+  if (
+    !name ||
+    !/(?:^|_)(?:SECRET|SECRET_KEY|PRIVATE_KEY|ENCRYPTION_KEY(?:_B64)?|API_TOKEN|RELAY_TOKEN|MAIL_INBOX_TOKEN)$/u.test(
+      name
+    )
+  ) {
     return false
   }
 
-  const receiver = unwrap(node.expression)
+  const receiver = unwrap(expression)
 
   return ts.isIdentifier(receiver) ? receiver.text === 'env' : member(receiver) === 'env'
 }

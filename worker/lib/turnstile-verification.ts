@@ -30,3 +30,14 @@ export function matchesTurnstile(result: unknown, hostname: string, action: stri
     result.action === action
   )
 }
+
+/** Accept synthetic metadata only after the caller has verified its local test configuration. */
+export function matchesLocalChallenge(result: unknown): boolean {
+  return (
+    typeof result === 'object' &&
+    result !== null &&
+    'success' in result &&
+    result.success === true &&
+    (!('action' in result) || result.action === undefined || result.action === 'test')
+  )
+}

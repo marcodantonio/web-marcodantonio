@@ -28,7 +28,7 @@ export function linkTarget(name: string): string {
     return 'blob'
   }
 
-  const anchor = /^(?:\/(?:en)?)?#([a-z]+)$/u.exec(name)?.[1]
+  const anchor = /^(?:\/(?:it|en)?)?#([a-z]+)$/u.exec(name)?.[1]
 
   if (anchor && anchors.includes(anchor)) {
     return name

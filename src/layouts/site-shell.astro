@@ -1,0 +1,69 @@
+---
+import Header from './header.astro'
+import Footer from './footer.astro'
+import Scene from '@/components/scene.astro'
+import ConsentPanel from '@/components/consent.astro'
+import Icon from '@/components/ui/icon.astro'
+import { getTranslations, type Lang } from '@/i18n'
+import '@/styles/interface-motion.css'
+interface Props {
+  page: 'home' | 'explore' | 'missing'
+  lang: Lang
+}
+const { page, lang } = Astro.props
+const t = getTranslations(lang)
+const other = lang === 'it' ? 'en' : 'it'
+const pages: Props['page'][] = page === 'missing' ? ['missing'] : ['home', 'explore']
+---
+
+<Header {lang} map={page === 'explore'} />
+<div data-scene={page}>
+  <Scene {lang} {page} />
+</div>
+{page !== 'explore' && <Footer {lang} home={page === 'home'} />}
+<div data-part="descent" data-act={page === 'explore' ? 'wait' : 'off'}>
+  <canvas aria-hidden="true"></canvas>
+  <p data-part="tug" aria-hidden="true">
+    {t.explore.tug}
+  </p>
+  <section data-part="altitude" aria-label={t.explore.loading}>
+    <p aria-hidden="true">
+      <strong>1000</strong> m
+    </p>
+    <progress max="1000" value="0" aria-label={t.explore.loading}></progress>
+    <p role="status">{page === 'explore' ? t.explore.loading : ''}</p>
+  </section>
+</div>
+<ConsentPanel {lang} {t} />
+{pages.map((view) => (
+  <>
+    {view !== page && (
+      <template data-view={view} data-lang={lang}>
+        <Scene page={view} {lang} />
+      </template>
+    )}
+    <template data-view={view} data-lang={other}>
+      <Scene page={view} lang={other} />
+    </template>
+    <template data-frame={view}>
+      <Header {lang} map={view === 'explore'} />
+      {view !== 'explore' && <Footer {lang} home={view === 'home'} />}
+    </template>
+  </>
+))}
+<template data-failure>
+  <main id="content" data-part="page" tabindex="-1">
+    <h1 data-part="title">{t.crash.title}</h1>
+    <p data-part="copy" data-size="large">
+      {t.crash.sub}
+    </p>
+    <button type="button" data-part="action" data-retry>
+      {t.crash.retry}
+      <Icon name="RotateCcw" />
+    </button>
+  </main>
+</template>
+<script>
+  import { startSite } from './site'
+  startSite()
+</script>

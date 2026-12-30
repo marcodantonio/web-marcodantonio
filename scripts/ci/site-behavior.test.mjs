@@ -46,14 +46,7 @@ test('the local contract and real route policy agree on health and visit operati
         path,
       }))
   )
-  const routes = {}
-
-  for (const entry of entries) {
-    routes[entry.path] ??= {}
-    routes[entry.path][entry.method] = entry
-  }
-
-  const source = { ...routeSource, routes: routeSource.kind === 'exact' ? routes : entries }
+  const source = { ...routeSource, routes: entries }
 
   function dispatch(path, method) {
     return resolveRoute(new Request(origin + path, { method }), source, routePolicy)
@@ -80,7 +73,7 @@ test('the local contract and real route policy agree on health and visit operati
   assert.equal(dispatch('/api/missing', 'GET').failure.status, 404)
   assert.deepEqual(dispatch(health, 'PATCH').failure, { status: 405, allow: 'GET, HEAD' })
   const head = dispatch(health, 'HEAD')
-  const method = Object.hasOwn(routes[health], 'HEAD') ? 'HEAD' : 'GET'
+  const method = Object.hasOwn(openapi.paths[health], 'head') ? 'HEAD' : 'GET'
   assert.equal(head.method, method)
-  assert.equal(head.endpoint?.route.id, routes[health][method].id)
+  assert.equal(head.endpoint?.route.id, openapi.paths[health][method.toLowerCase()].operationId)
 })

@@ -1,9 +1,10 @@
+import { locale } from '../src/i18n/locales'
 import { expect, test } from 'vitest'
 import { en, homeSeo as enSeo } from '../src/i18n/en.ts'
-import { dictionary, getHomeSeo } from '../src/i18n/index.ts'
+import { getTranslations, getHomeSeo } from '../src/i18n/index.ts'
 import { it, homeSeo as itSeo } from '../src/i18n/it.ts'
 import { projectTags, skillGroups } from '../src/site.ts'
-import { explorePath, homePath, missingPath, preferredLang, privacyPath } from '../src/lib/locale.ts'
+import { explorePath, homePath, missingPath, privacyPath } from '../src/lib/locale.ts'
 import { getExploreHead, getHomeHead, getMissingHead, getPrivacyHead, headOf, socialTags } from '../src/lib/seo.ts'
 
 const shape = (value: unknown): unknown =>
@@ -12,17 +13,17 @@ const shape = (value: unknown): unknown =>
     : typeof value
 
 test('both languages have the same texts, and the facts have a text for each entry', () => {
-  expect(shape(dictionary.it)).toStrictEqual(shape(dictionary.en))
-  expect(projectTags.length).toBe(dictionary.en.projects.items.length)
+  expect(shape(getTranslations('it'))).toStrictEqual(shape(getTranslations('en')))
+  expect(projectTags.length).toBe(getTranslations('en').projects.items.length)
 
   for (const { category } of skillGroups) {
-    expect(dictionary.it.skills.categories[category]).toBeTruthy()
+    expect(getTranslations('it').skills.categories[category]).toBeTruthy()
   }
 })
 
 test('switching languages reuses independent copies without changing the text used by the animation', () => {
-  const first = dictionary.it
-  const second = dictionary.en
+  const first = getTranslations('it')
+  const second = getTranslations('en')
 
   for (const [copy, source] of [
     [first, it],
@@ -33,8 +34,8 @@ test('switching languages reuses independent copies without changing the text us
     expect(JSON.stringify(copy)).toBe(JSON.stringify(source))
   }
 
-  expect(dictionary.it).toBe(first)
-  expect(dictionary.en).toBe(second)
+  expect(getTranslations('it')).toBe(first)
+  expect(getTranslations('en')).toBe(second)
 })
 
 test.each(['it', 'en'] as const)('the %s page heads and browser titles match the catalog', (lang) => {
@@ -72,11 +73,11 @@ test.each(['it', 'en'] as const)('the %s page heads and browser titles match the
 })
 
 test('the choice of the visitor wins, then the browser, and a crawler stays on the page it asked for', () => {
-  expect(preferredLang(undefined, null)).toBe('it')
-  expect(preferredLang('it', 'en-US,en;q=0.9')).toBe('it')
-  expect(preferredLang('en', 'it-IT')).toBe('en')
-  expect(preferredLang('xx', 'fr-FR,fr;q=0.9,en;q=0.8')).toBe('en')
-  expect(preferredLang(undefined, 'it-IT,it;q=0.9,en;q=0.8')).toBe('it')
-  expect(preferredLang(undefined, 'en-US,en;q=0.9,it;q=0.8')).toBe('en')
-  expect(preferredLang(undefined, '*')).toBe('it')
+  expect(locale.preferred({ stored: undefined, accepted: null })).toBe('it')
+  expect(locale.preferred({ stored: 'it', accepted: 'en-US,en;q=0.9' })).toBe('it')
+  expect(locale.preferred({ stored: 'en', accepted: 'it-IT' })).toBe('en')
+  expect(locale.preferred({ stored: 'xx', accepted: 'fr-FR,fr;q=0.9,en;q=0.8' })).toBe('en')
+  expect(locale.preferred({ stored: undefined, accepted: 'it-IT,it;q=0.9,en;q=0.8' })).toBe('it')
+  expect(locale.preferred({ stored: undefined, accepted: 'en-US,en;q=0.9,it;q=0.8' })).toBe('en')
+  expect(locale.preferred({ stored: undefined, accepted: '*' })).toBe('it')
 })

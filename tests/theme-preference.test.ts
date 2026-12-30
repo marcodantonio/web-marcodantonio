@@ -3,7 +3,7 @@ import {
   documentTheme,
   explicitTheme,
   resolveTheme,
-  themeWithDefault,
+  themePreference,
   preferenceStorage,
   systemDark,
   watchSystemTheme,
@@ -81,27 +81,23 @@ test('reads the system color without invoking deprecated listener APIs', () => {
   expect(media.removeListener).not.toHaveBeenCalled()
 })
 
-test('resolves both automatic preferences without changing explicit colors or cookie defaults', () => {
-  expect(resolveTheme('auto', true)).toBe('dark')
+test('resolves system preference without changing explicit colors', () => {
+  expect(resolveTheme('system', true)).toBe('dark')
   expect(resolveTheme('system', false)).toBe('light')
   expect(resolveTheme('dark', false)).toBe('dark')
   expect(resolveTheme('light', true)).toBe('light')
-  expect(themeWithDefault('invalid', 'light')).toBe('light')
-  expect(themeWithDefault('dark', 'system')).toBe('dark')
+  expect(themePreference('invalid')).toBe('system')
+  expect(themePreference('dark')).toBe('dark')
 })
 
-test('reads the document palette without a media query unless CSS delegates to the system', () => {
+test('reads the document palette without a media query when the bootstrap set a color', () => {
   const matchMedia = vi.fn(() => ({ matches: true }))
   vi.stubGlobal('window', { matchMedia })
   const root = { dataset: { theme: 'dark' } }
   vi.stubGlobal('document', { documentElement: root })
   expect(documentTheme()).toBe('dark')
-  vi.stubGlobal('getComputedStyle', () => ({ colorScheme: 'light' }))
-  expect(documentTheme('native')).toBe('light')
-  root.dataset.theme = ''
-  expect(documentTheme()).toBe('light')
   expect(matchMedia).not.toHaveBeenCalled()
-  vi.stubGlobal('getComputedStyle', () => ({ colorScheme: 'light dark' }))
-  expect(documentTheme('native')).toBe('dark')
+  root.dataset.theme = ''
+  expect(documentTheme()).toBe('dark')
   expect(matchMedia).toHaveBeenCalledOnce()
 })

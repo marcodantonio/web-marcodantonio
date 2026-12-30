@@ -172,7 +172,7 @@ it('owns one pending prompt, rechecks before showing it and cancels on answer an
     expect(vi.getTimerCount()).toBe(0)
     document.cookie = CONSENT_COOKIE + '=yes; Path=/'
     controller.ask(show, 0)
-    expect(start).not.toHaveBeenCalled()
+    expect(start).toHaveBeenCalledOnce()
     vi.advanceTimersByTime(0)
     expect(start).toHaveBeenCalledOnce()
     controller.ask(show, CONSENT_DELAY_MS)

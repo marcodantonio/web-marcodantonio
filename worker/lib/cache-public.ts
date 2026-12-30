@@ -1,3 +1,5 @@
+import { preventStorage } from './cache-storage.ts'
+
 const credentialFields = 'Cookie, Authorization'
 const credentials = credentialFields.toLowerCase()
 
@@ -78,4 +80,21 @@ export function varyByCredentials(headers: Headers) {
   if (vary === undefined || vary === 'accept-encoding') {
     headers.append('Vary', credentialFields)
   }
+}
+
+/** The site must opt in after checking the route, representation and any tenant restrictions. */
+export function allowPublicCache(request: Request, response: Response, published: boolean) {
+  if (!eligibleForCache(request, response, published)) {
+    preventStorage(response.headers)
+
+    return false
+  }
+
+  varyByCredentials(response.headers)
+
+  return true
+}
+
+export function eligibleForCache(request: Request, response: Response, published: boolean) {
+  return published && anonymousRead(request) && publicResponse(response)
 }

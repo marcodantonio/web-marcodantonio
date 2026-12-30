@@ -98,6 +98,7 @@ html[data-decoding] :is(main, header, footer) { text-shadow: 0 0 14px color-mix(
   > nav:not([popover]) a { position: relative; padding-block: 8px; font-size: 0.9375rem; font-weight: 500; }
   > nav:not([popover]) i { position: absolute; inset: auto 0 2px; height: 3px; border-radius: 2px; background: var(--signal); }
   svg { position: relative; width: 16px; height: 16px; }
+  [data-theme-icon] { stroke-width: 2; }
 }
 
 [data-part="skip"] {
@@ -1262,7 +1263,7 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   @page { margin: 16mm; }
   :root, html[data-theme='dark'] { --ground: #fff !important; --ink: #000 !important; --signal: #000 !important; --soft: #333; --lift: #fff; }
   html { font-size: 11pt; }
-  body > :is(header, footer, [data-part="consent"]), astro-island > :not(main, astro-slot:has(> main)), form, main [data-part="action"], [data-chapter="ask"], [data-part="taste"] { display: none !important; }
+  body > :is(header, footer, [data-part="consent"]), [data-scene] > :not(main), [data-part="descent"], form, main [data-part="action"], [data-chapter="ask"], [data-part="taste"] { display: none !important; }
   * { transition: none !important; }
   main :is([data-part], [data-chapter]) { min-height: 0; margin: 0 !important; padding: 0 !important; max-width: none; width: auto; transform: none; align-self: auto !important; }
   main > [data-chapter] { padding-bottom: 9mm !important; }
@@ -1272,3 +1273,9 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
   [data-part="tags"] li { padding: 0; background: none; }
   main [data-part="word"] { margin-right: 0.24em !important; }
 }
+
+/* The scene boundary keeps the document layout. Native hidden controls stay out of flex layouts. */
+[data-scene] { display: contents; }
+[data-part="explore"] [hidden], [data-part="descent"][hidden],
+[data-part="toolbar"] [aria-checked="true"] svg + svg,
+[data-part="toolbar"] [aria-checked="false"] svg:first-child { display: none; }

@@ -43,25 +43,29 @@ test('describes actual request and response media, rate limits and game constrai
   assert.equal(paths['/api/scores'].get.parameters[0].name, 'game')
   assert.equal(components.schemas.ScoreInput.oneOf.length, 2)
   const batch = components.schemas.VisitBatch
-  assert.deepEqual(batch.anyOf, [{ required: ['language'] }, { required: ['lang'] }])
-  assert.deepEqual(batch.properties.language.enum, batch.properties.lang.enum)
-  assert.equal(batch.properties.lang.deprecated, true)
+  assert.ok(batch.required.includes('language'))
+  assert.deepEqual([...batch.properties.language.enum].sort(), ['en', 'it'])
+  assert.equal(Object.hasOwn(batch.properties, 'lang'), false)
 })
 
 test('the static index rejects duplicate, dynamic, missing and additional Worker registrations', async () => {
-  for (const entry of [
-    "'/api/health': { POST: health }",
-    "'/api/new': { GET: health, GET: duplicate }",
-    "'/api/new': { GET: read }",
-    '[dynamicPath]: { GET: read }',
-    "'/api/new': { ...methods }",
+  const operation = ".post('/api/contact', sendContact)"
+  for (const replacement of [
+    operation + operation,
+    '.post(dynamicPath, sendContact)',
+    ".get('/api/new', read)" + operation,
+    ".put('/api/contact', sendContact)",
+    '',
   ]) {
-    await assert.rejects(buildContract(source.replace("'/api/health':", entry + ", '/api/health':")))
+    const changed = source.replace(operation, replacement)
+    assert.notEqual(changed, source)
+    await assert.rejects(buildContract(changed))
   }
-
-  await assert.rejects(buildContract(source.replace("'/api/contact': { POST:", "'/api/contact': { PUT:")))
-  await assert.rejects(buildContract(source.replace("'/api/contact': { POST: sendContact },", '')))
-  assert.throws(() => readWorkerRoutes("const ROUTES = { '/api/x': { [method]: send } }"))
+  assert.throws(() =>
+    readWorkerRoutes(
+      "function createDispatch(cache) { const routes = new NativeRouter().use('*', siteGuard(cache))[method]('/api/x', send);return routes.handler({}) }"
+    )
+  )
 })
 
 test('extra metadata or nested links must not disclose the private inventory', () => {
@@ -117,7 +121,7 @@ test('rejects duplicate, foreign or missing documentation links and incorrect re
 test('checks the advertised method on its own Worker route, ignoring comments and unrelated handlers', () => {
   const source = `
     // '/cv/it': { POST: sendCv }
-    const ROUTES = { '/cv/it': { GET: sendCv }, '/api/other': { POST: send } }
+    function createDispatch(cache) { const routes = new NativeRouter().use('*', siteGuard(cache)).get('/cv/it', sendCv).post('/api/other', send);return routes.handler({}) }
   `
   const endpoint = { method: 'GET', path: new URL('/cv/it', site).href, description: 'CV' }
   validateEndpoints([endpoint], site, source)

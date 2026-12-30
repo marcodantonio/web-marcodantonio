@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.worker.json",
   "compilerOptions": { "lib": ["ESNext", "DOM", "DOM.Iterable"], "noUncheckedIndexedAccess": false },
-  "include": ["worker", "tests/**/*.ts", "tests/**/*.tsx"],
+  "include": ["worker", "tests/**/*.ts"],
   "exclude": ["tests/dom/**", "tests/e2e/**"]
 }

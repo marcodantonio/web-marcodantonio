@@ -1,7 +1,7 @@
-/** Verify the resting state before React starts and between native animations. */
+/** Verify the resting state before handlers start and between native animations. */
 import { expectAccessible } from './axe.ts'
 import type { Locator, Page } from '@playwright/test'
-import { dictionary } from '../../src/i18n'
+import { getTranslations } from '../../src/i18n'
 import { expect, test } from './fixture'
 
 /** Measure the visible fill, independently of how the score is drawn. */
@@ -85,10 +85,12 @@ test.describe('before hydration', () => {
 
   test('the language, theme and five initial scores need no script or inline styles', async ({ page }) => {
     await page.goto('/en')
-    const projects = page.locator('#projects astro-slot [data-part="project"]')
-    await expect(projects.locator('h3')).toHaveText(dictionary.en.projects.items.map(({ title }) => title))
+    const projects = page.locator('#projects [data-part="project"]')
+    await expect(projects.locator('h3')).toHaveText(getTranslations('en').projects.items.map(({ title }) => title))
     await expect(projects.nth(3).locator('[data-part="taste"]')).toHaveAttribute('inert')
-    await expect(page.locator('#projects [aria-current="step"]')).toHaveText(dictionary.en.projects.items[0]!.short)
+    await expect(page.locator('#projects [aria-current="step"]')).toHaveText(
+      getTranslations('en').projects.items[0]!.short
+    )
     await expect(page.locator('style').filter({ hasText: 'data-leaving' })).toHaveCount(0)
     await expect(page.locator('header [aria-pressed="true"] i')).toHaveCount(2)
     await expect(page.locator('header [lang="en"] i')).toBeVisible()
@@ -111,13 +113,13 @@ test('switches move from their current position and respect changes to reduced m
   const x = () => marker.evaluate((node) => node.getBoundingClientRect().x)
   const start = await x()
   await sampleMotion(page, async () => {
-    await theme.getByRole('button', { name: dictionary.it.controls.themes.dark }).press('Enter')
+    await theme.getByRole('button', { name: getTranslations('it').controls.themes.dark }).press('Enter')
     await pause(marker, 'transform', 60)
   })
   const moving = await x()
   expect(moving).toBeGreaterThan(start)
   await sampleMotion(page, async () => {
-    await theme.getByRole('button', { name: dictionary.it.controls.themes.auto }).press('Enter')
+    await theme.getByRole('button', { name: getTranslations('it').controls.themes.system }).press('Enter')
     await pause(marker, 'transform')
   })
   expect(await x()).toBeCloseTo(moving, 0)
@@ -166,7 +168,7 @@ test('the chapter underline travels between links of different widths', async ({
   const mark = nav.locator('i')
   const visit = async (id: string) => {
     await page.locator('#' + id).evaluate((element) => element.scrollIntoView({ behavior: 'instant', block: 'center' }))
-    await expect(nav.locator('a[aria-current]')).toHaveAttribute('href', '/#' + id)
+    await expect(nav.locator('a[aria-current]')).toHaveAttribute('href', '/it#' + id)
   }
 
   await visit('skills')
@@ -193,18 +195,22 @@ test('ranking animates from the old order and the latest scores survive rapid ch
   await page.locator('[data-part="stops"] button').nth(3).press('Enter')
   const taste = page.locator('[data-part="taste"]')
   await expect(taste).not.toHaveAttribute('inert')
-  await expect(page.locator('#projects [aria-current="step"]')).toHaveText(dictionary.it.projects.items[3]!.short)
-  await expect(page.locator('#projects [data-state="active"] h3')).toHaveText(dictionary.it.projects.items[3]!.title)
+  await expect(page.locator('#projects [aria-current="step"]')).toHaveText(
+    getTranslations('it').projects.items[3]!.short
+  )
+  await expect(page.locator('#projects [data-state="active"] h3')).toHaveText(
+    getTranslations('it').projects.items[3]!.title
+  )
   const rows = taste.locator('ol li')
   const tags = taste.locator('button')
   const sport = tags.nth(3)
-  const hike = rows.filter({ hasText: dictionary.it.taste.items[3]! })
+  const hike = rows.filter({ hasText: getTranslations('it').taste.items[3]! })
   const offset = () =>
     hike.evaluate((item) => item.getBoundingClientRect().y - item.parentElement!.getBoundingClientRect().y)
   const before = await offset()
   await sampleMotion(page, async () => {
     await sport.press('Enter')
-    await expect(rows.nth(1)).toHaveText(dictionary.it.taste.items[3]!)
+    await expect(rows.nth(1)).toHaveText(getTranslations('it').taste.items[3]!)
 
     if (await taste.locator('ol').isVisible()) {
       await Promise.all([pause(hike, 'transform'), pause(hike.locator(':scope > :first-child'), 'transform', 100)])
@@ -219,14 +225,14 @@ test('ranking animates from the old order and the latest scores survive rapid ch
   await sport.press('Enter')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect.poll(() => activeAnimations(taste.locator('ol *'))).toBe(0)
-  const items = dictionary.it.taste.items
+  const items = getTranslations('it').taste.items
   await expect(rows).toHaveText([items[0]!, items[3]!, items[4]!, items[1]!, items[2]!])
 
   await expect(taste.locator('ol')).toBeVisible()
   expect(await scores(taste)).toEqual([50, 50, 30, 10, 0])
 
   await page.locator('header button[lang="en"]').first().press('Enter')
-  const translated = dictionary.en.taste.items
+  const translated = getTranslations('en').taste.items
   await expect(rows).toHaveText([translated[0]!, translated[3]!, translated[4]!, translated[1]!, translated[2]!])
   await expect(sport).toHaveAttribute('aria-pressed', 'true')
   await expect(taste.locator('[style], [class]')).toHaveCount(0)
@@ -266,7 +272,7 @@ test('chat messages rise and the waiting dots fade out before removal', async ({
     release()
   }
 
-  await expect(log).toContainText(dictionary.it.errors.security)
+  await expect(log).toContainText(getTranslations('it').errors.security)
   const opacity = await waiting.evaluate((node) => Number(getComputedStyle(node).opacity))
   expect(opacity).toBeGreaterThan(0)
   expect(opacity).toBeLessThan(1)
@@ -289,7 +295,7 @@ test('a new question interrupts the exit without losing its own indicator', asyn
   await open(page, baseURL)
   const log = page.getByRole('log')
   const dots = log.locator('[data-waiting]')
-  const question = page.getByRole('textbox', { name: dictionary.it.ask.placeholder })
+  const question = page.getByRole('textbox', { name: getTranslations('it').ask.placeholder })
   const script = page.locator('#cf-turnstile-script')
 
   try {
@@ -299,7 +305,7 @@ test('a new question interrupts the exit without losing its own indicator', asyn
     await expect(dots).toHaveCSS('opacity', '1')
     await sampleMotion(page, async () => {
       await script.dispatchEvent('error')
-      await expect(log).toContainText(dictionary.it.errors.security)
+      await expect(log).toContainText(getTranslations('it').errors.security)
       await pause(dots, 'opacity', 150)
     })
     await question.press('Enter')
@@ -310,9 +316,9 @@ test('a new question interrupts the exit without losing its own indicator', asyn
     await expect(dots).toHaveCount(0)
     await expect(log.locator('p')).toHaveText([
       'One',
-      dictionary.it.errors.security,
+      getTranslations('it').errors.security,
       'Two',
-      dictionary.it.errors.security,
+      getTranslations('it').errors.security,
     ])
     await expect.poll(() => activeAnimations(log.locator('p'))).toBe(0)
   } finally {
@@ -347,6 +353,6 @@ test('Tab reaches the listed demo before its scene is selected', async ({ page, 
   await expect(taste.locator('button').first()).toBeFocused()
   await page.keyboard.press('Space')
   await expect(taste.locator('button').first()).toHaveAttribute('aria-pressed', 'false')
-  await expect(taste.locator('ol li')).toHaveText(dictionary.it.taste.items)
+  await expect(taste.locator('ol li')).toHaveText(getTranslations('it').taste.items)
   await expectAccessible(page, { include: ['[data-part="taste"]'] })
 })

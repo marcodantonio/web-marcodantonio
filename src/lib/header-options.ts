@@ -1,5 +1,5 @@
 import type { Lang } from '@/i18n'
-import type { ThemePreference } from '@/lib/theme'
+import type { ThemePreference } from '@/lib/theme-preference'
 
 /** Chapter order in desktop and mobile navigation. */
 export const SECTIONS = ['about', 'projects', 'experience', 'skills', 'ask', 'contact'] as const
@@ -9,4 +9,4 @@ export const LANGS: { id: Lang; name: string }[] = [
   { id: 'en', name: 'English' },
 ]
 /** Preference order shared by both headers. */
-export const THEMES: ThemePreference[] = ['auto', 'light', 'dark']
+export const THEMES: ThemePreference[] = ['system', 'light', 'dark']

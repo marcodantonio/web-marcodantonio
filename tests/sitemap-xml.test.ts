@@ -1,5 +1,7 @@
+import { localizedUrls, pageAlternates } from '../src/lib/locale-urls.ts'
+import { locale } from '../src/i18n/locales.ts'
 import { expect, it } from 'vitest'
-import { buildSitemapXml, sitemapResponse } from '../src/lib/sitemap'
+import { buildSitemapXml, sitemapLanguages, sitemapResponse, withDefaultAlternate } from '../src/lib/sitemap'
 
 it('emits an empty URL set without a language namespace', () => {
   expect(buildSitemapXml([])).toBe(
@@ -47,4 +49,29 @@ it('serves ordered UTF-8 XML with one final newline and preserves route cache he
   expect(headers.has('Content-Type')).toBe(false)
   expect(await response.text()).toBe(buildSitemapXml(entries) + '\n')
   expect(sitemapResponse(entries).headers.has('Cache-Control')).toBe(false)
+})
+
+it('keeps x-default as an alternate without indexing a third page', () => {
+  const links = { 'x-default': 'https://example.test/', it: 'https://example.test/it', en: 'https://example.test/en' }
+  expect(sitemapLanguages(links, { priority: '0.5' })).toEqual([
+    { loc: links.it, alternates: links, priority: '0.5' },
+    { loc: links.en, alternates: links, priority: '0.5' },
+  ])
+})
+
+it('uses the primary language URL even on the home page', () => {
+  const links = { en: '/en', it: '/it' }
+  expect(withDefaultAlternate(links, 'en')).toEqual({ ...links, 'x-default': '/en' })
+  expect(withDefaultAlternate(links, 'it')['x-default']).toBe('/it')
+  expect(() => withDefaultAlternate({ en: '' }, 'en')).toThrow()
+})
+
+it('keeps canonical origin, language and default consistent across the head and sitemap', () => {
+  const site = new URL('https://canonical.example')
+  const links = pageAlternates(site, '/guide', (lang, slug) => '/' + lang + '/' + slug)
+  for (const lang of locale.languages) expect(links[lang]).toBe(site.origin + '/' + lang + '/guide')
+  expect(links['x-default']).toBe(links[locale.fallback])
+  expect(() => localizedUrls(site, () => '//other.example/page')).toThrow()
+  expect(() => localizedUrls(site, () => '/wrong/path')).toThrow()
+  expect(localizedUrls(site, (lang) => '/' + lang + '/guide/?test=1#section')).toEqual(links)
 })

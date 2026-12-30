@@ -5,7 +5,7 @@ import { skyAt, START } from '@/features/explore/lib/sky'
 import type { Levels, Sound } from '@/features/explore/lib/sound'
 import { createWeather } from '@/features/explore/lib/weather'
 import type { World } from '@/features/explore/lib/world'
-import type { Theme, ThemePreference } from '@/lib/theme'
+import type { ExplicitTheme as Theme, ThemePreference } from '@/lib/theme-preference'
 
 /** Meters where the visitor hears the waltz, the wind of the funnel and the volcano. */
 const [HALL, WIND, ROAR] = [70, 110, 260]
@@ -68,7 +68,7 @@ export function createAtmosphere({ world, scene, puffs, sound, still, onShake, o
   return {
     /** With "auto" the day goes on, and it starts near the light of the page. */
     setLight(preference: ThemePreference, theme: Theme) {
-      if (preference === 'auto' && !still) {
+      if (preference === 'system' && !still) {
         day ??= START[theme]
       } else {
         day = null

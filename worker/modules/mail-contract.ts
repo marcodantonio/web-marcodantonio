@@ -221,16 +221,17 @@ type InboxLetter = MailContent & {
 export type InboxEnv = {
   MAIL_INBOX_DEV?: string | undefined
   SMTP_RELAY_URL?: string | undefined
-  SMTP_RELAY_TOKEN?: string | undefined
+  MAIL_INBOX_TOKEN?: string | undefined
 }
 
 /** The flag opts in locally. Reject conflicting overrides and always use the fixed inbox address. */
-export function localInbox(env: InboxEnv, development: boolean, token = env.SMTP_RELAY_TOKEN) {
+export function localInbox(env: InboxEnv, development: boolean) {
   if (env.MAIL_INBOX_DEV === undefined && env.SMTP_RELAY_URL === undefined) {
     return null
   }
 
-  const conflictingRelay = env.SMTP_RELAY_URL !== undefined && env.SMTP_RELAY_URL !== inboxUrl
+  const token = env.MAIL_INBOX_TOKEN
+  const conflictingRelay = env.SMTP_RELAY_URL !== undefined
 
   if (!development || env.MAIL_INBOX_DEV !== '1' || conflictingRelay) {
     throw new Error('Invalid development mail inbox configuration')
@@ -242,10 +243,10 @@ export function localInbox(env: InboxEnv, development: boolean, token = env.SMTP
       const response = await fetch(inboxUrl, {
         method: 'POST',
         redirect: 'manual',
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(receiptTimeoutMs),
         headers: {
           'content-type': 'application/json',
-          ...(token ? { 'x-relay-token': token } : {}),
+          ...(token ? { 'x-inbox-token': token } : {}),
         },
         body: JSON.stringify(letter),
       })
@@ -339,6 +340,22 @@ function cloudAddress(address: string | InboxAddress) {
 
 type DeliveryDecision = ReturnType<typeof decideMailDelivery>
 
+const receiptTimeoutMs = 10_000
+
+/** A timeout cannot cancel provider acceptance. Keep the original intent closed to replay. */
+async function awaitReceipt(submit: () => Promise<MailOutcome>): Promise<MailOutcome> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<MailOutcome>((resolve) => {
+    timer = setTimeout(() => resolve({ status: 'uncertain', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }), receiptTimeoutMs)
+  })
+
+  try {
+    return await Promise.race([submit(), timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** Bind the receipt to its original transport and share one immutable decision per attempt. */
 function singleAttempt(submit: () => Promise<MailOutcome>, inbox: DeliveryOptions['inbox']) {
   let attempt: Promise<DeliveryDecision> | undefined
@@ -346,7 +363,7 @@ function singleAttempt(submit: () => Promise<MailOutcome>, inbox: DeliveryOption
   return () => {
     // Assign the promise before invoking provider code, even when it calls back synchronously.
     attempt ??= Promise.resolve()
-      .then(submit)
+      .then(() => awaitReceipt(submit))
       .then((outcome) => Object.freeze(decideMailDelivery(outcome, inbox)))
 
     return attempt
@@ -362,6 +379,22 @@ export function prepareMailDelivery(
 
   if (!sender) {
     throw new Error('Invalid mail sender')
+  }
+
+  const recipients = typeof to === 'string' ? [to] : to
+  const addresses = replyTo === undefined ? recipients : [...recipients, replyTo]
+
+  if (
+    !recipients.length ||
+    unsafeHeader(content.subject) ||
+    addresses.some((address) =>
+      typeof address === 'string'
+        ? unsafeHeader(address) || !validMailbox(address)
+        : unsafeHeader(address.email) || !validMailbox(address.email) || unsafeHeader(address.name ?? '')
+    ) ||
+    Object.entries(headers ?? {}).some(([key, value]) => unsafeHeader(key) || unsafeHeader(value))
+  ) {
+    throw new Error('Invalid mail header')
   }
 
   if (inbox) {

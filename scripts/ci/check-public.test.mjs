@@ -9,8 +9,8 @@ const pages = [
   { path: '/en/no-such-page', status: 404, title: /^Page not found - /u },
 ]
 const portfolio = { hosts, pages, attempts: 6, allowFirewall: true }
-const home = { path: '/it/', status: 200, title: 'Home', canonical: true }
-const root = { path: '/', status: 303, locations: ['/it/', '/en/'] }
+const home = { path: '/it', status: 200, title: 'Home', canonical: true }
+const root = { path: '/', status: 307, locations: ['/it', '/en'] }
 const single = { hosts: [hosts[0]], pages: [home, root], attempts: 10, retryAll: true }
 const denied = () => new Response(null, { status: 403 })
 
@@ -161,12 +161,12 @@ test('requires a valid title and canonical together with a permitted language re
   const onRetry = t.mock.fn()
   const { request, wait } = mockHttp(t, (url) => {
     if (url.pathname === '/') {
-      const location = ['/it/', '/it/?sample=private', '/en/'][onRetry.mock.callCount()]
+      const location = ['/it', '/it?sample=private', '/en'][onRetry.mock.callCount()]
 
-      return new Response(null, { status: 303, headers: { location } })
+      return new Response(null, { status: 307, headers: { location } })
     }
 
-    const canonical = onRetry.mock.callCount() === 0 ? 'https://two.test/it/' : url.href
+    const canonical = onRetry.mock.callCount() === 0 ? 'https://two.test/it' : url.href
 
     return new Response('<title>Home</title><link rel="canonical" href="' + canonical + '">')
   })
@@ -183,14 +183,14 @@ test('requires a valid title and canonical together with a permitted language re
 })
 
 test('reports missing title and location even if the status matches', async (t) => {
-  mockHttp(t, (url) => new Response(null, { status: url.pathname === '/' ? 303 : 200 }))
+  mockHttp(t, (url) => new Response(null, { status: url.pathname === '/' ? 307 : 200 }))
   const { problems } = await checkPublic({ ...single, attempts: 1 })
-  assert.match(problems.join('\n'), /it\/.*title/u)
+  assert.match(problems.join('\n'), /it.*title/u)
   assert.match(problems.join('\n'), /location/u)
 })
 
 test('rejects 403 without the firewall policy and never prints untrusted redirect destinations', async (t) => {
-  const redirect = { status: 303, headers: { location: '/it/?sample=private' } }
+  const redirect = { status: 307, headers: { location: '/it?sample=private' } }
   const { request, wait } = mockHttp(t, (url) => (url.pathname === '/' ? new Response(null, redirect) : denied()))
   const { verified, blocked, problems } = await checkPublic(single)
   assert.deepEqual(verified, [])

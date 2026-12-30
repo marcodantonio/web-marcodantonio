@@ -35,7 +35,7 @@ export type Copy = {
     close: string
     language: string
     theme: string
-    themes: { auto: string; light: string; dark: string }
+    themes: { system: string; light: string; dark: string }
   }
 
   detector: {

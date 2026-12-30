@@ -40,7 +40,7 @@ test('frontend code cannot issue database queries or read Worker secrets', () =>
   assert.deepEqual(inspectSource('src/ui.ts', "import { type Worker } from '../worker/index'", 'server'), [])
   assert.deepEqual(inspectSource('src/ui.ts', "export { type Config } from './page.server'", 'server'), [])
   assert.deepEqual(
-    inspectSource('src/auth.route.tsx', "export { handler as action } from './auth.server'", 'server'),
+    inspectSource('src/pages/auth.ts', "export { handler as action } from './auth.server'", 'server'),
     []
   )
   const metadata = '<script type="application/ld+json" set:html={graph} />'
@@ -95,4 +95,15 @@ test('checks static bracket access and local browser imports without reporting c
   assert.deepEqual(inspectSource('src/client.ts', 'import.meta.env.PUBLIC_TURNSTILE_SITE_KEY', 'server'), [])
   assert.deepEqual(inspectSource('src/client.ts', "editor['prepare']()", 'server'), [])
   assert.deepEqual(inspectSource('src/client.ts', "import type { Env } from 'astro:env/server'", 'server'), [])
+})
+
+test('client code cannot extract a private binding by destructuring or aliasing', () => {
+  for (const code of [
+    'const { STRIPE_SECRET_KEY: key } = env',
+    'const { TOTP_ENCRYPTION_KEY } = context.env',
+    "const { 'APPLE_PRIVATE_KEY': key } = import.meta.env",
+  ]) {
+    assert.deepEqual(inspectSource('src/example.ts', code, 'server'), ['client code reads a private binding'])
+  }
+  assert.deepEqual(inspectSource('src/example.ts', 'const { PUBLIC_NAME } = env', 'server'), [])
 })

@@ -13,9 +13,9 @@ test('localized documents advertise their sitemap and retain the Italian default
   const origin = 'https://marcodantonio.it'
 
   for (const [it, en] of [
-    ['/', '/en'],
-    ['/esplora', '/en/explore'],
-    ['/privacy', '/en/privacy'],
+    ['/it', '/en'],
+    ['/it/explore', '/en/explore'],
+    ['/it/privacy', '/en/privacy'],
   ] as const) {
     await page.goto(en)
     await expect(page.locator('head link[rel="sitemap"]')).toHaveAttribute('href', '/sitemap.xml')

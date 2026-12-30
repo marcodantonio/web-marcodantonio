@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { expect, test, vi } from 'vitest'
-import { dictionary } from '@/i18n'
+import { getTranslations } from '@/i18n'
 import { getCvDownloadPath } from '@/lib/cv'
 import { explorePath, homePath, missingPath, privacyPath } from '@/lib/locale'
 import { socialLinks } from '@/site'
@@ -69,27 +69,27 @@ test.each(examples)('only saves the attribution for every event in batch %#', as
   }
 
   const events = [
-    { kind: 'open', name: '/' },
-    { kind: 'click', name: 'play' },
+    { kind: 'open', name: '/it' },
+    { kind: 'click', name: 'play', place: '/it' },
   ]
   const request = new Request('http://localhost/api/visits', {
     method: 'POST',
     headers: { origin: 'http://localhost', host: 'localhost', cookie: 'consent=yes' },
-    body: JSON.stringify({ page: '/', language: 'it', theme: 'dark', source, events }),
+    body: JSON.stringify({ page: '/it', language: 'it', theme: 'dark', source, events }),
   })
   const response = await saveVisits(request, { DB: db } as Env)
   expect(response.status).toBe(204)
-  expect(store.prepare('SELECT source, lang FROM events').all()).toEqual([
-    { source: expected, lang: 'it' },
-    { source: expected, lang: 'it' },
+  expect(store.prepare('SELECT source, language FROM events').all()).toEqual([
+    { source: expected, language: 'it' },
+    { source: expected, language: 'it' },
   ])
 })
 
-test('the report groups legacy values safely before counting distinct visits', () => {
+test('the report groups untrusted values safely before counting distinct visits', () => {
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', ?, 'open', '/', '', 0, '/', 'it', 'dark', 'phone', 'IT', ?)"
+    "INSERT INTO events VALUES (?, 'browser', ?, 'open', '/it', '', 0, '/it', 'it', 'dark', 'phone', 'IT', ?)"
   )
   const totals = new Map<string, number>()
 
@@ -109,7 +109,7 @@ test('the report counts one visit across private sources and omits old or non-op
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', ?, ?, '/', '', 0, '/', 'it', 'dark', 'phone', 'IT', ?)"
+    "INSERT INTO events VALUES (?, 'browser', ?, ?, '/', '', 0, '/it', 'it', 'dark', 'phone', 'IT', ?)"
   )
   const now = Date.now()
   insert.run(now, 'one', 'open', 'reader@example.test')
@@ -119,14 +119,16 @@ test('the report counts one visit across private sources and omits old or non-op
   insert.run(now - 31 * 86_400_000, 'four', 'open', 'newsletter')
 
   expect(db.prepare(report).all()).toEqual([
-    { came_from: 'other', country: 'IT', device: 'phone', lang: 'it', visits: 2 },
+    { came_from: 'other', country: 'IT', device: 'phone', language: 'it', visits: 2 },
   ])
 })
 
 test('historical source dimensions group private values without losing valid country codes', () => {
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
-  const insert = db.prepare("INSERT INTO events VALUES (?, 'browser', ?, 'open', '/', '', 0, '/', ?, 'dark', ?, ?, '')")
+  const insert = db.prepare(
+    "INSERT INTO events VALUES (?, 'browser', ?, 'open', '/it', '', 0, '/', ?, 'dark', ?, ?, '')"
+  )
   const now = Date.now()
   insert.run(now, 'one', 'en?private', 'phone#private', 'IT?private')
   insert.run(now, 'one', 'reader@example.test', 'private', 'IT\0private')
@@ -137,9 +139,9 @@ test('historical source dimensions group private values without losing valid cou
   expect(rows).toHaveLength(3)
   expect(rows).toEqual(
     expect.arrayContaining([
-      { came_from: 'direct', country: 'other', device: 'other', lang: 'other', visits: 2 },
-      { came_from: 'direct', country: 'T1', device: 'tablet', lang: 'it', visits: 1 },
-      { came_from: 'direct', country: '', device: 'desktop', lang: 'en', visits: 1 },
+      { came_from: 'direct', country: 'other', device: 'other', language: 'other', visits: 2 },
+      { came_from: 'direct', country: 'T1', device: 'tablet', language: 'it', visits: 1 },
+      { came_from: 'direct', country: '', device: 'desktop', language: 'en', visits: 1 },
     ])
   )
 })
@@ -186,7 +188,7 @@ test('the Worker and view report keep every chapter, project and localized page'
     'path',
     'ask',
     'contact',
-    ...dictionary.en.projects.items.map(({ short }) => `projects: ${short}`),
+    ...getTranslations('en').projects.items.map(({ short }) => `projects: ${short}`),
   ]
   const pages = (['it', 'en'] as const).flatMap((lang) => [
     homePath(lang),
@@ -210,11 +212,11 @@ test('the Worker and view report keep every chapter, project and localized page'
   expect(rows).toEqual(expect.arrayContaining(labels.map((seen) => ({ seen, visits: 1, seconds_each: 4 }))))
 })
 
-test('the click report groups legacy URLs before counting visits', () => {
+test('the click report groups untrusted URLs before counting visits', () => {
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', ?, 'click', ?, ?, 0, '/', 'it', 'dark', 'phone', 'IT', '')"
+    "INSERT INTO events VALUES (?, 'browser', ?, 'click', ?, ?, 0, '/it', 'it', 'dark', 'phone', 'IT', '')"
   )
   const click = (visit: string, name: string, place = 'contact') => insert.run(Date.now(), visit, name, place)
   click('one', '/cv/en?email=reader@example.test')
@@ -237,13 +239,13 @@ test('the click report groups legacy URLs before counting visits', () => {
   )
 })
 
-test('legacy click rows keep navigation and button labels without URL details', () => {
+test('stored click rows keep navigation and button labels without URL details', () => {
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', 'visit', 'click', ?, ?, 0, '/', 'it', 'dark', 'phone', 'IT', '')"
+    "INSERT INTO events VALUES (?, 'browser', 'visit', 'click', ?, ?, 0, '/it', 'it', 'dark', 'phone', 'IT', '')"
   )
-  const anchors = ['content', 'home', ...Object.keys(dictionary.en.nav)]
+  const anchors = ['content', 'home', ...Object.keys(getTranslations('en').nav)]
   const paths = (['it', 'en'] as const).flatMap((lang) => [
     homePath(lang),
     privacyPath(lang),
@@ -254,12 +256,12 @@ test('legacy click rows keep navigation and button labels without URL details', 
     ...paths,
     ...socialLinks.map(({ href }) => href),
     ...['', '/', '/en'].flatMap((base) => anchors.map((id) => `${base}#${id}`)),
-    ...dictionary.en.ask.chips,
+    ...getTranslations('en').ask.chips,
     '3D scene',
   ]
   const cases = [
     ...controls.map((name) => [name, name]),
-    ['/privacy#reader', '/privacy'],
+    ['/it/privacy#reader', '/it/privacy'],
     ['https://github.com/marcodantonio?ref=private', 'https://github.com/marcodantonio'],
     ['blob:https://example.test/unique-id', 'blob'],
     ['//example.test/reader', 'other'],
@@ -283,7 +285,7 @@ test('legacy click rows keep navigation and button labels without URL details', 
     expect(query.get()).toEqual({ clicked, place: 'projects: AI agents', clicks: 1, visits: 1 })
   }
 
-  for (const { short } of dictionary.en.projects.items) {
+  for (const { short } of getTranslations('en').projects.items) {
     const place = `projects: ${short}`
     clear.run()
     insert.run(Date.now(), 'play', place)

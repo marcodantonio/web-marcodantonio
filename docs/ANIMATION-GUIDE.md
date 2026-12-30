@@ -4,7 +4,7 @@ The page has one main motion: a body of blocks that changes shape with the scrol
 
 ## The stage
 
-`src/features/stage/stage.tsx` mounts one fixed canvas behind the page and links the scroll to it. It loads `engine.ts` and the font for the greeting in parallel. When `has3d()` in `device.ts` finds WebGL 2, the stage also loads `scenery.ts` and the Three.js WebGL renderer at the same time.
+`src/features/stage/stage.ts` mounts one fixed canvas behind the page and links the scroll to it. It loads `engine.ts` and the font for the greeting in parallel. When `has3d()` in `device.ts` finds WebGL 2, the stage also loads `scenery.ts` and the Three.js WebGL renderer at the same time.
 
 - 4,096 blocks with a mouse, 2,304 on touch. They are one instanced mesh.
 - The style is a tropical island that runs on technology. Every shape mixes nature with light that stands for data.
@@ -111,7 +111,7 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 - `Tracker` keeps detection boxes on the face, the crate and the skill in focus. The box of a skill follows the part as the shader draws it: nearer, larger and turned. The engine reports their place in `stageSignal.seen`.
 - Text arrives from its own side with a CSS scroll timeline. Browsers without it show the text at once.
 - CSS transitions handle project changes and small states.
-- `site-shell.tsx` checks the motion setting before loading `smooth-scroll.tsx` on idle or after a short delay. With reduced motion it skips the download and keeps native scrolling. Turning reduced motion off starts Lenis on the GSAP ticker. Turning it back on stops Lenis and restores native scrolling.
+- `src/layouts/site.ts` checks the motion setting before loading `src/lib/scroll-engine.ts` on idle or after a short delay. With reduced motion it skips the download and keeps native scrolling. Turning reduced motion off starts Lenis on the GSAP ticker. Turning it back on stops Lenis and restores native scrolling.
 - Import GSAP only from `@/lib/gsap`.
 - Read the scroll through `src/lib/scroll-signal` or ScrollTrigger. Do not add scroll listeners.
 

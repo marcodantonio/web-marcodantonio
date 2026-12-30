@@ -240,7 +240,6 @@ const site = {
   nameOf: labels.nameOf,
   placeNow: labels.placeNow,
   page: () => 'home',
-  languageKey: 'lang',
   language: () => 'it',
   theme: () => 'light' as const,
 } as const
@@ -275,30 +274,25 @@ it.each([
   { search: '', referrer: location.origin + '/private', source: '' },
   { search: '', referrer: '', source: '' },
 ])(
-  'sends only public attribution and the previous page on opening with $referrer and $search',
+  'sends only public attribution without inferring clicks on opening with $referrer and $search',
   async ({ search, referrer, source }) => {
     const original = location.href
     const state = history.state
     const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok)
-    const previousPage = vi.fn(() => 'previous')
     vi.spyOn(document, 'referrer', 'get').mockReturnValue(referrer)
 
     try {
       history.replaceState(state, '', location.pathname + search)
-      stop = startSiteVisits({ ...site, request, previousPage })
+      stop = startSiteVisits({ ...site, request })
       vi.advanceTimersByTime(15_000)
       await drain()
-      expect(previousPage).toHaveBeenCalledOnce()
       expect(request).toHaveBeenCalledTimes(2)
       expect(JSON.parse(String(request.mock.calls[0]![1].body))).toStrictEqual({
         page: 'home',
         language: 'it',
         theme: 'light',
         source,
-        events: [
-          { kind: 'open', name: 'home' },
-          { kind: 'click', name: 'home', place: 'previous' },
-        ],
+        events: [{ kind: 'open', name: 'home' }],
       })
       expect(JSON.parse(String(request.mock.calls[1]![1].body))).toMatchObject({
         source,
@@ -316,13 +310,11 @@ it('freezes batch metadata before waiting for a lock and rechecks page eligibili
   let language = 'IT-CH'
   let theme: 'light' | 'dark' = 'dark'
   let eligible = true
-  const onDispatch = vi.fn()
-  const client = createVisitClient(request, { languageKey: 'lang', languages: ['it', 'en'] })
+  const client = createVisitClient(request, { languages: ['it', 'en'] })
 
   await navigator.locks.request('visit-cookies', () => {
     stop = client.start({
       ...site,
-      onDispatch,
       page: () => page,
       language: () => language,
       theme: () => theme,
@@ -350,7 +342,6 @@ it('freezes batch metadata before waiting for a lock and rechecks page eligibili
   vi.advanceTimersByTime(15_000)
   await drain()
   expect(request).toHaveBeenCalledOnce()
-  expect(onDispatch).toHaveBeenCalledExactlyOnceWith([{ kind: 'open', name: 'home' }])
   stop?.()
   await client.forget()
   expect(request.mock.calls.map(([, options]) => options.method)).toEqual(['POST', 'DELETE'])
@@ -358,7 +349,7 @@ it('freezes batch metadata before waiting for a lock and rechecks page eligibili
 
 it('invalidates a final pagehide batch even if consent returns before the lock is released', async () => {
   const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok)
-  const client = createVisitClient(request, { languageKey: 'language', languages: ['it'] })
+  const client = createVisitClient(request, { languages: ['it'] })
   stop = client.start(site)
   await drain()
   await navigator.locks.request('visit-cookies', () => {
@@ -452,9 +443,9 @@ it('stops the clock if a pending send discovers withdrawal before the next timer
   expect(request).not.toHaveBeenCalled()
 })
 
-it.each(['lang', 'language'] as const)('reads document defaults and excludes consent controls for %s', async (key) => {
+it('reads document defaults and excludes consent controls', async () => {
   const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok)
-  const client = createVisitClient(request, { languageKey: key, languages: ['it', 'en'] })
+  const client = createVisitClient(request, { languages: ['it', 'en'] })
   const root = document.documentElement
   const theme = root.dataset['theme']
   const panel = document.body.appendChild(document.createElement('aside'))
@@ -505,13 +496,15 @@ it.each(['lang', 'language'] as const)('reads document defaults and excludes con
 
 it.each([
   null,
+  { code: 'no_consent', message: 'Denied' },
+  { code: 'forbidden', message: 'Denied' },
   { error: 'no_consent' },
   { code: 'forbidden', error: 'Denied' },
   { success: false, error: { code: 'NO_CONSENT', message: 'Denied' } },
 ])('blocks later batches after a consent refusal without blocking removal', async (body) => {
   const denied = body === null ? new Response(null, { status: 403 }) : Response.json(body, { status: 403 })
   const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok).mockResolvedValueOnce(denied)
-  const client = createVisitClient(request, { languageKey: 'lang', languages: ['it'] })
+  const client = createVisitClient(request, { languages: ['it'] })
   stop = client.start(site)
   await drain()
   click()

@@ -1,4 +1,5 @@
 export type ExplicitTheme = 'light' | 'dark'
+export type ThemePreference = ExplicitTheme | 'system'
 
 /** Local storage key for theme writes and cross-tab updates. */
 export const THEME_KEY = 'theme'
@@ -6,7 +7,7 @@ export const THEME_KEY = 'theme'
 /** Shared query for the browser's preferred color scheme. */
 export const DARK_QUERY = '(prefers-color-scheme: dark)'
 
-/** Leave the fallback (cookie default, auto or system) to the caller. */
+/** Only light and dark override the system color scheme. */
 export function explicitTheme(value: unknown): ExplicitTheme | null {
   return value === 'light' || value === 'dark' ? value : null
 }
@@ -31,12 +32,8 @@ export const preferenceStorage = {
   },
 }
 
-/** Keep the site-specific default when the input has no explicit color. */
-export function themeWithDefault<Fallback extends ExplicitTheme | 'auto' | 'system'>(
-  value: unknown,
-  fallback: Fallback
-): ExplicitTheme | Fallback {
-  return explicitTheme(value) ?? fallback
+export function themePreference(value: unknown): ThemePreference {
+  return explicitTheme(value) ?? 'system'
 }
 
 function systemQuery() {
@@ -93,30 +90,16 @@ export function watchStoredTheme(onChange: (theme: ExplicitTheme | null) => void
 }
 
 /** Resolve automatic preferences without persisting the current system color. */
-export function resolveTheme(preference: ExplicitTheme | 'auto' | 'system', dark: boolean): ExplicitTheme {
+export function resolveTheme(preference: ExplicitTheme | 'system', dark: boolean): ExplicitTheme {
   return explicitTheme(preference) ?? (dark ? 'dark' : 'light')
 }
 
-/** Native color-scheme can resolve a palette even without an explicit document preference. */
-export function documentTheme(mode: 'attribute' | 'native' = 'attribute'): ExplicitTheme {
-  const root = document.documentElement
-  const selected = explicitTheme(root.dataset['theme'])
-
-  if (mode === 'attribute') {
-    return selected ?? 'light'
-  }
-
-  return explicitTheme(getComputedStyle(root).colorScheme) ?? selected ?? resolveTheme('system', systemDark())
+export function documentTheme(): ExplicitTheme {
+  return explicitTheme(document.documentElement.dataset['theme']) ?? resolveTheme('system', systemDark())
 }
 
-/** A missing attribute lets CSS follow the system. Only opt-in browser chrome follows the palette. */
-export function applyDocumentTheme(theme: ExplicitTheme | null) {
+export function applyDocumentTheme(theme: ExplicitTheme) {
   const { dataset } = document.documentElement
-
-  if (theme === null) {
-    delete dataset['theme']
-    return
-  }
 
   if (dataset['theme'] !== theme) {
     dataset['theme'] = theme
@@ -130,16 +113,45 @@ export function applyDocumentTheme(theme: ExplicitTheme | null) {
   }
 }
 
+/** Refresh storage preferences when a tab becomes active or returns from history. */
+export function watchThemeRestore(refresh: (event?: Event) => void) {
+  function restore(event: PageTransitionEvent) {
+    if (event.persisted) {
+      refresh()
+    }
+  }
+
+  function visible() {
+    if (document.visibilityState === 'visible') {
+      refresh()
+    }
+  }
+
+  document.addEventListener('astro:page-load', refresh)
+  window.addEventListener('pageshow', restore)
+  window.addEventListener('focus', refresh)
+  document.addEventListener('visibilitychange', visible)
+
+  return () => {
+    document.removeEventListener('astro:page-load', refresh)
+    window.removeEventListener('pageshow', restore)
+    window.removeEventListener('focus', refresh)
+    document.removeEventListener('visibilitychange', visible)
+  }
+}
+
 /** A page owns its choice. Only user changes write storage, even with multiple subscribers. */
-export function createThemePreference<Mode extends 'auto' | 'system'>(mode: Mode) {
-  type Preference = ExplicitTheme | Mode
+export function createThemePreference() {
+  const mode = 'system'
+  type Preference = ExplicitTheme | typeof mode
   const listeners = new Set<() => void>()
   let current: Preference | undefined
   let temporary = false
   let stopStorage: () => void
+  let stopRestore: () => void
 
   function read() {
-    return themeWithDefault(preferenceStorage.get(THEME_KEY), mode)
+    return themePreference(preferenceStorage.get(THEME_KEY))
   }
 
   function publish(next: Preference) {
@@ -148,8 +160,14 @@ export function createThemePreference<Mode extends 'auto' | 'system'>(mode: Mode
     for (const listener of listeners) listener()
   }
 
-  function reconcile() {
+  function reconcile(event?: Event) {
+    const swapped = event?.type === 'astro:page-load'
+
     if (temporary) {
+      if (swapped && current !== undefined) {
+        publish(current)
+      }
+
       return
     }
 
@@ -159,20 +177,18 @@ export function createThemePreference<Mode extends 'auto' | 'system'>(mode: Mode
     try {
       stored = localStorage.getItem(THEME_KEY)
     } catch {
-      // An inaccessible preference is not a request to return to system mode.
+      // Reapply an in-memory selection after a document swap even when storage is blocked.
+      if (swapped && current !== undefined) {
+        publish(current)
+      }
+
       return
     }
 
-    const next = themeWithDefault(stored, mode)
+    const next = themePreference(stored)
 
-    if (next !== current) {
+    if (next !== current || swapped) {
       publish(next)
-    }
-  }
-
-  function restore(event: PageTransitionEvent) {
-    if (event.persisted) {
-      reconcile()
     }
   }
 
@@ -182,8 +198,7 @@ export function createThemePreference<Mode extends 'auto' | 'system'>(mode: Mode
         temporary = false
         publish(next ?? mode)
       })
-      window.addEventListener('pageshow', restore)
-      window.addEventListener('focus', reconcile)
+      stopRestore = watchThemeRestore(reconcile)
 
       if (!temporary) {
         current = read()
@@ -195,8 +210,7 @@ export function createThemePreference<Mode extends 'auto' | 'system'>(mode: Mode
     return () => {
       if (listeners.delete(listener) && listeners.size === 0) {
         stopStorage()
-        window.removeEventListener('pageshow', restore)
-        window.removeEventListener('focus', reconcile)
+        stopRestore()
 
         if (!temporary) {
           current = undefined
@@ -205,10 +219,36 @@ export function createThemePreference<Mode extends 'auto' | 'system'>(mode: Mode
     }
   }
 
+  const getSnapshot = () => current ?? read()
+
   function set(next: Preference) {
     temporary = !preferenceStorage.set(THEME_KEY, next)
     publish(next)
   }
 
-  return { getSnapshot: () => current ?? read(), subscribe, set }
+  /** One source of truth for first paint, navigation, explicit choices and system changes. */
+  function bind(render: (choice: Preference, palette: ExplicitTheme) => void) {
+    let last: ExplicitTheme | undefined
+    function sync() {
+      const choice = getSnapshot()
+      const palette = resolveTheme(choice, systemDark())
+      if (last !== palette || document.documentElement.dataset['theme'] !== palette) {
+        applyDocumentTheme(palette)
+        last = palette
+      }
+      render(choice, palette)
+    }
+    const stop = subscribe(sync)
+    const stopSystem = watchSystemTheme(sync)
+    document.addEventListener('astro:after-swap', sync)
+    sync()
+
+    return () => {
+      stop()
+      stopSystem()
+      document.removeEventListener('astro:after-swap', sync)
+    }
+  }
+
+  return { getSnapshot, subscribe, set, bind }
 }
