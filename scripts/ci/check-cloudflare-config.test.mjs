@@ -3,7 +3,7 @@ import astro from '../../astro.config.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import config from '../../cloudflare.config.ts'
-import { checkMigrations, resolveDatabase } from './check-cloudflare-config.mjs'
+import { checkMigrations, verifiedDatabase } from './check-cloudflare-config.mjs'
 
 const production = { isPreview: false, mode: 'production' }
 const { worker } = config
@@ -19,10 +19,10 @@ test('production uses the existing Worker and its own Crowd namespace', () => {
 })
 
 test('resolves the configured production D1 ID from a static or callable config', () => {
-  assert.ok(resolveDatabase().id === worker.env[binding].id)
+  assert.ok(verifiedDatabase().id === worker.env[binding].id)
   const id = 'aabababa-1234-4abc-8123-aabababababa'
   const database = { ...worker.env[binding], id }
-  const result = resolveDatabase((target) => {
+  const result = verifiedDatabase((target) => {
     assert.deepEqual(target, production)
 
     return { worker: { ...worker, env: { ...worker.env, [binding]: database } } }
@@ -48,7 +48,7 @@ test('refuses other publication targets, public previews and missing API routing
     { assets: { ...worker.assets, runWorkerFirst: ['/', '/api/*', '/cv/*'] } },
     { assets: { ...worker.assets, runWorkerFirst: ['/', '/api', '/cv/*'] } },
   ]) {
-    assert.throws(() => resolveDatabase(withWorker(change)), /Worker/u)
+    assert.throws(() => verifiedDatabase(withWorker(change)), /Worker/u)
   }
 })
 
@@ -57,11 +57,11 @@ test('requires the named D1 binding, a database name and a valid UUID', () => {
 
   for (const change of [{ type: 'kv' }, { name: ' ' }, { id: undefined }, { id: 'invalid' }, { id: [valid.id] }]) {
     const env = { ...worker.env, [binding]: { ...valid, ...change } }
-    assert.throws(() => resolveDatabase(withWorker({ env })), /D1/u)
+    assert.throws(() => verifiedDatabase(withWorker({ env })), /D1/u)
   }
 
   const env = { ...worker.env, [binding]: undefined, OTHER: valid }
-  assert.throws(() => resolveDatabase(withWorker({ env })), /D1/u)
+  assert.throws(() => verifiedDatabase(withWorker({ env })), /D1/u)
 })
 
 test('checks the bindings used by the published Worker', () => {
@@ -80,7 +80,7 @@ test('checks the bindings used by the published Worker', () => {
     { CROWD: { type: 'durable-object', exportName: 'Missing' } },
   ]) {
     const env = { ...worker.env, ...change }
-    assert.throws(() => resolveDatabase(withWorker({ env })), /Worker/u)
+    assert.throws(() => verifiedDatabase(withWorker({ env })), /Worker/u)
   }
 })
 

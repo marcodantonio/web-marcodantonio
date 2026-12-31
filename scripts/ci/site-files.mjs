@@ -13,19 +13,18 @@ export const siteFiles = new Set([
   'scripts/audit-server-boundary.mjs',
   'scripts/ci/check-cloudflare-config.mjs',
   'scripts/ci/check-cloudflare-config.test.mjs',
+  'scripts/ci/check-online.mjs',
   'scripts/ci/check-outbound-fetch.mjs',
   'scripts/ci/check-outbound-fetch.test.mjs',
   'scripts/ci/cloudflare-site.mjs',
   'scripts/ci/coverage-policy.json',
-  'scripts/ci/d1-preflight-site.mjs',
-  'scripts/ci/d1-schema.test.mjs',
-  'scripts/ci/d1-site.mjs',
   'scripts/ci/demo-site.mjs',
   'scripts/ci/deploy-dry-run.test.mjs',
   'scripts/ci/deploy-site.mjs',
   'scripts/ci/frontend-layout.test.mjs',
   'scripts/ci/openapi-contract.test.mjs',
   'scripts/ci/openapi-static.test.mjs',
+  'scripts/ci/site-profile.mjs',
   'scripts/ci/test-site.mjs',
   'scripts/ci/visit-source.test.mjs',
   'scripts/dev-site.mjs',
@@ -121,9 +120,26 @@ export const siteFiles = new Set([
   'tests/web-journey.fixture.ts',
 ])
 
-/** Site files that still match between the sites that deploy with the same command. */
-export const deployFiles = [
-  'scripts/ci/check-cloudflare-config.mjs',
-  'scripts/ci/deploy-dry-run.test.mjs',
-  'scripts/dev-site.mjs',
+/** Site files that still match between the sites that have, or do not have, the marker file. */
+export const siteGroups = [
+  {
+    marker: 'config/demo-worker.mjs',
+    present: true,
+    files: [
+      'scripts/ci/check-cloudflare-config.mjs',
+      'scripts/ci/deploy-dry-run.test.mjs',
+      'scripts/dev-site.mjs',
+      'worker/lib/types/context.ts',
+    ],
+  },
+  {
+    marker: 'config/ai-orchestrator.json',
+    present: true,
+    files: ['scripts/visits-report-dimensions.mjs'],
+  },
+  {
+    marker: 'config/runtime-env.json',
+    present: false,
+    files: ['src/i18n/page-languages.ts', 'src/middleware.ts'],
+  },
 ]

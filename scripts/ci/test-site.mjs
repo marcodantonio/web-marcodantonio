@@ -13,3 +13,6 @@ export const sectionColumns = [
 ]
 /** Titles of the same two tables. */
 export const sectionTitles = ['Chapters seen', 'Buttons used']
+/** Published host and the language used when no preference matches. */
+export const host = 'marcodantonio.it'
+export const fallback = 'it'

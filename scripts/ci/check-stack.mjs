@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { isDeepStrictEqual } from 'node:util'
-import { deployFiles, siteFiles } from './site-files.mjs'
+import { siteGroups, siteFiles } from './site-files.mjs'
 import { checkStructure, projectRoots } from './web-workspace.mjs'
 
 /**
@@ -334,7 +334,7 @@ export function checkWebFiles(projects) {
   for (const project of projects) {
     for (const file of project.files()) {
       const applies = siteFiles.has(file)
-        ? deployFiles.includes(file) && project.has('scripts/cf.mjs')
+        ? siteGroups.some(({ marker, present, files }) => files.includes(file) && project.has(marker) === present)
         : sources.test(file)
 
       if (applies) {

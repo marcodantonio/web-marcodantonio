@@ -57,7 +57,7 @@ test('fails on the first byte over the default limit', (t) => {
   assert.match(stderr, /large\.js.*500001.*500000/)
 })
 
-test('supports the AirCheck directory and byte limit and reports the ten largest JS files', (t) => {
+test('supports a site directory and byte limit and reports the ten largest JS files', (t) => {
   const { assets, run } = fixture(t, 'dist/assets')
 
   for (let size = 1; size <= 10; size++) {

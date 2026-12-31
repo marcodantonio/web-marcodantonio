@@ -2,67 +2,41 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { withSharedThresholds } from '../../config/shared-coverage.ts'
+import { profile } from './site-profile.mjs'
 import { checkPlan, requireCoverage, verifyWiring } from './web-checks.mjs'
 
-const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
-const { name, scripts } = manifest
+const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
 const policy = JSON.parse(readFileSync('scripts/ci/coverage-policy.json', 'utf8'))
 
-test('keeps the complete local pipeline and the project-specific sequence', () => {
-  verifyWiring(name, scripts, readFileSync('.githooks/pre-push', 'utf8'))
-  assert.throws(() => verifyWiring(name, { ...scripts, 'verify:local': 'npm run check' }, 'npm run verify:local'))
-  assert.throws(() => verifyWiring(name, scripts, 'npm run check'))
-  assert.throws(() => verifyWiring('portfolio', scripts, '# npm run verify:local'))
-  assert.throws(() => verifyWiring('web', scripts, 'npm run verify:local'))
-  verifyWiring('web', scripts, 'cd web && npm run verify:local')
-  assert.throws(() => checkPlan('unknown', 'types'))
-  assert.throws(() => checkPlan(name, 'deploy'))
-  assert.deepEqual(checkPlan('aircheck-saas', 'project'), [
-    ['npm', 'd1:baseline:verify'],
-    ['npm', 'dashboard:api:contracts:check'],
-    ['npm', 'ai:orchestrator:test'],
-  ])
-  assert.deepEqual(checkPlan('ameliepetrillo', 'project'), [['npm', 'ai:orchestrator:test']])
-  assert.deepEqual(checkPlan('aircheck-saas', 'wiring'), [
-    ['scripts/ci/check-verification-wiring.mjs'],
-    ['scripts/ci/check-public-test-wiring.mjs'],
-  ])
-  assert.equal(checkPlan('web', 'wiring').length, 0)
+test('keeps the complete local pipeline in every push hook', () => {
+  verifyWiring(profile.folder, scripts, readFileSync('.githooks/pre-push', 'utf8'))
+  assert.throws(() => verifyWiring('', { ...scripts, 'verify:local': 'npm run check' }, 'npm run verify:local'))
+  assert.throws(() => verifyWiring('', scripts, 'npm run check'))
+  assert.throws(() => verifyWiring('', scripts, '# npm run verify:local'))
+  assert.throws(() => verifyWiring('site/', scripts, 'npm run verify:local'))
+  verifyWiring('site/', scripts, 'cd site && npm run verify:local')
 })
 
-test('keeps both TypeScript projects and application checks for every site', () => {
-  for (const project of ['ameliepetrillo', 'aircheck-saas', 'portfolio', 'web']) {
-    const extended = ['ameliepetrillo', 'aircheck-saas'].includes(project)
-    const compiler = ['node_modules/@typescript/native/bin/tsc', '--noEmit', '-p']
-    const expected = ['tsconfig.json', 'tsconfig.worker.json']
-
-    assert.deepEqual(
-      checkPlan(project, 'types'),
-      expected.map((file) => [...compiler, file])
-    )
-    assert.deepEqual(checkPlan(project, 'types-tooling'), [[...compiler, 'tsconfig.tooling.json']])
-    assert.deepEqual(checkPlan(project, 'types-tests'), [
-      [...compiler, 'tsconfig.test.json'],
-      [...compiler, 'tsconfig.e2e.json'],
-      ['scripts/ci/check-test-typecheck-coverage.mjs'],
-    ])
-
-    for (const scope of ['server', 'ui', 'docs']) {
-      const tasks = checkPlan(project, scope)
-      assert.equal(tasks.length, extended ? 2 : 1)
-      assert.deepEqual(
-        tasks[0],
-        scope === 'docs' ? ['scripts/ci/check-docs.mjs'] : ['scripts/ci/source-boundaries.mjs', scope]
-      )
-    }
+test('runs the common checks first and then the checks of the site', () => {
+  const compiler = ['node_modules/@typescript/native/bin/tsc', '--noEmit', '-p']
+  const site = {
+    checks: { docs: [['npm', 'one']], server: [['two.mjs']], ui: [['three.mjs']], project: [['npm', 'four']] },
   }
+  const typechecks = (/** @type {string[]} */ ...files) => files.map((file) => [...compiler, file])
 
-  assert.deepEqual(checkPlan('aircheck-saas', 'server')[1], ['scripts/audit-server-boundary.mjs', '--check'])
-  assert.deepEqual(checkPlan('ameliepetrillo', 'server')[1], ['scripts/audit-server-boundary.mjs'])
-  assert.deepEqual(checkPlan('portfolio', 'migrate-local'), [['scripts/cf.mjs']])
-  assert.deepEqual(checkPlan('web', 'migrate-local'), [['scripts/cf.mjs']])
-  assert.deepEqual(checkPlan('aircheck-saas', 'migrate-local'), [['scripts/ci/d1.mjs', 'migrate', '--target', 'local']])
-  assert.deepEqual(checkPlan('ameliepetrillo', 'migrate-local'), [['scripts/local-database.mjs', 'migrate']])
+  assert.throws(() => checkPlan(site, 'deploy'))
+  assert.deepEqual(checkPlan(site, 'types'), typechecks('tsconfig.json', 'tsconfig.worker.json'))
+  assert.deepEqual(checkPlan(site, 'types-tooling'), typechecks('tsconfig.tooling.json'))
+  assert.deepEqual(checkPlan(site, 'types-tests'), [
+    ...typechecks('tsconfig.test.json', 'tsconfig.e2e.json'),
+    ['scripts/ci/check-test-typecheck-coverage.mjs'],
+  ])
+  assert.deepEqual(checkPlan(site, 'docs'), [['scripts/ci/check-docs.mjs'], ['npm', 'one']])
+  assert.deepEqual(checkPlan(site, 'server'), [['scripts/ci/source-boundaries.mjs', 'server'], ['two.mjs']])
+  assert.deepEqual(checkPlan(site, 'ui'), [['scripts/ci/source-boundaries.mjs', 'ui'], ['three.mjs']])
+  assert.deepEqual(checkPlan(site, 'project'), [['npm', 'four']])
+  assert.deepEqual(checkPlan(site, 'wiring'), [])
+  assert.deepEqual(checkPlan(site, 'migrate-local'), [['scripts/local-database.mjs', 'migrate']])
 })
 
 test('keeps progressive floors with full coverage on every common module', () => {

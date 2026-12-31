@@ -17,7 +17,7 @@ export function demoOptions(args) {
   return { host: browserHost, port: browserPort(values.port?.[0] ?? String(Number(defaultBrowserPort) + 10_000)) }
 }
 
-/** Audio needs the localhost hostname, while the actual listener always binds to IPv4 loopback. */
+/** A site can need the localhost hostname, while the actual listener always binds to IPv4 loopback. */
 export function demoOrigin({ host, port }, hostname = host) {
   if (host !== browserHost || (hostname !== browserHost && hostname !== 'localhost')) {
     throw new Error('Demo requires loopback')

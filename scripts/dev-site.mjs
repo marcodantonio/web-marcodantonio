@@ -18,7 +18,7 @@ export async function configureDevelopment() {
   const env = { ...process.env }
   delete env.DEV_INBOX_LAUNCH
   delete env.MAIL_INBOX_TOKEN
-  execFileSync(process.execPath, ['scripts/cf.mjs'], { env, stdio: 'inherit' })
+  execFileSync(process.execPath, ['scripts/local-database.mjs', 'migrate'], { env, stdio: 'inherit' })
 
   return {}
 }

@@ -98,7 +98,7 @@ function databaseCall(node) {
   const receiver = unwrap(method.expression)
   const name = ts.isIdentifier(receiver) ? receiver.text : member(receiver)
 
-  return /^(?:db|database|visits|aircheck_db)$/iu.test(name ?? '')
+  return /^(?:db|database)$/iu.test(name ?? '')
 }
 
 function privateBinding(node) {

@@ -2,6 +2,7 @@ import { sharedModules, withSharedThresholds } from '../../config/shared-coverag
 import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import process from 'node:process'
+import { profile } from './site-profile.mjs'
 
 // Both native TypeScript and the TS6 API's transitive compiler publish a tsc binary.
 export const nativeCompiler = 'node_modules/@typescript/native/bin/tsc'
@@ -12,54 +13,25 @@ function typecheck(file) {
   return [nativeCompiler, '--noEmit', '-p', file]
 }
 
-const sites = new Set(['aircheck-saas', 'ameliepetrillo', 'portfolio', 'web'])
-
 /** Resolve only registered operations. No target, filename or shell command comes from the caller.
- * @param {string} name
+ * @param {{ checks: Record<string, string[][]> }} profile
  * @param {string} scope
  * @returns {string[][]}
  */
-export function checkPlan(name, scope) {
-  if (!sites.has(name)) {
-    throw new Error('Unknown web package ' + name)
-  }
-
-  const dashboard = name === 'aircheck-saas'
-  const atelier = name === 'ameliepetrillo'
-  const extended = dashboard || atelier
-
-  const files = ['tsconfig.json', 'tsconfig.worker.json']
-
-  const localMigration = dashboard
-    ? ['scripts/ci/d1.mjs', 'migrate', '--target', 'local']
-    : atelier
-      ? ['scripts/local-database.mjs', 'migrate']
-      : ['scripts/cf.mjs']
+export function checkPlan({ checks }, scope) {
+  const { wiring = [], project = [], docs = [], server = [], ui = [] } = checks
 
   /** @type {Record<string, string[][]>} */
   const plans = {
-    wiring: dashboard
-      ? [['scripts/ci/check-verification-wiring.mjs'], ['scripts/ci/check-public-test-wiring.mjs']]
-      : [],
-    project: [
-      ...(dashboard
-        ? [
-            ['npm', 'd1:baseline:verify'],
-            ['npm', 'dashboard:api:contracts:check'],
-          ]
-        : []),
-      ...(extended ? [['npm', 'ai:orchestrator:test']] : []),
-    ],
-    docs: [['scripts/ci/check-docs.mjs'], ...(extended ? [['npm', 'ai:check']] : [])],
-    types: files.map(typecheck),
+    wiring,
+    project,
+    docs: [['scripts/ci/check-docs.mjs'], ...docs],
+    types: ['tsconfig.json', 'tsconfig.worker.json'].map(typecheck),
     'types-tooling': [typecheck('tsconfig.tooling.json')],
     'types-tests': [...testProjects.map(typecheck), ['scripts/ci/check-test-typecheck-coverage.mjs']],
-    server: [
-      ['scripts/ci/source-boundaries.mjs', 'server'],
-      ...(extended ? [['scripts/audit-server-boundary.mjs', ...(dashboard ? ['--check'] : [])]] : []),
-    ],
-    ui: [['scripts/ci/source-boundaries.mjs', 'ui'], ...(extended ? [['scripts/ci/check-design-system.mjs']] : [])],
-    'migrate-local': [localMigration],
+    server: [['scripts/ci/source-boundaries.mjs', 'server'], ...server],
+    ui: [['scripts/ci/source-boundaries.mjs', 'ui'], ...ui],
+    'migrate-local': [['scripts/local-database.mjs', 'migrate']],
   }
 
   if (!Object.hasOwn(plans, scope)) {
@@ -124,12 +96,12 @@ export function requireCoverage(
 }
 
 /** Keep the browser journeys after local checks in every push hook.
- * @param {string} name
+ * @param {string} folder
  * @param {Record<string, string>} scripts
  * @param {string} hook
  */
-export function verifyWiring(name, scripts, hook) {
-  const command = name === 'web' ? 'cd web && npm run verify:local' : 'npm run verify:local'
+export function verifyWiring(folder, scripts, hook) {
+  const command = (folder ? 'cd ' + folder.slice(0, -1) + ' && ' : '') + 'npm run verify:local'
 
   const journeys = Object.hasOwn(scripts, 'test:e2e:release') ? 'test:e2e:release' : 'test:e2e'
 
@@ -147,11 +119,11 @@ if (import.meta.main) {
   }
 
   const scope = process.argv[2]
-  const { name, scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
-  const tasks = checkPlan(name, scope)
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
+  const tasks = checkPlan(profile, scope)
 
   if (scope === 'wiring') {
-    verifyWiring(name, scripts, readFileSync('.githooks/pre-push', 'utf8'))
+    verifyWiring(profile.folder, scripts, readFileSync('.githooks/pre-push', 'utf8'))
   }
 
   if (scope === 'project') {

@@ -1,3 +1,4 @@
+import { profile } from './site-profile.mjs'
 import { checkPlan } from './web-checks.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -21,11 +22,18 @@ function fixture(t) {
     writeFileSync(join(root, path), content)
   }
 
+  /** @param {string} folder @param {string[]} guides */
+  function describe(folder, guides) {
+    put(folder + 'scripts/ci/site-profile.mjs', 'export const profile = ' + JSON.stringify({ folder, guides }))
+  }
+
   put('package.json', JSON.stringify({ name: 'fixture', scripts: { 'test:unit': 'exit 1' } }))
+  describe('', ['README.md', 'AGENTS.md'])
   put('README.md', '# Guide')
   put('AGENTS.md', '# Instructions')
 
   return {
+    describe,
     put,
     run: (folder = '') => spawnSync(process.execPath, [checker], { cwd: join(root, folder), encoding: 'utf8' }),
   }
@@ -67,8 +75,8 @@ test('reports every broken reference with its source line and exits unsuccessful
 })
 
 test('requires nonempty project sources even when nothing links to them', (t) => {
-  const { put, run } = fixture(t)
-  put('package.json', JSON.stringify({ name: 'portfolio', scripts: {} }))
+  const { describe, put, run } = fixture(t)
+  describe('', ['README.md', 'docs/INDEX.md', 'docs/CODEBASE.md'])
   put('README.md', '   ')
   const result = run()
   assert.equal(result.status, 1)
@@ -101,8 +109,9 @@ test('handles parenthesized paths, shell comments and npm options', (t) => {
 })
 
 test('resolves parent guides against the web package in the nested project', (t) => {
-  const { put, run } = fixture(t)
-  put('web/package.json', JSON.stringify({ name: 'web', scripts: { local: 'exit 1' } }))
+  const { describe, put, run } = fixture(t)
+  describe('web/', ['README.md', 'DESIGN.md', '../README.md', '../docs/TESTING.md'])
+  put('web/package.json', JSON.stringify({ name: 'nested', scripts: { local: 'exit 1' } }))
   put('web/README.md', '[test](../docs/TESTING.md#test)')
   put('web/DESIGN.md', '# Design')
   put('docs/TESTING.md', '# Test\nnpm run local')
@@ -132,16 +141,12 @@ test('rejects invalid escapes and links outside the checkout while accepting loc
 
 test('the package runs the documentation audit alongside its existing gates', () => {
   const manifest = new URL('../../package.json', import.meta.url)
-  const { name, scripts } = JSON.parse(readFileSync(manifest, 'utf8'))
+  const { scripts } = JSON.parse(readFileSync(manifest, 'utf8'))
   /** @type {string[]} */
   const steps = scripts['verify:docs'].split(/\s*&&\s*/u)
   const required = ['node scripts/ci/web-checks.mjs docs', 'git diff --check', 'git diff --cached --check']
-  const jobs = checkPlan(name, 'docs')
-  assert.deepEqual(jobs[0], ['scripts/ci/check-docs.mjs'])
-
-  if (['aircheck-saas', 'ameliepetrillo'].includes(name)) {
-    assert.deepEqual(jobs[1], ['npm', 'ai:check'])
-  }
+  const jobs = checkPlan(profile, 'docs')
+  assert.deepEqual(jobs, [['scripts/ci/check-docs.mjs'], ...profile.checks.docs])
 
   for (const step of required) {
     assert.equal(steps.filter((entry) => entry === step).length, 1, step)

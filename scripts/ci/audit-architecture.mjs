@@ -6,7 +6,7 @@ function stripComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\r\n])\s*\/\/.*(?=[\r\n]|$)/g, '$1')
 }
 
-/** Preserve category order for the AirCheck inventory. Signals request review and are not policy failures. */
+/** Keep the category order of the inventory. Signals request review and are not policy failures. */
 export function architectureSignals(area, text) {
   const code = stripComments(text)
   const signals = []

@@ -1,13 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { profile } from './site-profile.mjs'
 
 /** Respect custom Git setups. Only replace the previous repository-managed path. */
-export function hookDirectory(site, current) {
-  const prefix = site === 'web' ? 'web/' : ''
-  const directory = prefix + '.githooks'
+export function hookDirectory(folder, current) {
+  const directory = folder + '.githooks'
 
-  if (current === undefined || current === directory || current === prefix + '.husky/_') {
+  if (current === undefined || current === directory || current === folder + '.husky/_') {
     return directory
   }
 
@@ -15,8 +15,7 @@ export function hookDirectory(site, current) {
 }
 
 function configureHooks() {
-  const { name } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
-  const root = new URL(name === 'web' ? '../../../' : '../../', import.meta.url)
+  const root = new URL(profile.folder ? '../../../' : '../../', import.meta.url)
 
   if (!existsSync(new URL('.git', root))) {
     return
@@ -31,7 +30,7 @@ function configureHooks() {
   }
 
   const current = result.status === 0 ? result.stdout.trimEnd() : undefined
-  const directory = hookDirectory(name, current)
+  const directory = hookDirectory(profile.folder, current)
 
   if (directory && current !== directory) {
     execFileSync('git', ['config', '--local', key, directory], { cwd })

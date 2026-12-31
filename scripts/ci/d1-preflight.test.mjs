@@ -46,11 +46,11 @@ function mockReads(t) {
   }
 }
 
-function application() {
+function application(files = names) {
   const db = new DatabaseSync(':memory:')
 
   try {
-    for (const name of names) {
+    for (const name of files) {
       db.exec(readFileSync(join(directory, name), 'utf8'))
     }
 
@@ -79,7 +79,6 @@ test('defaults to the actual binding and rejects ambiguous or mismatched targets
     assert.equal(parseArguments(['--target=staging', '--env=staging']).database, targets.staging().name)
   } else {
     assert.throws(() => parseArguments(['--target=staging', '--env=staging']))
-    assert.throws(() => parseArguments(['--target=local', '--env=local']))
   }
 })
 
@@ -196,6 +195,25 @@ test('checks the complete local migration chain against the remote catalog and h
         )
     }
   }
+})
+
+test('a database that stopped at an earlier migration can receive the rest', (t) => {
+  const applied = names.slice(0, -1)
+
+  if (applied.length === 0) {
+    return
+  }
+
+  const inspect = mockReads(t)
+  const order = (/** @type {string[]} */ [type, name]) => type + ':' + name
+  const rows = [...application(applied), ledger].sort((a, b) => (order(a) < order(b) ? -1 : 1))
+  const history = result(
+    ['name'],
+    applied.map((name) => [name])
+  )
+  const artifact = inspect(list, catalog(rows), history, { bookmark: 'recovery' })
+  assert.equal(artifact.classification, 'pending')
+  assert.deepEqual(artifact.migrationHistory, applied)
 })
 
 test('the offline and remote paths reject mismatched bindings before calling the provider', (t) => {

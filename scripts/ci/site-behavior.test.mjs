@@ -1,22 +1,12 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { locale } from '../../src/i18n/locales.ts'
 import { routeSegments } from '../../worker/lib/route-path.ts'
 import { routePolicy, routeSource } from '../../worker/lib/route-policy.ts'
 import { resolveRoute } from '../../worker/lib/route-selection.ts'
 import { buildContract } from '../openapi/contract.mjs'
+import { fallback, host } from './test-site.mjs'
 import { validateOpenApi } from './validate-openapi.mjs'
-
-const { name } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
-const profiles = {
-  ameliepetrillo: ['ameliepetrillo.marcodantonio.com', 'it'],
-  'aircheck-saas': ['aircheck.marcodantonio.com', 'it'],
-  web: ['audio.marcodantonio.com', 'en'],
-  portfolio: ['marcodantonio.it', 'it'],
-}
-
-const [host, fallback] = profiles[name]
 
 test('real language preferences use the site fallback only when no supported language matches', () => {
   for (const language of locale.languages) {

@@ -14,7 +14,7 @@ const readMigration = (name) => readFileSync(join(directory, name), 'utf8')
  * Validate the published Worker and return its D1 binding without accessing D1.
  * @param {SiteConfig | ((target: import('cf/config').ConfigContext) => SiteConfig)} [config]
  */
-export function resolveDatabase(config = cloudflareConfig) {
+export function verifiedDatabase(config = cloudflareConfig) {
   const target = typeof config === 'function' ? config({ isPreview: false, mode: 'production' }) : config
   const worker = target?.worker
   const database = releaseDatabase(worker, { name: workerName, domains, binding })
@@ -93,6 +93,6 @@ export function checkMigrations(files = readdirSync(directory), read = readMigra
 
 if (import.meta.main) {
   assertReleaseConfiguration()
-  resolveDatabase()
+  verifiedDatabase()
   console.log(`Verified production Worker configuration and ${checkMigrations()} migrations in memory.`)
 }

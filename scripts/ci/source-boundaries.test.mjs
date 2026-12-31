@@ -24,7 +24,7 @@ test('frontend code cannot issue database queries or read Worker secrets', () =>
   for (const code of [
     "env.DB.prepare('SELECT 1')",
     'await database.batch(statements)',
-    'const result = env.VISITS.exec(sql)',
+    'const result = env.DB.exec(sql)',
     "import { env } from 'cloudflare:workers'",
     "import server from '../../worker/index'",
     "import { getUser } from '@/lib/user.server'",
@@ -55,8 +55,8 @@ test('frontend code cannot issue database queries or read Worker secrets', () =>
 test('checks static bracket access and local browser imports without reporting credential contents', () => {
   for (const code of [
     "env['DB'].prepare(sql)",
-    "env.AIRCHECK_DB?.['batch'](queries)",
-    "env['VISITS']['exec'](sql)",
+    "env.DB?.['batch'](queries)",
+    "env['DB']['exec'](sql)",
     '(database as D1Database).withSession()',
   ]) {
     assert.deepEqual(inspectSource('src/example.ts', code, 'server'), [

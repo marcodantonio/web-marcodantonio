@@ -38,10 +38,10 @@ function run(options, actions, stagedSite) {
   }
 }
 
-test('a dry run verifies without taking a bookmark, preparing, migrating or probing', () => {
+test('a dry run only builds, without reading or changing the online database', () => {
   const actions = observe()
   run({ ...production, dryRun: true }, actions, false)
-  assert.deepEqual(actions.calls, ['verify', 'deploy --no-provision --dry-run'])
+  assert.deepEqual(actions.calls, ['deploy --no-provision --dry-run'])
 })
 
 test('rejects inconsistent targets, tags, options and missing release actions before any work', () => {

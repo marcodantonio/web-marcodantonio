@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { checkStacks, checkWebBaseline, checkWebFiles } from './check-stack.mjs'
-import { deployFiles, siteFiles } from './site-files.mjs'
+import { siteFiles, siteGroups } from './site-files.mjs'
 
 const has = (file) => existsSync(new URL('../../' + file, import.meta.url))
 
@@ -50,12 +50,12 @@ test('only declared site files may differ, and the deploy files still match wher
   const files = ['src/site.ts', 'README.md', 'scripts/dev-site.mjs']
   const changes = Object.fromEntries(files.map((file) => [file, 'site value']))
   assert.equal(checkWebFiles([site('one', files), site('two', files, changes)]), 0)
-  const deploying = [...files, 'scripts/cf.mjs']
+  const deploying = [...files, 'config/demo-worker.mjs']
   assert.throws(
     () => checkWebFiles([site('one', deploying), site('two', deploying, changes)]),
     /dev-site\.mjs differs/u
   )
-  assert.ok(deployFiles.every((file) => siteFiles.has(file)))
+  assert.ok(siteGroups.every(({ files }) => files.every((file) => siteFiles.has(file))))
 })
 
 test('compares only shared dependencies, including npm aliases and packages absent from the first site', () => {
