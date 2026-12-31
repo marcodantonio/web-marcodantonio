@@ -73,9 +73,8 @@ async function expectFailure(response: Response, status: number, code: string) {
   expect(response.status).toBe(status)
   expect(response.headers.get('Cache-Control')).toContain('no-store')
   expect(response.headers.has('Set-Cookie')).toBe(false)
-  const { requestId = 'none', ...failure } = await response.json<Record<string, unknown>>()
-  expect(requestId).toMatch(/\S/u)
-  expect(failure).toStrictEqual({ code, message: expect.stringMatching(/\S/u) })
+  expect(response.headers.get('X-Request-Id')).toMatch(/^[\da-f-]{36}$/u)
+  expect(await response.json()).toStrictEqual({ code, message: expect.stringMatching(/\S/u) })
 }
 
 test('implicit HEAD reaches the same public probe through a decoded literal', async () => {

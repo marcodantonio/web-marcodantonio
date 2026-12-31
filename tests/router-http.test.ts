@@ -17,10 +17,10 @@ const call = (path: string, method: string) => answer(new Request('https://site.
 test('security headers are applied to a copy of an immutable redirect', () => {
   const request = new Request('https://site.example/start')
   const original = Response.redirect('https://site.example/next', 307)
-  const result = secureResponse(request, original, { hsts: 'max-age=60' })
+  const result = secureResponse(request, original)
   expect(result.status).toBe(307)
   expect(result.headers.get('Location')).toBe('https://site.example/next')
-  expect(result.headers.get('Strict-Transport-Security')).toBe('max-age=60')
+  expect(result.headers.get('Strict-Transport-Security')).toBe('max-age=63072000; includeSubDomains; preload')
   expect(original.headers.has('Strict-Transport-Security')).toBe(false)
 })
 

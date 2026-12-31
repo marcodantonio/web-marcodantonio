@@ -69,7 +69,7 @@ export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bi
     return writeCookie(name, value, seconds, { secure: isSecureUrl(url) })
   }
 
-  /** Check before the body is read. A site with middleware can call this first. Withdrawal needs no consent. */
+  /** Check before the body is read. Withdrawal needs no consent. */
   function guard(request: Request, url: URL) {
     if (!site.allowsOrigin(request, url)) {
       return failure('wrong_origin', 403)
@@ -87,8 +87,6 @@ export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bi
   }
 
   return {
-    guard,
-
     /** Without a yes in the cookie nothing is read or saved. */
     async save(request: Request, env: Bindings, url: URL): Promise<Response> {
       const refused = guard(request, url)

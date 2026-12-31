@@ -159,11 +159,6 @@ export class RequestScope<Bindings, View extends RequestView, Variables extends 
     this.env = env
   }
 
-  get requestId() {
-    const id = this.variables?.get('requestId')
-    return typeof id === 'string' && id.length > 0 ? id : undefined
-  }
-
   get = <Key extends keyof Variables>(key: Key): Variables[Key] => {
     return this.variables?.get(key) as Variables[Key]
   }

@@ -52,14 +52,24 @@ test('security headers preserve application policy, cookies and response metadat
   expect(headers.get('Permissions-Policy')).toContain('camera=()')
   expect(headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin')
   expect(headers.has('Strict-Transport-Security')).toBe(false)
-  applyHttpSecurity(headers, { secure: true, hsts: 'max-age=63072000', permissions: 'usb=()', privateReferrer: true })
-  expect(headers.get('Strict-Transport-Security')).toBe('max-age=63072000')
-  expect(headers.get('Permissions-Policy')).toBe('usb=()')
+  applyHttpSecurity(headers, { secure: true, privateReferrer: true })
   expect(headers.get('Referrer-Policy')).toBe('no-referrer')
   expect(headers.get('Content-Security-Policy')).toBe("default-src 'self'")
   expect(headers.get('Set-Cookie')).toBe('example=1')
   applyHttpSecurity(headers, { secure: true })
-  expect(headers.get('Strict-Transport-Security')).toBe('max-age=31536000; includeSubDomains; preload')
+  expect(headers.get('Strict-Transport-Security')).toBe('max-age=63072000; includeSubDomains; preload')
+})
+
+test('each answer has one request ID, and a site can set its own before', () => {
+  const first = new Headers()
+  const second = new Headers()
+  applyHttpSecurity(first, { secure: true })
+  applyHttpSecurity(second, { secure: true })
+  const id = first.get('X-Request-Id')
+  expect(id).toMatch(/^[\da-f-]{36}$/u)
+  expect(second.get('X-Request-Id')).not.toBe(id)
+  applyHttpSecurity(first, { secure: true })
+  expect(first.get('X-Request-Id')).toBe(id)
 })
 
 test('empty CSP falls back to denial without weakening an existing private referrer policy', () => {

@@ -24,7 +24,7 @@ test('writes the public envelope through Fetch without leaking transport metadat
   const headers = new Headers({ 'Cache-Control': 'public', 'Retry-After': '8' })
   headers.append('Set-Cookie', 'first=a; Path=/')
   headers.append('Set-Cookie', 'second=b; Path=/')
-  const result = respondError(httpFailure(429, 'limit', 'Wait', undefined, null), { headers })
+  const result = respondError(httpFailure(429, 'limit', 'Wait', null), { headers })
 
   expect(result.status).toBe(429)
   expect(result.headers.get('Cache-Control')).toBe('no-store')
@@ -40,7 +40,7 @@ test('writes the public envelope through Fetch without leaking transport metadat
 
 test('keeps router-owned headers and status on a flat error with explicit details', async () => {
   const headers = new Headers({ 'Cache-Control': 'public', 'X-Route': 'items' })
-  const result = respondError(httpFailure(403, 'denied', 'Denied', 'req', {}), {
+  const result = respondError(httpFailure(403, 'denied', 'Denied', {}), {
     header: (name, value) => headers.set(name, value),
     json: (body, status) => Response.json(body, { status, headers }),
   })
@@ -48,17 +48,17 @@ test('keeps router-owned headers and status on a flat error with explicit detail
   expect(result.status).toBe(403)
   expect(result.headers.get('Cache-Control')).toBe('no-store')
   expect(result.headers.get('X-Route')).toBe('items')
-  expect(await result.json()).toStrictEqual({ code: 'denied', message: 'Denied', requestId: 'req', details: {} })
+  expect(await result.json()).toStrictEqual({ code: 'denied', message: 'Denied', details: {} })
 })
 
 test('keeps the redirect metadata when applying the transport policy', () => {
   const request = new Request('https://example.test/items', { method: 'HEAD' })
   const original = Response.redirect('https://example.test/next', 307)
-  const response = secureResponse(request, original, { hsts: 'max-age=60' })
+  const response = secureResponse(request, original)
 
   expect(response.status).toBe(307)
   expect(response.headers.get('Location')).toBe('https://example.test/next')
-  expect(response.headers.get('Strict-Transport-Security')).toBe('max-age=60')
+  expect(response.headers.get('Strict-Transport-Security')).toBe('max-age=63072000; includeSubDomains; preload')
   expect(original.headers.has('Strict-Transport-Security')).toBe(false)
 })
 
@@ -92,9 +92,8 @@ test('removes shared cache overrides from private Fetch and router errors', asyn
 })
 
 test('API misses keep a private JSON contract without exposing the request URL', async () => {
-  const response = apiNotFound('trace')
+  const response = apiNotFound()
   expect(response.status).toBe(404)
   expect(response.headers.get('Cache-Control')).toBe('no-store')
-  expect(await response.json()).toStrictEqual({ code: 'not_found', message: 'Not found.', requestId: 'trace' })
-  expect(await apiNotFound().json()).toStrictEqual({ code: 'not_found', message: 'Not found.' })
+  expect(await response.json()).toStrictEqual({ code: 'not_found', message: 'Not found.' })
 })

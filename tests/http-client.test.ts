@@ -103,7 +103,7 @@ it('leaves successful responses untouched and reads error details only on failur
 })
 
 it('reads only the public code and message of a Worker failure', () => {
-  const failure = httpFailure(429, 'limit', 'Wait', 'r1', { internal: true })
+  const failure = httpFailure(429, 'limit', 'Wait', { internal: true })
   expect(decodeHttpError(failure.body)).toStrictEqual({ code: 'limit', message: 'Wait' })
   expect(decodeHttpError(httpFailure(403, 'no_consent').body)).toStrictEqual({
     code: 'no_consent',

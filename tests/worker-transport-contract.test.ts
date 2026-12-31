@@ -137,7 +137,7 @@ test('respects cookie scopes, bodyless statuses, redirects and upgrades', () => 
 })
 test('distinguishes an exhausted quota from an unavailable binding', async () => {
   const context = { header: vi.fn(), json: (body: unknown, status: number) => Response.json(body, { status }) }
-  const check = contextualLimit(() => 'req')
+  const check = contextualLimit()
   const unavailable = await check(
     {
       limit: async () => {

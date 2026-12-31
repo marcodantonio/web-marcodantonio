@@ -11,6 +11,7 @@ import { fetchHandler } from './lib/fetch-handler'
 import { NativeRouter, type MiddlewareHandler } from './lib/native-router'
 import { isApiPath } from './lib/route-path'
 import { logFailure } from './lib/safe-log'
+import { rateLimitKey } from './lib/rate-limit-decision'
 import { bindingFailure } from './lib/rate-limit-http'
 import { joinCrowd } from './modules/crowd'
 import { sendCv } from './modules/cv'
@@ -25,9 +26,11 @@ function siteGuard(cache?: ReturnType<typeof cvCache>): MiddlewareHandler {
     const { pathname } = req.routingUrl()
     if (pathname === '/') return localizedHome(req.raw, locale)
     if (req.routeFailure || pathname === '/api/health') return next()
-    const address = edgeAddress((name) => req.header(name)) ?? 'anonymous'
     const method = req.method === 'HEAD' ? 'GET' : req.method
-    const key = method + ':' + pathname + ':' + address
+    const key = rateLimitKey(
+      edgeAddress((name) => req.header(name)),
+      method + ':' + pathname
+    )
     return (await bindingFailure(env.PUBLIC_RATE_LIMIT, key)) ?? (await cache?.match()) ?? next()
   }
 }
@@ -86,9 +89,7 @@ export async function answer(
   }
 
   const published = cache?.publish(response)
-  const secured = secureResponse(request, response, {
-    permissions: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()',
-  })
+  const secured = secureResponse(request, response)
 
   if (published) {
     varyByCredentials(secured.headers)

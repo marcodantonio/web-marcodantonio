@@ -20,7 +20,7 @@ globalState.__portfolioRateLimitStore = rateLimitStore
 
 // Requests without edge metadata share one bounded bucket.
 export function getClientFingerprint(headersLike: HeadersLike): string {
-  return edgeAddress((name) => headersLike.get(name)) ?? 'anonymous'
+  return rateLimitKey(edgeAddress((name) => headersLike.get(name)))
 }
 
 /** Count attempts within this isolate and report the time until reset. */
