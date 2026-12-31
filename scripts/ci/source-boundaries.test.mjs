@@ -7,7 +7,7 @@ test('UI primitives are independent of pages, screens and product features', () 
 
   for (const code of [
     "export { Nav } from '../../features/nav'",
-    "import '@/screens/billing'",
+    "import '@/features/billing'",
     "const late = import('@/pages/cart')",
     "import { env } from 'cloudflare:workers'",
   ]) {
@@ -50,19 +50,6 @@ test('frontend code cannot issue database queries or read Worker secrets', () =>
   ])
   assert.deepEqual(inspectSource('src/input.ts', 'guard.current?.prepare()', 'server'), [])
   assert.deepEqual(inspectSource('src/a.ts', "const example = 'database.prepare(query)'", 'server'), [])
-})
-
-test('only the Astro Actions entry may delegate to server modules from the actions directory', () => {
-  const entry = 'src/actions/index.ts'
-  const code = "import { submit } from '../features/contact.route.server'"
-
-  assert.deepEqual(inspectSource(entry, code, 'server'), [])
-  assert.equal(inspectSource('src/actions/client.ts', code, 'server').length, 1)
-  assert.equal(inspectSource(entry, 'db.prepare(sql)', 'server').length, 1)
-
-  for (const path of ['@/actions', '@/actions/index', '@/actions/index.ts']) {
-    assert.equal(inspectSource('src/client.ts', "import '" + path + "'", 'server').length, 1)
-  }
 })
 
 test('checks static bracket access and local browser imports without reporting credential contents', () => {

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { isSameOrigin, isTrustedOrigin } from '../worker/lib/security'
+import { isSameOrigin, isTrustedOrigin } from '../worker/lib/request-origin'
 
 test('a matching host cannot authorize a different scheme or a URL with credentials', () => {
   const host = 'marcodantonio.it'

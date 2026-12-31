@@ -33,7 +33,6 @@ export function importChecks() {
       files: ['src/**/*.ts', 'src/**/*.astro'],
       settings: {
         'import-x/core-modules': [
-          'astro:actions',
           'astro:assets',
           'astro:content',
           'astro:env/client',

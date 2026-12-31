@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { limitFailure } from '../worker/lib/rate-limit-http'
-import { consumeRateLimit } from '../worker/lib/security'
+import { consumeRateLimit } from '../worker/lib/memory-rate-limit'
 
 test('native and local quotas trim the same key and preserve the error contract', async () => {
   const key = crypto.randomUUID()

@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers'
 import { MOST, type News, PACE, readStep, type Step } from '@/features/explore/lib/steps'
 import { limitFailure } from '../lib/rate-limit-http'
-import { consumeRateLimit, getClientFingerprint, isSameOrigin } from '../lib/security'
+import { consumeRateLimit, getClientFingerprint } from '../lib/memory-rate-limit'
+import { isSameOrigin } from '../lib/request-origin'
 
 /** What the server knows about one visitor. It is only in the memory of the connection, and goes away with it. */
 type Visitor = { id: string; step: Step | null; seen: number }

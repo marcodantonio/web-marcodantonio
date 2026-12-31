@@ -2,7 +2,8 @@ import { visitStore } from './visit-store'
 import { visitHandlers } from './visit-http'
 import { readBatch, type Batch } from '@/lib/visit-batch'
 import { limitFailure } from '../lib/rate-limit-http'
-import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
+import { consumeRateLimit, getClientFingerprint } from '../lib/memory-rate-limit'
+import { getRequestOrigin, isTrustedOrigin } from '../lib/request-origin'
 
 /** The checks and answers are common. The origin rule, the limit and the labels belong to this site. */
 export const visits = visitHandlers<Env, Batch>({

@@ -111,7 +111,7 @@ The Worker exposes the router through `worker/lib/native-router.ts`. The same mo
 - `src/lib/seo.ts` builds the head for Astro and the current page. `src/lib/update-head.ts` updates the title, canonical URL, language links, social tags and structured data after a language change or in-page navigation. The missing page keeps its requested URL.
 - **Metadata helper**: `src/lib/seo.ts` centralizes locale metadata, `hreflang`, JSON-LD, and shared SEO constants
 - `src/lib/agent-discovery.ts` lists discovery links, the API catalog and WebMCP tools. `src/lib/model-context.ts` manages their registration on the home page.
-- **Security hardening**: `worker/lib/security.ts` holds the origin check and the request limit; `public/_headers` holds the security, cache and Link headers
+- **Security hardening**: `worker/lib/request-origin.ts` holds the origin check and `worker/lib/memory-rate-limit.ts` the request limit; `public/_headers` holds the security, cache and Link headers
 - **personAI** uses the English dictionary, `src/site.ts` and the CV text to answer questions about Marco.
 - **Errors**: the server sends an `ErrorCode`, and the page shows `t.errors[code]`. Technical details go only to the server log
 - **Locale routing**: `/` is Italian and `/en` is English. The cookie `lang` keeps the choice of the visitor. Without it, `/` sends a browser that does not prefer Italian to `/en`. A crawler sends no language and stays on the page that it asked for

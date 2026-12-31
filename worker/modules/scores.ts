@@ -2,7 +2,8 @@ import { failure, json } from '../lib/http-response'
 import { logFailure } from '../lib/safe-log'
 import { type Game, GAMES, isGame, KEPT, readScore, type Score, SHOWN } from '@/features/explore/lib/scores'
 import { limitFailure } from '../lib/rate-limit-http'
-import { consumeRateLimit, getClientFingerprint, isSameOrigin } from '../lib/security'
+import { consumeRateLimit, getClientFingerprint } from '../lib/memory-rate-limit'
+import { isSameOrigin } from '../lib/request-origin'
 
 /** The best ones first. With the same result, the older one wins. */
 const best = (game: Game) => `ORDER BY value ${GAMES[game].order}, id ASC`

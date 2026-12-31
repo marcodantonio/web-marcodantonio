@@ -1,11 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import {
-  consumeRateLimit,
-  getClientFingerprint,
-  getRequestOrigin,
-  isSameOrigin,
-  isTrustedOrigin,
-} from '../worker/lib/security'
+import { consumeRateLimit, getClientFingerprint } from '../worker/lib/memory-rate-limit'
+import { getRequestOrigin, isSameOrigin, isTrustedOrigin } from '../worker/lib/request-origin'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -59,10 +54,10 @@ test('a blocked request does not extend the window and the retry delay rounds up
 test('a production build accepts loopback origins only on a local preview', async () => {
   vi.stubEnv('PROD', true)
   vi.resetModules()
-  const security = await import('../worker/lib/security')
+  const origin = await import('../worker/lib/request-origin')
 
-  expect(security.isTrustedOrigin('http://localhost:3000', 'marcodantonio.it')).toBe(false)
-  expect(security.isTrustedOrigin('http://127.0.0.1:3000')).toBe(false)
-  expect(security.isTrustedOrigin('http://localhost:3000', '127.0.0.1:3000')).toBe(true)
+  expect(origin.isTrustedOrigin('http://localhost:3000', 'marcodantonio.it')).toBe(false)
+  expect(origin.isTrustedOrigin('http://127.0.0.1:3000')).toBe(false)
+  expect(origin.isTrustedOrigin('http://localhost:3000', '127.0.0.1:3000')).toBe(true)
   expect(isTrustedOrigin('http://localhost:3000')).toBe(true)
 })
