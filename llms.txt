@@ -1,7 +1,7 @@
 # Marco D'Antonio — Portfolio & personAI
 
 > One-page portfolio and AI assistant for Marco D'Antonio, full-stack developer & AI engineer.
-> Built with Astro 7, React 19, Three.js, Lenis, Cloudflare Workers AI.
+> Built with Astro 7, Three.js and Cloudflare Workers AI.
 > Deployed on Cloudflare Workers with the `cf` CLI.
 
 ## Architecture
@@ -9,7 +9,7 @@
 Two locale routes: `/` (Italian) and `/en` (English). All content is anchor-navigated:
 `#about` → `#projects` → `#experience` → `#skills` → `#ask` → `#contact`
 
-The only dynamic route is `/api/personai` — a chat endpoint powered by Cloudflare Workers AI (`gemma-4-26b-a4b-it`).
+The server in `worker/` answers `/api/*` and `/cv/*`. The chat is `/api/personai`, on Cloudflare Workers AI.
 
 ## Docs
 
@@ -19,14 +19,14 @@ The only dynamic route is `/api/personai` — a chat endpoint powered by Cloudfl
 - [docs/CODEBASE.md](./docs/CODEBASE.md) — architecture, file map, data flow
 - [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) — tokens, primitives, patterns
 - [docs/COMPONENTS.md](./docs/COMPONENTS.md) — component catalog with usage examples
-- [docs/ANIMATION-GUIDE.md](./docs/ANIMATION-GUIDE.md) — motion patterns, scroll-signal, Lenis
+- [docs/ANIMATION-GUIDE.md](./docs/ANIMATION-GUIDE.md) — motion patterns, scroll-signal
 - [docs/I18N-GUIDE.md](./docs/I18N-GUIDE.md) — IT/EN bilingual setup
 - [docs/PERSONAI.md](./docs/PERSONAI.md) — personAI product intent & knowledge base
 - [docs/WORKLOG.md](./docs/WORKLOG.md) — recent changes
 
 ## Key conventions
 
-- One-page layout: `src/features/home/*`, ordered in `src/components/site-content.tsx`
+- One-page layout: `src/features/home/*`, ordered in `src/features/home/home.astro`
 - All UI text in `src/i18n/` (bilingual IT/EN dictionary)
 - `/en` is the English locale route; toggles should navigate the URL, not only state
 - Scroll-linked animations subscribe to `src/lib/scroll-signal` (one shared rAF listener)

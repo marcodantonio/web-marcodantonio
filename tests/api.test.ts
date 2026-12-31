@@ -361,7 +361,7 @@ test('contact sends a single native message with a fixed sender and recipient', 
     replyTo: contact.senderEmail,
     text: `From: ${contact.senderEmail}\n\n${contact.message}`,
     html: expect.stringMatching(
-      /o&#039;brien@example\.test[\s\S]*&lt;b&gt;&quot;Hi&quot;&lt;\/b&gt; &amp; you<br>Next<br>Last/
+      /o&#39;brien@example\.test[\s\S]*&lt;b&gt;&quot;Hi&quot;&lt;\/b&gt; &amp; you<br>Next<br>Last/
     ),
   })
 })

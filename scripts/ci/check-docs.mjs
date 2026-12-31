@@ -193,9 +193,7 @@ for (const file of [...guides].sort()) {
   }
 
   // Historical evidence records commands that existed at the time of the audit.
-  const history = /^(?:AUDIT_.*|REPO_AUDIT|PROJECT_STATUS|HISTORY|WORKLOG|LUMOS_LAYOUT_REVIEW)\.md$/u.test(
-    basename(file)
-  )
+  const history = /^(?:AUDIT_.*|REPO_AUDIT|PROJECT_STATUS|HISTORY|WORKLOG)\.md$/u.test(basename(file))
 
   for (const [index, [plain, raw]] of lines(text).entries()) {
     const location = `${file}:${index + 1}`
