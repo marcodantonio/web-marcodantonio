@@ -30,10 +30,6 @@ export function checkPlan(name, scope) {
 
   const files = ['tsconfig.json', 'tsconfig.worker.json']
 
-  if (atelier) {
-    files.push('tsconfig.node.json')
-  }
-
   const localMigration = dashboard
     ? ['scripts/ci/d1.mjs', 'migrate', '--target', 'local']
     : atelier

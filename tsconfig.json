@@ -2,7 +2,7 @@
   "extends": ["astro/tsconfigs/strictest", "./tsconfig.base.json"],
   "include": [".astro/types.d.ts", "src", "src/pages/.well-known/*.ts", "astro.config.ts"],
   "compilerOptions": {
-    "types": [],
+    "types": ["node", "vite/client", "astro/client"],
     "paths": {
       "@/*": ["./src/*"]
     },

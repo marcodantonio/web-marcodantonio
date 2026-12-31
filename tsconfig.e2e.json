@@ -3,7 +3,7 @@
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["node", "vite/client"],
+    "types": ["node", "vite/client", "astro/client"],
     "paths": {
       "@/*": ["./src/*"]
     },
@@ -11,5 +11,13 @@
     "noUncheckedSideEffectImports": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["tests/e2e", "tests/dom", "playwright.config.ts"]
+  "include": [
+    ".astro/types.d.ts",
+    "src/**/*.d.ts",
+    "tests/*.d.ts",
+    "tests/dom",
+    "tests/ui",
+    "tests/e2e",
+    "playwright.config.ts"
+  ]
 }

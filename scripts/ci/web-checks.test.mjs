@@ -36,10 +36,6 @@ test('keeps both TypeScript projects and application checks for every site', () 
     const compiler = ['node_modules/@typescript/native/bin/tsc', '--noEmit', '-p']
     const expected = ['tsconfig.json', 'tsconfig.worker.json']
 
-    if (project === 'ameliepetrillo') {
-      expected.push('tsconfig.node.json')
-    }
-
     assert.deepEqual(
       checkPlan(project, 'types'),
       expected.map((file) => [...compiler, file])
