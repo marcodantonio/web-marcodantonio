@@ -111,7 +111,7 @@ async function open(page: Page, baseURL: string | undefined, lang: Language) {
   })
 
   await page.goto(homePath(lang))
-  await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-site-ready', '')
   await expect(page.locator('[data-part="guard"]')).toHaveCount(0)
   expect(downloads).toHaveLength(0)
 

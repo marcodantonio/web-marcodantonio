@@ -71,7 +71,7 @@ async function open(page: Page, baseURL: string | undefined) {
     return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort()
   })
   await page.goto('/')
-  await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-site-ready', '')
   await page.evaluate(() => document.fonts.ready)
 }
 
