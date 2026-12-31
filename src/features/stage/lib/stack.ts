@@ -1,9 +1,9 @@
 import { type Grouped, noise } from './shapes.ts'
 
 /** A block that belongs to no skill. */
-export const NO_SKILL = 99
+const NO_SKILL = 99
 /** Space that one skill takes, for hover and for its label, and its category. */
-export type Box = { x: number; y: number; z: number; w: number; h: number; d: number; group: number }
+type Box = { x: number; y: number; z: number; w: number; h: number; d: number; group: number }
 /** Left, right, low, high, back, front and category of one skill, in cells. */
 type Edges = [number, number, number, number, number, number, number]
 type Cell = [x: number, y: number, z: number, kind: number, group: number, part: number, size?: number]

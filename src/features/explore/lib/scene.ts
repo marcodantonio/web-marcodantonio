@@ -13,7 +13,7 @@ const ROW = 32
 const FOV = 35
 
 /** Where a thing that moves is. `cell` is the size of its blocks in meters. */
-export type Pose = { x: number; y: number; z: number; turn?: number; lean?: number; roll?: number; cell?: number }
+type Pose = { x: number; y: number; z: number; turn?: number; lean?: number; roll?: number; cell?: number }
 /** What makes one thing look different: 1 is gone, golden or a ghost. `uHue` turns its colors, in radians. */
 export type Look = Record<'uGone' | 'uGold' | 'uGhost' | 'uHue', { value: number }>
 export type Scene = ReturnType<typeof createScene>

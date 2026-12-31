@@ -24,7 +24,6 @@ This file is the Claude-facing entry point for this repository.
 - Keep copy literal and concise
 - Do not reintroduce removed legacy helpers like `.surface-card`, `.section-copy`, or `.eyebrow`
 - Update docs when behavior, structure, or design-system rules change
-- Add important completed work to [docs/WORKLOG.md](./docs/WORKLOG.md)
 
 ## Validation
 

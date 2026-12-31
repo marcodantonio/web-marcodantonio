@@ -30,7 +30,7 @@ const mix = (from: string, to: string, part: number) => {
 }
 
 /** What to paint: screens below the site, screens in one second, and how much of the window the page has left. */
-export type View = {
+type View = {
   theme: Theme
   depth: number
   speed: number

@@ -49,7 +49,6 @@ docs/
   COMPONENTS.md      # Component catalog
   ANIMATION-GUIDE.md # Motion patterns
   I18N-GUIDE.md      # Translations
-  WORKLOG.md         # Recent work
 ```
 
 ## Adding a Section (The Most Common Task)

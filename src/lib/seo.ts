@@ -19,11 +19,11 @@ function alternatesOf(pathOf: (lang: Language) => string) {
 }
 
 /** The page head and sitemap share the same localized routes and Italian default. */
-export const alternates = alternatesOf(homePath)
+const alternates = alternatesOf(homePath)
 /** Localized addresses of the privacy notice. */
-export const privacyAlternates = alternatesOf(privacyPath)
+const privacyAlternates = alternatesOf(privacyPath)
 /** Localized addresses of the interactive map. */
-export const exploreAlternates = alternatesOf(explorePath)
+const exploreAlternates = alternatesOf(explorePath)
 
 /** The browser colors its bars like the page. The stage changes this color with each chapter. */
 export const themeColors = [

@@ -20,7 +20,7 @@ const eventKinds = ['open', 'view', 'click'] as const satisfies readonly VisitWi
 /** Theme values accepted by both public schemas and the shared parser. */
 export const visitThemes = ['light', 'dark'] as const
 
-export type VisitEvent = { kind: (typeof eventKinds)[number]; name: string; place: string; seconds: number }
+type VisitEvent = { kind: (typeof eventKinds)[number]; name: string; place: string; seconds: number }
 export type VisitData<Language extends string> = {
   page: string
   language: Language

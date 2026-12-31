@@ -18,7 +18,6 @@
 ## Project Context
 
 - [PERSONAI.md](./PERSONAI.md): product intent and implementation notes for `personAI` backend
-- [WORKLOG.md](./WORKLOG.md): recent changes (WOW implementation, cleanup, optimization)
 - [OPTIMIZATION.md](./OPTIMIZATION.md): quality checklist: search engines, sharing, accessibility, speed, safety
 - [STATISTICS.md](./STATISTICS.md): visit statistics, consent, and how to read them
 

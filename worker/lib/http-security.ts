@@ -2,8 +2,8 @@ import { preventStorage } from './cache-storage.ts'
 import { currentRequestId } from './request-id.ts'
 
 /** A year is the minimum for the preload list of browsers. The static header files hold the same two values. */
-export const transportPolicy = 'max-age=63072000; includeSubDomains; preload'
-export const permissionsPolicy =
+const transportPolicy = 'max-age=63072000; includeSubDomains; preload'
+const permissionsPolicy =
   'accelerometer=(), bluetooth=(), camera=(), display-capture=(), geolocation=(), microphone=(), payment=(), usb=()'
 
 type SecurityPolicy = {

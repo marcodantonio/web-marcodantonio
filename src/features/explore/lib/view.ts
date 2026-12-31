@@ -29,7 +29,7 @@ const SPIN = 2.2
 const PATIENCE = 1.6
 
 /** What the camera follows. `chase` is the direction of a vehicle. `place` is the number of the place to show, or -1. */
-export type Subject = { x: number; y: number; z: number; chase: number | null; place: number; stretch: number }
+type Subject = { x: number; y: number; z: number; chase: number | null; place: number; stretch: number }
 type ViewOptions = {
   world: World
   scene: Scene

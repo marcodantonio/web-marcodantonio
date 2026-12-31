@@ -5,23 +5,15 @@ import { normalizeRouteInput } from './route-selection'
 import type { AppEnv } from './types/context'
 
 export type { Next } from './response-scope'
-export {
-  RequestContext,
-  type ContentfulStatusCode,
-  type ContentlessStatusCode,
-  type RedirectStatusCode,
-  type StatusCode,
-  type WorkerExecutionContext,
-} from './native-context'
-export { NativeRequest } from './native-request'
+export { RequestContext, type ContentfulStatusCode, type WorkerExecutionContext } from './native-context'
 
 type HandlerResult = Response | void | Promise<Response | void>
-export type Handler<E extends RouterEnv = AppEnv, Path extends string = string> = (
+type Handler<E extends RouterEnv = AppEnv, Path extends string = string> = (
   context: RequestContext<E, Path>,
   next: Next
 ) => HandlerResult
 export type MiddlewareHandler<E extends RouterEnv = AppEnv, Path extends string = string> = Handler<E, Path>
-export type RouteHandler<E extends RouterEnv = AppEnv, Path extends string = string> = (
+type RouteHandler<E extends RouterEnv = AppEnv, Path extends string = string> = (
   context: RequestContext<E, Path>,
   next: Next
 ) => Response | Promise<Response | void>

@@ -10,7 +10,6 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 4. [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) — tokens, primitives, reuse rules
 5. [docs/COMPONENTS.md](./docs/COMPONENTS.md) — component catalog
 6. [docs/ANIMATION-GUIDE.md](./docs/ANIMATION-GUIDE.md) — motion patterns
-7. [docs/WORKLOG.md](./docs/WORKLOG.md) — recent changes
 
 ## Architecture summary
 
@@ -47,7 +46,6 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 - Do not add a second canvas or isolated effects.
 - Keep copy literal and concise — no filler text, no AI hype.
 - Do not reintroduce: `.surface-card`, `.section-copy`, `.eyebrow`, `ScrambleText`.
-- After meaningful changes: update the relevant `docs/` file + add entry to `docs/WORKLOG.md`.
 
 ## Checks
 

@@ -12,10 +12,10 @@ const CHORDS = [
 ] as const
 const TUNE = [28, 0, 26, 24, 0, 23, 21, 24, 0, 19, 23, 26]
 
-export type Noise = 'sea' | 'wind' | 'rain' | 'rumble'
+type Noise = 'sea' | 'wind' | 'rain' | 'rumble'
 /** How loud each noise is now, and the motor and the waltz, from 0 to 1. */
 export type Levels = Record<Noise, number> & { waltz: number; motor: { kind: 'boat' | 'car'; speed: number } | null }
-export type Sign =
+type Sign =
   | 'step'
   | 'jump'
   | 'coin'

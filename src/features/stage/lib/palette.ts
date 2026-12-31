@@ -4,8 +4,8 @@ export const CHAPTERS = ['home', 'about', 'projects', 'path', 'skills', 'ask', '
 export type Chapter = (typeof CHAPTERS)[number]
 
 /** `signal` is the readable accent. */
-export type Palette = { ground: string; signal: string }
-export type Side = 'left' | 'right'
+type Palette = { ground: string; signal: string }
+type Side = 'left' | 'right'
 
 /** Where the text stands on wide screens. The 3D body takes the other side. */
 export const TEXT_SIDE: Record<Chapter, Side> = {
@@ -57,20 +57,4 @@ export const PALETTES: Record<Theme, Record<Chapter, Palette>> = {
     ask: { ground: '#2f2004', signal: '#ffd95c' },
     contact: { ground: '#4a1508', signal: '#ffc08a' },
   },
-}
-
-const luminance = (hex: string) => {
-  const channel = (at: number) => {
-    const value = parseInt(hex.slice(at, at + 2), 16) / 255
-
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-  }
-
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
-}
-
-export function contrast(a: string, b: string): number {
-  const [one, two] = [luminance(a), luminance(b)]
-
-  return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05)
 }

@@ -8,7 +8,7 @@ import { AGENTS } from '@/features/stage/lib/worlds'
 
 type Three = [number, number, number]
 /** One block: place, width, depth, its three axes one after the other, its color and the light that it gives off. */
-export type Pose = { at: Three; wide: number; deep: number; axes: Float64Array; color: Three; glow: Three }
+type Pose = { at: Three; wide: number; deep: number; axes: Float64Array; color: Three; glow: Three }
 
 const DATA: Three = [0.1, 0.95, 1]
 const LAVA: Three = [1, 0.22, 0.02]

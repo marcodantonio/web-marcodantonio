@@ -37,7 +37,7 @@ export const TOYS = [
 const [GRASS, FERN, CIRCUIT, CHASSIS, ROAD, WHITE, YELLOW, PINK, LAGOON, WOOD, SAND, CORAL, PURPLE, SKIN, GLASS, BLUE] =
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] as const
 
-export type World = Shape & { parts: Uint8Array; spare: number }
+type World = Shape & { parts: Uint8Array; spare: number }
 type Brick = [x: number, y: number, z: number, size: number, kind: number, part: number]
 type Place = readonly [x: number, z: number]
 
@@ -520,7 +520,7 @@ export function worldShape(world: number, n: number, span: number): World {
 }
 
 type Random = () => number
-export type Live = { agents: Float32Array; update(delta: number, taste: readonly number[], still?: boolean): void }
+type Live = { agents: Float32Array; update(delta: number, taste: readonly number[], still?: boolean): void }
 
 const between = (random: Random, low: number, high: number) => low + random() * (high - low)
 const near = (rate: number, delta: number) => 1 - Math.exp(-rate * delta)

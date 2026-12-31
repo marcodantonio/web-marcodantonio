@@ -579,7 +579,6 @@ html[data-pull] :is([data-part="site-footer"], [data-chapter="contact"] > *) { t
 
 /* Explore: the map fills the window. Each corner has one job: where you are, the small map, the stick, and the tools in the middle. */
 [data-part="explore"] {
-  --gap: 12px;
   /* Everything at the lower edge starts above the tools. */
   --dock: calc(82px + env(safe-area-inset-bottom));
   position: relative;

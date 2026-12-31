@@ -56,7 +56,7 @@ export class RouterAdapter<T extends { middleware: boolean }> extends RouteRegis
   }
 }
 
-export function invalidPathResponse() {
+function invalidPathResponse() {
   return errorResponse('invalid_path', 400)
 }
 

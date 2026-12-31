@@ -9,7 +9,7 @@ const [HIP, SHOULDER] = [9, 14]
 export const BELLY = 11
 
 /** How a person holds arms and legs. Forward and out are angles, and `waves` goes from 0 to 1. */
-export type Pose = {
+type Pose = {
   swing: number
   legs?: number
   armL?: number

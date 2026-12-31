@@ -117,7 +117,7 @@ export async function submitMail<Message extends { subject: string }>(
 }
 
 /** Only a definite rejection can release an existing intent for another attempt. */
-export type MailOutcome =
+type MailOutcome =
   | { status: 'accepted'; messageId: string }
   | { status: 'simulated' }
   | { status: 'rejected'; code: string }
