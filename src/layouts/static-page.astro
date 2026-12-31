@@ -103,6 +103,7 @@ const privacyPrefetch = translated ? undefined : 'tap'
   import { installNavigation } from '@/lib/document-navigation'
   import { bindConsentPopover } from '@/lib/consent-popover'
   import { rememberLanguage } from '@/i18n/preference'
+  import { locale } from '@/i18n/locales'
   import { REDUCED_MOTION } from '@/lib/motion'
   import { mountTheme } from '@/lib/theme-controls'
 
@@ -112,7 +113,7 @@ const privacyPrefetch = translated ? undefined : 'tap'
     link.addEventListener('click', () => {
       // The skip link can change the fragment after the initial render.
       link.hash = location.hash
-      rememberLanguage(link.hreflang)
+      rememberLanguage(link.hreflang, locale)
     })
   }
 

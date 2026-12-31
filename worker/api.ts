@@ -1,5 +1,6 @@
 import { edgeAddress } from './lib/edge-address'
 import { localizedHome } from './lib/home-language'
+import { locale } from '../src/i18n/locales'
 import { CROWD_PATH } from '@/features/explore/lib/steps'
 import { sendContact } from './modules/contact'
 import { varyByCredentials } from './lib/cache-public'
@@ -23,7 +24,7 @@ export { Crowd } from './modules/crowd'
 function siteGuard(cache?: ReturnType<typeof cvCache>): MiddlewareHandler {
   return async ({ req, env, url, method, matched }, next) => {
     const { pathname } = url
-    if (pathname === '/') return localizedHome(req.raw)
+    if (pathname === '/') return localizedHome(req.raw, locale)
     if (!matched || pathname === '/api/health') return next()
     const address = edgeAddress((name) => req.header(name)) ?? 'anonymous'
     const key = method + ':' + pathname + ':' + address

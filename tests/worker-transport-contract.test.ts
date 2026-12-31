@@ -1,5 +1,6 @@
 import { scheduledTime } from '../worker/lib/scheduled-time'
 import { localizedHome } from '../worker/lib/home-language'
+import { locale } from '../src/i18n/locales'
 import { RouterAdapter } from '../worker/lib/native-router-core'
 import { hasText } from '../src/lib/input-validation'
 import { sitemapLanguages } from '../src/lib/sitemap'
@@ -190,7 +191,8 @@ test('keeps only real alternate pages and rejects blank text', () => {
 
 test('keeps campaign parameters only and rejects a nonnumeric trigger time', () => {
   const response = localizedHome(
-    new Request(base + '/?utm_source=public&token=private', { headers: { 'Accept-Language': 'it' } })
+    new Request(base + '/?utm_source=public&token=private', { headers: { 'Accept-Language': 'it' } }),
+    locale
   )
   expect(response.headers.get('Location')).toBe('/it?utm_source=public')
   const before = Date.now()

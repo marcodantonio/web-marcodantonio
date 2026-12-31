@@ -5,6 +5,15 @@ export function primaryLanguage(value: string | null | undefined) {
   return /^([a-z]{1,8})(?:-[a-z0-9]{1,8})*$/iu.exec(value?.trim() ?? '')?.[1]?.toLowerCase()
 }
 
+/** The languages of one site. Shared modules receive them from the site and never import them. */
+export type LocalePolicy<L extends string> = {
+  languages: readonly L[]
+  fallback: L
+  isLocale(value: unknown): value is L
+  resolve(value: unknown): L
+  preferred(input: { route?: unknown; stored?: unknown; documentLanguage?: string | null; accepted?: string | null }): L
+}
+
 /** Keep URL and stored values strict. Only browser preferences accept regional language tags. */
 export function createLocale<L extends keyof typeof tags>(languages: readonly L[], fallback: NoInfer<L>) {
   const supported = new Set<string>(languages)

@@ -26,9 +26,9 @@ it.each(['it', 'en'])('announces localized messages in %s without moving focus',
   document.documentElement.lang = lang
   const labels = toastLabels(lang)
   const focus = document.activeElement
-  showToast(feedback('info', '  '))
+  showToast(feedback('info', '  '), toastLabels)
   expect(host()).toBeNull()
-  showToast(feedback('success', 'Saved'))
+  showToast(feedback('success', 'Saved'), toastLabels)
   const status = host()?.querySelector('[role="status"]')
   expect(status?.textContent).toBe('')
   paint()
@@ -46,8 +46,8 @@ it.each(['it', 'en'])('announces localized messages in %s without moving focus',
 })
 
 it('keeps errors visible under the pointer and expires messages independently', () => {
-  showToast(feedback('error', 'Failed'))
-  showToast(feedback('info', 'Pending'))
+  showToast(feedback('error', 'Failed'), toastLabels)
+  showToast(feedback('info', 'Pending'), toastLabels)
   paint()
   const alert = host()?.querySelector('[role="alert"]')
   expect(alert?.textContent).toBe('Failed')
@@ -98,7 +98,7 @@ it('preserves other content when the last toast expires in an existing host', ()
   const note = region.appendChild(document.createElement('p'))
   note.textContent = 'Previous notification'
 
-  showToast(feedback('info', 'Saved'))
+  showToast(feedback('info', 'Saved'), toastLabels)
   paint()
   expect(region.querySelector('[role="status"]')?.textContent).toBe('Saved')
   vi.advanceTimersByTime(6000)
@@ -108,7 +108,7 @@ it('preserves other content when the last toast expires in an existing host', ()
 })
 
 it('waits for focus to leave when the dismiss button is focused before announcement', () => {
-  showToast(feedback('info', 'Ready'))
+  showToast(feedback('info', 'Ready'), toastLabels)
   const button = host()?.querySelector('button')
   button?.focus()
   paint()
@@ -121,7 +121,7 @@ it('waits for focus to leave when the dismiss button is focused before announcem
 })
 
 it('does not announce an item removed between animation frames', async () => {
-  showToast(feedback('info', 'Obsolete'))
+  showToast(feedback('info', 'Obsolete'), toastLabels)
   const item = host()?.querySelector('[data-part="toast"]')
   const status = item?.querySelector('[role="status"]')
   vi.advanceTimersToNextFrame()
@@ -139,7 +139,7 @@ it('tracks a moved stack and clears paused notifications when its new parent dis
   const container = portal.appendChild(document.createElement('section'))
 
   try {
-    showToast(feedback('error', 'Failed'))
+    showToast(feedback('error', 'Failed'), toastLabels)
     const region = host()
 
     if (!region) {

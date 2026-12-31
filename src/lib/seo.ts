@@ -1,5 +1,5 @@
 import { localizedUrls } from './locale-urls'
-import { getTranslations, getHomeSeo, type Lang } from '@/i18n'
+import { getTranslations, getHomeSeo, locale as languages, type Lang } from '@/i18n'
 import { SITE_URL, absoluteUrl, siteProfile, skillGroups, socialLinks } from '@/site'
 import { explorePath, homePath, isExplore, missingPath, privacyPath } from '@/lib/locale'
 import { PALETTES } from '@/features/stage/lib/palette'
@@ -29,7 +29,7 @@ const LOCALES: Record<Lang, { locale: string; image: string }> = {
 }
 
 function alternatesOf(pathOf: (lang: Lang) => string) {
-  return localizedUrls(new URL(SITE_URL), pathOf)
+  return localizedUrls(languages, new URL(SITE_URL), pathOf)
 }
 
 /** The page head and sitemap share the same localized routes and Italian default. */

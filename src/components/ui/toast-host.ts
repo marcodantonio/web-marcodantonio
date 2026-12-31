@@ -3,10 +3,11 @@
  * USAGE: Display localized actions without moving focus.
  * SCOPE: Native live regions and the adopted toast-feedback.css sheet.
  */
-import { toastLabels } from '../../i18n/toast'
 import { adoptStyles } from '../../lib/adopted-styles'
 import type { Feedback } from '../../lib/feedback'
 import styles from '../../styles/toast-feedback.css?inline'
+
+type ToastLabels = { title: string; dismiss: string }
 
 /* Each page or dialog stack owns one reference, regardless of its message count. */
 const stacks = new WeakMap<HTMLElement, ReturnType<typeof watchStack>>()
@@ -82,13 +83,13 @@ function toastHost(label: string) {
 /* Localized delivery */
 
 /** One live message per update. The dismiss control stays outside the announcement. */
-export function showToast({ kind, role, message }: Feedback) {
+export function showToast({ kind, role, message }: Feedback, labelsFor: (language: string) => ToastLabels) {
   if (!message || typeof document === 'undefined') {
     return
   }
 
   const lang = document.documentElement.lang
-  const labels = toastLabels(lang)
+  const labels = labelsFor(lang)
   const stack = toastHost(labels.title)
   const item = document.createElement('div')
   item.dataset['part'] = 'toast'

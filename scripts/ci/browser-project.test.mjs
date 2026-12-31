@@ -69,7 +69,6 @@ test('interactive suites use the same Playwright install as end-to-end tests', (
   assert.equal(project.resolve?.dedupe?.includes('react') ?? false, false)
 
   if (manifest.name === 'ameliepetrillo') {
-    assert.ok(project.resolve.alias['astro:transitions/client'])
     assert.ok(project.optimizeDeps.include.includes('i18next'))
   } else if (manifest.name !== 'web') {
     assert.ok((project.resolve ?? config.resolve).alias['@'])

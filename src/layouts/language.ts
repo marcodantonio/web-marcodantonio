@@ -1,4 +1,4 @@
-import { getTranslations, loadLanguage, type Lang } from '@/i18n'
+import { getTranslations, loadLanguage, locale, type Lang } from '@/i18n'
 import { rememberLanguage } from '@/i18n/preference'
 import { switchedPath } from '@/lib/locale'
 import { writeHistory } from '@/lib/browser-navigation'
@@ -42,7 +42,7 @@ export function bindLanguage(language: () => Lang, address: () => string, commit
             document.documentElement.lang = next
             commit(next, destination ?? path)
             updateHead(destination ?? path, next)
-            rememberLanguage(next)
+            rememberLanguage(next, locale)
           },
           JSON.stringify(getTranslations(lang)),
           JSON.stringify(bundle)
