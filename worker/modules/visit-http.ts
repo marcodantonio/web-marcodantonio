@@ -52,20 +52,32 @@ export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bi
     return value && site.isIdentifier(value) ? value : undefined
   }
 
-  const refuse = (request: Request, url: URL) =>
-    site.allowsOrigin(request, url) ? site.limit?.(request) : failure('wrong_origin', 403)
+  /** Check before the body is read. A site with middleware can call this first. Withdrawal needs no consent. */
+  function guard(request: Request, url: URL) {
+    if (!site.allowsOrigin(request, url)) {
+      return failure('wrong_origin', 403)
+    }
+
+    const limited = site.limit?.(request)
+
+    if (limited) {
+      return limited
+    }
+
+    const consented = request.method === 'DELETE' || readChoice(request.headers.get('Cookie') ?? '') === 'yes'
+
+    return consented ? undefined : failure('no_consent', 403)
+  }
 
   return {
+    guard,
+
     /** Without a yes in the cookie nothing is read or saved. */
     async save(request: Request, env: Bindings, url: URL): Promise<Response> {
-      const refused = refuse(request, url)
+      const refused = guard(request, url)
 
       if (refused) {
         return refused
-      }
-
-      if (readChoice(request.headers.get('Cookie') ?? '') !== 'yes') {
-        return failure('no_consent', 403)
       }
 
       const batch = await readBatch(request, site.parse)
@@ -92,9 +104,9 @@ export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bi
       return saved(known ? [kept] : [writeCookie(cookies.visitor, visitor, CONSENT_SECONDS), kept])
     },
 
-    /** Withdrawal needs no consent and succeeds also without an identifier. */
+    /** Withdrawal succeeds also without an identifier. */
     async forget(request: Request, env: Bindings, url: URL): Promise<Response> {
-      const refused = refuse(request, url)
+      const refused = guard(request, url)
 
       if (refused) {
         return refused

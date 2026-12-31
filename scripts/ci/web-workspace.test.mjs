@@ -3,23 +3,10 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { checkStructure, projectRoots, requireExports } from './web-workspace.mjs'
 
-test('workspace resolves the nested Audio package in either direction', () => {
-  const parent = resolve('checkout')
-  const audio = resolve(parent, 'web-audio/web')
-  const air = resolve(parent, 'web-aircheck')
-  const roots = projectRoots(audio, ['--workspace'], () => true)
-  assert.equal(roots.length, 4)
-  assert.equal(roots[0], audio)
-  assert.ok(roots.includes(air))
-  assert.deepEqual(new Set(projectRoots(air, ['--workspace'], () => true)), new Set(roots))
-  assert.throws(() => projectRoots(audio, ['--workspace'], () => false), /web-ameliepetrillo/)
-})
-
-test('ordinary checks stay isolated and explicit directories take precedence', () => {
+test('ordinary checks stay isolated and explicit directories follow the local project', () => {
   const root = resolve('web-marcodantonio')
   assert.deepEqual(projectRoots(root, []), [root])
   assert.deepEqual(projectRoots(root, ['../peer', '../peer', '.']), [root, resolve('peer')])
-  assert.throws(() => projectRoots(root, ['--workspace', '../peer']), /alone/)
 })
 
 test('public module contracts require named values without executing peer code', () => {

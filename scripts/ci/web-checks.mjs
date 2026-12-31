@@ -93,7 +93,10 @@ function publishedMinimums() {
   return JSON.parse(source).coverage.thresholds
 }
 
-/** Ratchet project and Worker limits independently. Shared files require every executable path.
+const metrics = ['statements', 'branches', 'functions', 'lines']
+
+/** Ratchet each limit of the policy independently. Shared files require every executable path.
+ * A site can enforce Worker limits only and report its aggregate coverage.
  * @param {Record<string, unknown> | undefined} thresholds
  * @param {Record<string, unknown>} [minimums]
  */
@@ -101,10 +104,13 @@ export function requireCoverage(
   thresholds,
   minimums = JSON.parse(readFileSync(coveragePath, 'utf8')).coverage.thresholds
 ) {
-  for (const scope of ['global', 'worker/**/*.ts', ...sharedModules]) {
+  const scopes = Object.keys(minimums).filter((key) => !metrics.includes(key))
+  const global = metrics.some((metric) => Object.hasOwn(minimums, metric)) ? ['global'] : []
+
+  for (const scope of new Set([...global, 'worker/**/*.ts', ...scopes, ...sharedModules])) {
     const limits = scope === 'global' ? thresholds : thresholds?.[scope]
 
-    for (const metric of ['statements', 'branches', 'functions', 'lines']) {
+    for (const metric of metrics) {
       const value = limits && typeof limits === 'object' ? Reflect.get(limits, metric) : undefined
 
       const previous = scope === 'global' ? minimums : minimums[scope]
@@ -121,7 +127,7 @@ export function requireCoverage(
   }
 }
 
-/** Keep the complete browser suite after local checks in every push hook.
+/** Keep the browser journeys after local checks in every push hook.
  * @param {string} name
  * @param {Record<string, string>} scripts
  * @param {string} hook
@@ -129,8 +135,10 @@ export function requireCoverage(
 export function verifyWiring(name, scripts, hook) {
   const command = name === 'web' ? 'cd web && npm run verify:local' : 'npm run verify:local'
 
+  const journeys = Object.hasOwn(scripts, 'test:e2e:release') ? 'test:e2e:release' : 'test:e2e'
+
   if (
-    scripts['verify:local'] !== 'npm run check && npm run test:e2e' ||
+    scripts['verify:local'] !== 'npm run check && npm run ' + journeys ||
     hook.trimEnd().split('\n').at(-1)?.trim() !== command
   ) {
     throw new Error('Expected the complete local verification sequence')

@@ -50,7 +50,7 @@ type SerialSuite = {
 
 type Profile = Layout & {
   server:
-    | (SerialSuite & { kind: 'fixture'; timeout: number })
+    | (SerialSuite & { kind: 'fixture'; timeout: number; workers: number })
     | (SerialSuite & { kind: 'astro'; ready: string })
     | { kind: 'preview'; ready: string; env: { [name: string]: string } }
   use?: {
@@ -72,14 +72,14 @@ export type BrowserSite = Layout & {
 
 /** Keep site overrides separate from the Chrome launch policy and server lifecycle. */
 export function defineBrowserSite({ server, use, ...profile }: Profile): BrowserSite {
-  // Suites with a shared setup own their state for the lifetime of a single worker.
+  // Suites with a shared setup own their state, so each worker runs its files in order.
   const schedule =
     server.kind === 'preview'
       ? { globalSetup: './config/playwright-startup.ts' }
       : {
           globalSetup: server.globalSetup,
           fullyParallel: false,
-          workers: 1,
+          workers: server.kind === 'fixture' ? server.workers : 1,
           expect: { timeout: server.expectTimeout },
         }
 

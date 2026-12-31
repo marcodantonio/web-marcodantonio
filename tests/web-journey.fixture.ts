@@ -25,3 +25,5 @@ export const cookiePath = '/'
 export const cookies = { visitor: 'visitor', visit: 'visit' }
 /** Identifiers in each format that this Worker has issued. */
 export const identifiers = ['3f0c9a52-6d1e-4b7a-9c58-2e4f6a8b0c1d', '7b1d2c3e-4f50-4a61-8b72-9c83ad94be05']
+/** Public page with recorded visits. */
+export const page = '/it'

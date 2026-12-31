@@ -159,7 +159,8 @@ test('the effective Vitest projects isolate Worker, Node, Chrome and Playwright 
       assert.deepEqual(owners('tests/worker-integration.test.ts'), ['worker'])
       assert.deepEqual(owners('tests/i18next-catalog.test.ts'), ['worker'])
       assert.equal(worker.test.css, true)
-      assert.equal(config.test.fileParallelism, false)
+      assert.equal(config.test.maxWorkers, '60%')
+      assert.notEqual(config.test.fileParallelism, false)
     }
 
     if (manifest.name === 'web') {
@@ -217,7 +218,7 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
   assert.deepEqual(desktop.use.viewport, viewport)
   assert.equal(site.fullPhone, portfolio)
   assert.equal(site.server, dashboard ? 'fixture' : atelier ? 'astro' : 'preview')
-  assert.equal(e2e.workers, dashboard || atelier ? 1 : 4)
+  assert.equal(e2e.workers, dashboard ? 3 : atelier ? 1 : 4)
   assert.equal(e2e.fullyParallel, !dashboard && !atelier)
 
   if (dashboard) {

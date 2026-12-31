@@ -28,7 +28,7 @@ export function serverEnvironment(source: NodeJS.ProcessEnv) {
 }
 
 /** A listening socket, login redirect or rendered error page alone does not establish readiness. */
-export async function checkEndpoint(address: string, kind: 'html' | 'health' | 'atelier', request = fetch) {
+export async function checkEndpoint(address: string, kind: 'html' | 'health', request = fetch) {
   const url = new URL(address)
 
   if (url.protocol !== 'http:' || url.hostname !== browserHost || !url.port || url.username || url.password) {
@@ -52,9 +52,7 @@ export async function checkEndpoint(address: string, kind: 'html' | 'health' | '
   } else {
     const body: unknown = await response.json()
 
-    const key = kind === 'atelier' ? 'success' : 'ok'
-
-    if (!body || typeof body !== 'object' || Reflect.get(body, key) !== true) {
+    if (!body || typeof body !== 'object' || Reflect.get(body, 'ok') !== true) {
       throw failure
     }
   }

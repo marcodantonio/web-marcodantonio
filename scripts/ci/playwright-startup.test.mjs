@@ -37,11 +37,6 @@ test('an error page or an unhealthy Worker cannot satisfy readiness', async () =
     /ready/u
   )
   await checkEndpoint(url, 'health', async () => Response.json({ ok: true }))
-  await checkEndpoint(url, 'atelier', async () => Response.json({ success: true, data: { status: 'ok' } }))
-  await assert.rejects(
-    checkEndpoint(url, 'atelier', async () => Response.json({ ok: true })),
-    /ready/u
-  )
   await assert.rejects(
     checkEndpoint(url, 'health', async () => Response.json({ ok: false })),
     /ready/u

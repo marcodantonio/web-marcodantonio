@@ -48,18 +48,25 @@ export async function readChallengeResponse(
 }
 
 /** Keep the site's own code for a refused proof. A fault on this side is never the visitor's error. */
-export function challengeFailure(outcome: ChallengeOutcome, code: string) {
+export function challengeError(outcome: ChallengeOutcome, code: string) {
   if (outcome === 'verified') {
     return undefined
   }
 
   if (outcome === 'invalid') {
-    return failure(code, 403)
+    return { status: 403, code } as const
   }
 
   if (outcome === 'misconfigured') {
     logFailure('Turnstile', 'misconfigured')
   }
 
-  return failure('service_unavailable', 503)
+  return { status: 503, code: 'service_unavailable' } as const
+}
+
+/** Answer directly on sites that do not add their own message or request identifier. */
+export function challengeFailure(outcome: ChallengeOutcome, code: string) {
+  const error = challengeError(outcome, code)
+
+  return error && failure(error.code, error.status)
 }

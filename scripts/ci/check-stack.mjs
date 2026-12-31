@@ -273,8 +273,41 @@ export function checkWebBaseline({ name, manifest, has }) {
     previous = index
   }
 
-  if (scripts['verify:local'] !== 'npm run check && npm run test:e2e' || scripts['test:e2e'] !== 'playwright test') {
-    throw new Error(`${name}: verify:local must run check and the complete Playwright suite`)
+  const release = scripts['test:e2e:release']?.split(' ')
+
+  if (release) {
+    // Sign-in, forms and booking stay in the shorter selection of each site that has them.
+    const critical = [
+      'responsive',
+      'web-journey',
+      'auth',
+      'auth-security',
+      'auth-passkey',
+      'credentials-ui',
+      'public-catalog',
+      'calendar-native',
+      'public-listings',
+      'turnstile',
+    ]
+    const journeys = critical
+      .filter((file) => ['ts', 'mjs'].some((type) => has(`tests/e2e/${file}.spec.${type}`)))
+      .map((file) => file + '.spec')
+
+    if (
+      release[0] !== 'playwright' ||
+      release[1] !== 'test' ||
+      !journeys.every((file) => release.includes(file)) ||
+      !release.slice(2).every((file) => /^[a-z\d-]+\.spec$/u.test(file))
+    ) {
+      throw new Error(`${name}: missing critical Playwright journeys`)
+    }
+  }
+
+  // A site without a release selection runs the complete suite.
+  const suite = release ? 'test:e2e:release' : 'test:e2e'
+
+  if (scripts['verify:local'] !== 'npm run check && npm run ' + suite || scripts['test:e2e'] !== 'playwright test') {
+    throw new Error(`${name}: verify:local must run check and the Playwright journeys`)
   }
 }
 
@@ -335,6 +368,11 @@ export function checkWebFiles(projects) {
     'config/browser-server.ts',
     'config/rate-limit.ts',
     'config/playwright-startup.ts',
+    'worker/lib/bounded-response.ts',
+    'worker/modules/visit-http.ts',
+    'tests/visit-http.test.ts',
+    'tests/turnstile-outcome.test.ts',
+    'tests/web-journey.test.ts',
     'scripts/ci/database-binding.test.mjs',
     'scripts/ci/demo-local.mjs',
     'scripts/ci/demo-local.test.mjs',

@@ -95,6 +95,8 @@ test('the real local gate rejects missing tools, late checks and omitted browser
   scripts.check = check.replace('npm run build && npm run bundle:check', 'npm run bundle:check && npm run build')
   assert.throws(() => checkWebBaseline(project), /bundle:check/u)
   scripts.check = check
+  const selection = { ...scripts, 'test:e2e:release': 'playwright test portal-motion.spec' }
+  assert.throws(() => checkWebBaseline({ ...project, manifest: { ...manifest, scripts: selection } }), /journeys/u)
   scripts['verify:local'] = 'npm run check'
   assert.throws(() => checkWebBaseline(project), /Playwright/u)
 })

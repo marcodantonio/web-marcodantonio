@@ -1,12 +1,12 @@
 import { expect, onTestFinished, test, vi } from 'vitest'
-import { cookiePath, cookies, dispatch, health, identifiers, origin } from './web-journey.fixture'
+import { cookiePath, cookies, dispatch, health, identifiers, origin, page } from './web-journey.fixture'
 
 const batch = JSON.stringify({
-  page: '/it',
+  page,
   language: 'it',
   theme: 'dark',
   source: '',
-  events: [{ kind: 'open', name: '/it' }],
+  events: [{ kind: 'open', name: page }],
 })
 
 type Options = { body?: string; db?: D1Database; sender?: string }
@@ -44,9 +44,15 @@ function store(offline = false) {
     },
     run: write,
   }
-  const db = { prepare: () => statement, batch: write } as unknown as D1Database
+  const queries: string[] = []
+  const prepare = (query: string) => {
+    queries.push(query)
 
-  return { db, values, write }
+    return statement
+  }
+  const db = { prepare, batch: write } as unknown as D1Database
+
+  return { db, queries, values, write }
 }
 
 const pair = (name: string, value: string) => name + '=' + value
@@ -61,7 +67,9 @@ async function expectFailure(response: Response, status: number, code: string) {
   expect(response.status).toBe(status)
   expect(response.headers.get('Cache-Control')).toContain('no-store')
   expect(response.headers.has('Set-Cookie')).toBe(false)
-  expect(await response.json()).toStrictEqual({ code, message: expect.stringMatching(/\S/u) })
+  const { requestId = 'none', ...failure } = await response.json<Record<string, unknown>>()
+  expect(requestId).toMatch(/\S/u)
+  expect(failure).toStrictEqual({ code, message: expect.stringMatching(/\S/u) })
 }
 
 test('implicit HEAD reaches the same public probe through a decoded literal', async () => {
@@ -115,10 +123,11 @@ test('a stale tab cannot submit a batch after refusal and withdrawal can be retr
 })
 
 test.each(['POST', 'DELETE'])('%s from another origin is refused before consent and storage', async (method) => {
-  const { db, write } = store()
+  const { db, queries } = store()
   const response = await request('/api/visits', method, 'consent=no', { db, sender: 'https://other.example' })
   await expectFailure(response, 403, 'wrong_origin')
-  expect(write).not.toHaveBeenCalled()
+  // A site can audit the refusal, but it never touches the visits.
+  expect(queries.filter((query) => query.includes('visit'))).toEqual([])
 })
 
 test('a first batch creates both identifiers and a later one keeps the first end date of the visitor', async () => {
@@ -193,6 +202,7 @@ test('an offline store keeps the identifiers so that the same request can be sen
     await expectFailure(response, 503, 'service_unavailable')
   }
 
-  expect(log).toHaveBeenCalledTimes(2)
+  const failures = log.mock.calls.filter((call) => JSON.stringify(call).includes('visits: '))
+  expect(failures).toHaveLength(2)
   expect(JSON.stringify(log.mock.calls)).not.toContain(identifiers[0])
 })

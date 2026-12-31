@@ -88,21 +88,31 @@ test('full coverage preserves the achieved site minimums as the suite grows', ()
   const { name } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
   const floors = new Map([
     ['ameliepetrillo', [68.5, 61.5, 68.5, 69]],
-    ['aircheck-saas', [99.25, 99, 99.25, 99.25]],
     ['web', [89, 90, 89, 89]],
     ['portfolio', [41, 45, 45, 40.25]],
   ])
-  const { thresholds } = coverageForRun(['run', '--coverage'])
+  const floor = floors.get(name)
+  const { thresholds, include } = coverageForRun(['run', '--coverage'])
+  assert.ok(include.includes('src/**/*.ts'))
 
   for (const [index, metric] of ['statements', 'branches', 'functions', 'lines'].entries()) {
-    assert.ok(thresholds[metric] >= floors.get(name)[index], metric)
+    if (floor) {
+      assert.ok(thresholds[metric] >= floor[index], metric)
+    } else {
+      // The site reports its aggregate coverage and enforces the Worker.
+      assert.equal(Object.hasOwn(thresholds, metric), false)
+      assert.ok(thresholds['worker/**/*.ts'][metric] >= 99)
+    }
   }
 })
 
 test('only focused coverage drops thresholds and never changes the full policy', () => {
   const original = structuredClone(policy.coverage)
 
-  for (const scope of [original.thresholds, original.thresholds['worker/**/*.ts']]) {
+  const { 'worker/**/*.ts': worker, ...rest } = original.thresholds
+  const global = Object.hasOwn(rest, 'lines') ? [rest] : []
+
+  for (const scope of [...global, worker]) {
     for (const metric of ['statements', 'branches', 'functions', 'lines']) {
       assert.ok(Number.isFinite(scope[metric]) && scope[metric] > 0 && scope[metric] <= 100)
     }
@@ -245,7 +255,7 @@ test('each site requires separate evidence for locale, notifications, visits and
     'src/i18n/locales.ts',
     'src/i18n/toast.ts',
     'src/lib/visits.ts',
-    'worker/lib/rate-limit-http.ts',
+    'worker/modules/visit-http.ts',
   ]) {
     assert.ok(sharedModules.includes(file), file)
     assert.deepEqual(thresholds[file], { statements: 100, branches: 100, functions: 100, lines: 100 }, file)

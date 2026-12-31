@@ -69,7 +69,7 @@ test('keeps both TypeScript projects and application checks for every site', () 
   assert.deepEqual(checkPlan('ameliepetrillo', 'migrate-local'), [['scripts/local-database.mjs', 'migrate']])
 })
 
-test('keeps progressive project and Worker floors with full coverage on every common module', () => {
+test('keeps progressive floors with full coverage on every common module', () => {
   const thresholds = withSharedThresholds(policy.coverage.thresholds)
   assert.throws(() => requireCoverage(policy.coverage.thresholds), /coverage/u)
   assert.throws(() => requireCoverage({ ...thresholds, 'src/lib/browser-navigation.ts': undefined }), /coverage/u)
@@ -79,7 +79,8 @@ test('keeps progressive project and Worker floors with full coverage on every co
     const base = thresholds[metric]
     const workerBase = thresholds['worker/**/*.ts'][metric]
 
-    for (const lower of [0, -1, 101, Number.NaN, undefined, base - 0.01]) {
+    // A policy without aggregate limits only reports them.
+    for (const lower of base === undefined ? [] : [0, -1, 101, Number.NaN, undefined, base - 0.01]) {
       assert.throws(() => requireCoverage({ ...thresholds, [metric]: lower }), /coverage/u)
     }
 
@@ -108,6 +109,9 @@ test('rejects decreases from a previous release even when the new value is a val
   const thresholds = withSharedThresholds(floor)
   requireCoverage(thresholds, floor)
   assert.throws(() => requireCoverage({ ...thresholds, branches: 84 }, floor), /coverage/u)
+  const file = { 'worker/lib/example.ts': values }
+  requireCoverage({ ...thresholds, ...file }, { ...floor, ...file })
+  assert.throws(() => requireCoverage(thresholds, { ...floor, ...file }), /example/u)
   const worker = { ...floor['worker/**/*.ts'], lines: 97 }
   assert.throws(() => requireCoverage({ ...thresholds, 'worker/**/*.ts': worker }, floor), /coverage/u)
 })
