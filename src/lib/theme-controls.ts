@@ -6,7 +6,7 @@ const selector =
   'select[data-theme-toggle],input[type="radio"][name="theme"],input[type="radio"][name="site-theme"],button[data-preference]'
 
 /** One document subscription covers all controls, including dynamically replaced Astro fragments. */
-export function bindThemeControls(store: Store, render?: (choice: Choice, theme: ExplicitTheme) => void) {
+function bindThemeControls(store: Store, render?: (choice: Choice, theme: ExplicitTheme) => void) {
   const events = new AbortController()
   const { signal } = events
   const stop = store.bind((choice, palette) => {

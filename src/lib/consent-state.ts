@@ -38,7 +38,7 @@ export function visitCookies(): string {
 }
 
 /** The footer can revoke a saved yes before the page has read it into memory. */
-export function changeChoice(cookies: string, current: Choice | undefined, next: Choice) {
+function changeChoice(cookies: string, current: Choice | undefined, next: Choice) {
   return {
     cookie: `${CONSENT_COOKIE}=${next}; Path=/; Max-Age=${CONSENT_SECONDS}; SameSite=Lax`,
     revoke: next === 'no' && (current === 'yes' || readChoice(cookies) === 'yes'),

@@ -213,7 +213,6 @@ A rollback does not undo migrations.
 - [docs/PERSONAI.md](./docs/PERSONAI.md) - personAI backend & knowledge base.
 - [docs/OPTIMIZATION.md](./docs/OPTIMIZATION.md) - Performance & bundle tips.
 - [docs/STATISTICS.md](./docs/STATISTICS.md) - Consent and local or remote visit reports.
-- [docs/WORKLOG.md](./docs/WORKLOG.md) - Recent work & changes.
 
 ## Local email and D1 inspection
 

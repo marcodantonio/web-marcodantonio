@@ -5,7 +5,7 @@ import type { Scene } from '@/features/explore/lib/scene'
 import { CELL, type World } from '@/features/explore/lib/world'
 
 /** The colors of the game. They differ in light too, for visitors who do not see all colors. */
-export const TINTS = ['pink', 'yellow', 'blue', 'white'] as const
+const TINTS = ['pink', 'yellow', 'blue', 'white'] as const
 export type Tint = (typeof TINTS)[number]
 const HEX: Record<Tint, string> = { pink: '#ff3f7f', yellow: '#ffc21a', blue: '#2747d8', white: '#f7fbff' }
 /** Seconds to look at the first color, the least seconds, and how much shorter each round is. */

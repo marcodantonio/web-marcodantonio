@@ -18,7 +18,6 @@ export const profile = {
     'docs/DESIGN-SYSTEM.md',
     'docs/COMPONENTS.md',
     'docs/ANIMATION-GUIDE.md',
-    'docs/WORKLOG.md',
   ],
   /** Checks that only this site runs after the common ones. */
   checks: {

@@ -2,7 +2,7 @@ import { type Grouped, noise } from './shapes.ts'
 
 export type TrackId = 'bsc' | 'aptar' | 'thesis' | 'netsons' | 'msc'
 /** `open`: the start is not exact, so the track fades in. `to` is null while it goes on. */
-export type Track = {
+type Track = {
   id: TrackId
   from: number
   to: number | null

@@ -17,7 +17,7 @@ export type RouteSource<T> = {
 type Match<T> = { route: T; params: Map<string, string> | null }
 type Failure = { status: 404 } | { status: 405; allow: string }
 
-export type RouteResolution<T> = {
+type RouteResolution<T> = {
   url: URL
   pathname: string
   method: string

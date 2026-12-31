@@ -22,7 +22,6 @@ The server in `worker/` answers `/api/*` and `/cv/*`. The chat is `/api/personai
 - [docs/ANIMATION-GUIDE.md](./docs/ANIMATION-GUIDE.md) — motion patterns, scroll-signal
 - [docs/I18N-GUIDE.md](./docs/I18N-GUIDE.md) — IT/EN bilingual setup
 - [docs/PERSONAI.md](./docs/PERSONAI.md) — personAI product intent & knowledge base
-- [docs/WORKLOG.md](./docs/WORKLOG.md) — recent changes
 
 ## Key conventions
 

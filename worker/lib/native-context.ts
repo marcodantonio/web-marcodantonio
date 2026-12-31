@@ -7,7 +7,7 @@ export type RouterEnv = { Bindings: object; Variables: object }
 
 export type { WorkerExecutionContext }
 
-export type RedirectStatusCode = 300 | 301 | 302 | 303 | 304 | 305 | 306 | 307 | 308
+type RedirectStatusCode = 300 | 301 | 302 | 303 | 304 | 305 | 306 | 307 | 308
 type ClientErrorStatus =
   | 400
   | 401
@@ -41,8 +41,8 @@ type ClientErrorStatus =
 type ServerErrorStatus = 500 | 501 | 502 | 503 | 504 | 505 | 506 | 507 | 508 | 510 | 511
 type SuccessStatus = 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 226
 // The Fetch response helpers produce final responses, never informational responses or upgrades.
-export type StatusCode = SuccessStatus | RedirectStatusCode | ClientErrorStatus | ServerErrorStatus
-export type ContentlessStatusCode = 204 | 205 | 304
+type StatusCode = SuccessStatus | RedirectStatusCode | ClientErrorStatus | ServerErrorStatus
+type ContentlessStatusCode = 204 | 205 | 304
 export type ContentfulStatusCode = Exclude<StatusCode, ContentlessStatusCode>
 
 /** Per-request bindings, typed middleware state and a mutable Fetch response. */

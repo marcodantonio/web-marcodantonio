@@ -6,8 +6,24 @@ import { stackShape } from '../src/features/stage/lib/stack.ts'
 import { activeAt, FIRST, playheadAt, snapTime, TRACKS, trackShape } from '../src/features/stage/lib/timeline.ts'
 import { scramble } from '../src/lib/scramble.ts'
 import { stageProgress } from '../src/features/stage/lib/progress.ts'
-import { CHAPTERS, contrast, PAINTS, PALETTES, INK, TEXT_SIDE } from '../src/features/stage/lib/palette.ts'
+import { CHAPTERS, PAINTS, PALETTES, INK, TEXT_SIDE } from '../src/features/stage/lib/palette.ts'
 import { resolveTheme } from '../src/lib/theme-preference.ts'
+
+const luminance = (hex: string) => {
+  const channel = (at: number) => {
+    const value = parseInt(hex.slice(at, at + 2), 16) / 255
+
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  }
+
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+}
+
+function contrast(a: string, b: string): number {
+  const [one, two] = [luminance(a), luminance(b)]
+
+  return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05)
+}
 
 const N = 48 * 48
 const NOW = 2026.97

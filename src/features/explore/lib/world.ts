@@ -55,8 +55,6 @@ export const MIDDLE = { x: 312, z: 220 }
 const OPEN_WATER = 110
 /** Meters of one square of the heights. */
 const SQUARE = 0.8
-/** Color number of the sea on the small map. */
-export const OPEN = 255
 
 export type Point = [x: number, z: number]
 export type Spot = [x: number, y: number, z: number]

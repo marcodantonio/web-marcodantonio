@@ -12,7 +12,6 @@ Make the repo easy for coding agents to understand, change, and maintain without
 4. Implement the change
 5. Run `npm run check`
 6. Update docs if the change affects architecture, UI rules, personAI behavior, or optimization backlog
-7. Add a short note to `docs/WORKLOG.md` for meaningful changes
 
 ## If touching UI
 

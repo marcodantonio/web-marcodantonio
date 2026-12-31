@@ -30,7 +30,6 @@ This document maps the AI-specific files in the repository and explains which to
 - [docs/PERSONAI.md](./PERSONAI.md)
 - [docs/AI-WORKFLOW.md](./AI-WORKFLOW.md)
 - [docs/OPTIMIZATION.md](./OPTIMIZATION.md)
-- [docs/WORKLOG.md](./WORKLOG.md)
 
 ## Rule
 

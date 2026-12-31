@@ -15,7 +15,7 @@ const STEPS = 8
 /** What the page needs for its own colors. `dusk` and `ember` go from 0 to 1. The theme is null when the page decides it. */
 export type Sky = { theme: Theme | null; dusk: number; ember: number }
 /** The visitor: place, meters to the camera, and the motor. */
-export type Listener = { x: number; z: number; far: number; motor: Levels['motor'] }
+type Listener = { x: number; z: number; far: number; motor: Levels['motor'] }
 type AtmosphereOptions = {
   world: World
   scene: Scene
