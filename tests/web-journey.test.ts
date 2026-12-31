@@ -118,12 +118,12 @@ test('a stale tab cannot submit a batch after refusal and withdrawal can be retr
     const forgotten = await request('/api/visits', 'DELETE', cookie)
     expect(forgotten.status).toBe(204)
     const expired = forgotten.headers.getSetCookie()
-    expect(cookieNames(forgotten)).toEqual(bothCookies)
+    expect(cookieNames(forgotten)).toEqual(expect.arrayContaining(bothCookies))
 
     for (const line of expired) {
       expect(line).toContain('Max-Age=0')
       expect(line).toContain('HttpOnly')
-      expect(line.split('; ')).toContain('Path=/')
+      expect(line).toMatch(/; Path=\/(?:api\/visits)?;/u)
     }
   }
 })
@@ -185,7 +185,7 @@ test('an identifier that this server never issued is replaced and never reaches 
 
   const removed = await request('/api/visits', 'DELETE', pair(cookies.visitor, forged), { db })
   expect(removed.status).toBe(204)
-  expect(cookieNames(removed)).toEqual(bothCookies)
+  expect(cookieNames(removed)).toEqual(expect.arrayContaining(bothCookies))
   expect(write).not.toHaveBeenCalled()
 })
 

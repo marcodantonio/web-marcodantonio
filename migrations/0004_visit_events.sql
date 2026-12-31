@@ -1,4 +1,4 @@
--- Every site keeps visits in the same table. Rows with a value that is no longer accepted are not copied.
+-- Every site keeps visits in the same table. A row that breaks a rule stops the migration, and the old table stays.
 CREATE TABLE visit_events (
   at INTEGER NOT NULL,
   visitor TEXT NOT NULL,
@@ -14,7 +14,7 @@ CREATE TABLE visit_events (
   country TEXT NOT NULL,
   source TEXT NOT NULL
 );
-INSERT OR IGNORE INTO visit_events (at, visitor, visit, kind, name, place, seconds, page, language, theme, device, country, source)
+INSERT INTO visit_events (at, visitor, visit, kind, name, place, seconds, page, language, theme, device, country, source)
 SELECT at, visitor, visit, kind, name, place, seconds, page, language, theme, device, country, source FROM events;
 DROP TABLE events;
 CREATE INDEX idx_visit_events_at ON visit_events(at);

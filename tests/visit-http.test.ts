@@ -73,6 +73,38 @@ test.each([
   expect(save).not.toHaveBeenCalled()
 })
 
+test.each([
+  ['a name without prefix', `visitor=${visitor}`, [visitor]],
+  ['a hexadecimal value', '__Host-visitor=' + 'ab'.repeat(32), ['ab'.repeat(32)]],
+  ['a base64url value', '__Host-visitor=' + 'A'.repeat(43), ['A'.repeat(43)]],
+  ['an old and a new cookie', `visitor=${visitor}; __Host-visitor=${visit}`, [visitor, visit]],
+  ['an unknown value', 'visitor=%27; __Host-visitor=x', []],
+])('withdrawal erases the visits of the previous release: %s', async (_name, cookie, erased) => {
+  const answer = await send('DELETE', cookie)
+  expect(answer.status).toBe(204)
+  expect(forget.mock.calls).toEqual(erased.map((value) => [{}, value]))
+  const cleared = answer.headers.getSetCookie().map((value) => value.split('; ').slice(0, 3).join('; '))
+  expect(cleared.toSorted()).toEqual([
+    '__Host-visit=; Path=/; Max-Age=0',
+    '__Host-visitor=; Path=/; Max-Age=0',
+    'visit=; Path=/; Max-Age=0',
+    'visit=; Path=/api/visits; Max-Age=0',
+    'visitor=; Path=/; Max-Age=0',
+    'visitor=; Path=/api/visits; Max-Age=0',
+  ])
+})
+
+test('a visit keeps an identifier of the previous release', async () => {
+  const old = 'ab'.repeat(32)
+  await send('POST', 'consent=yes; __Host-visitor=' + old)
+  expect(save).toHaveBeenLastCalledWith(
+    {},
+    { ok: true },
+    expect.objectContaining({ visitor: old }),
+    expect.any(Headers)
+  )
+})
+
 test('keeps both cookies when storage fails', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   save.mockRejectedValueOnce(new Error('offline'))

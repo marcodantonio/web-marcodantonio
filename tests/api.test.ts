@@ -646,10 +646,12 @@ test('the statistics need a yes, keep the codes of the visitor, and go away on r
   expect(await count()).toBe(2)
   const forgotten = await call('/api/visits', { method: 'DELETE', headers: { cookie: known } })
   expect(forgotten.status).toBe(204)
-  expect(forgotten.headers.getSetCookie()).toEqual([
-    expect.stringContaining('visitor=; Path=/; Max-Age=0'),
-    expect.stringContaining('visit=; Path=/; Max-Age=0'),
-  ])
+  expect(forgotten.headers.getSetCookie()).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining('__Host-visitor=; Path=/; Max-Age=0'),
+      expect.stringContaining('__Host-visit=; Path=/; Max-Age=0'),
+    ])
+  )
   expect(await count()).toBe(0)
 })
 
@@ -753,10 +755,9 @@ test('revoking consent without a visitor ID clears the cookies without touching 
   onTestFinished(() => prepare.mockRestore())
   const response = await call('/api/visits', { method: 'DELETE', headers: { cookie: 'consent=no; visit=session' } })
   expect(response.status).toBe(204)
-  expect(response.headers.getSetCookie().map((cookie) => cookie.split(';')[0])).toEqual([
-    '__Host-visitor=',
-    '__Host-visit=',
-  ])
+  expect(response.headers.getSetCookie().map((cookie) => cookie.split(';')[0])).toEqual(
+    expect.arrayContaining(['__Host-visitor=', '__Host-visit='])
+  )
   expect(prepare).not.toHaveBeenCalled()
 })
 

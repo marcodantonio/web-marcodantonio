@@ -11,6 +11,23 @@ import { visitSessionSeconds } from './visit-context.ts'
 const maxBatchBytes = 32 * 1024
 const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/u
 
+// The previous release used other names, paths and values. Its last cookie expires 180 days after the release.
+// Remove after 2027-07-15.
+const oldVisitor = /^(?:[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}|[\da-f]{64}|[\w-]{43})$/u
+const oldNames = ['visitor', '__Host-visitor']
+const expiredOldCookies = ['visitor', 'visit'].flatMap((name) =>
+  ['/', '/api/visits'].map((path) => `${name}=; Path=${path}; Max-Age=0; HttpOnly; Secure; SameSite=Strict`)
+)
+
+/** Two paths can each hold a cookie with the same name, so read every pair. */
+function visitorsOf(request: Request) {
+  const pairs = (request.headers.get('Cookie') ?? '').split(';').map((pair) => pair.trim().split('='))
+
+  return new Set(
+    pairs.flatMap(([name = '', value = '']) => (oldNames.includes(name) && oldVisitor.test(value) ? [value] : []))
+  )
+}
+
 type Identity = { visitor: string; visit: string }
 
 /** Everything that differs between sites: origin rule, limit, labels and storage. */
@@ -45,7 +62,7 @@ export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bi
   function identifier(request: Request, name: keyof Identity) {
     const value = readSiteCookie(request.headers.get('Cookie'), name, isSecureUrl(request.url))
 
-    return value && uuid.test(value) ? value : undefined
+    return value && (name === 'visitor' ? oldVisitor : uuid).test(value) ? value : undefined
   }
 
   function cookie({ url }: Request, name: keyof Identity, value: string, seconds: number) {
@@ -112,20 +129,20 @@ export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bi
         return refused
       }
 
-      const visitor = identifier(request, 'visitor')
-
-      if (visitor) {
-        try {
+      try {
+        for (const visitor of visitorsOf(request)) {
           await site.forget(env, visitor)
-        } catch {
-          // The cookies stay, so the next try can still find the rows.
-          logFailure('visits: delete failed')
-
-          return failure('service_unavailable', 503)
         }
+      } catch {
+        // The cookies stay, so the next try can still find the rows.
+        logFailure('visits: delete failed')
+
+        return failure('service_unavailable', 503)
       }
 
-      return saved([cookie(request, 'visitor', '', 0), cookie(request, 'visit', '', 0)])
+      const current = [cookie(request, 'visitor', '', 0), cookie(request, 'visit', '', 0)]
+
+      return saved(isSecureUrl(request.url) ? [...current, ...expiredOldCookies] : current)
     },
   }
 }
