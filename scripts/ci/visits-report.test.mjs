@@ -2,17 +2,17 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { URL } from 'node:url'
-import config from '../../cloudflare.config.ts'
 import { reportVisits } from '../visits-report.mjs'
+import { targets } from './d1-bindings.mjs'
+import { sectionColumns, sectionTitles } from './test-site.mjs'
 
 /** @import { QueryOptions } from '../visits-report.mjs' */
 
-const database = config.worker.env.DB.id
+const database = targets.production().id
 const columns = [
   ['day', 'visitors', 'visits'],
   ['came_from', 'country', 'device', 'language', 'visits'],
-  ['seen', 'visits', 'seconds_each'],
-  ['clicked', 'place', 'clicks', 'visits'],
+  ...sectionColumns,
 ]
 const queries = readFileSync(new URL('../visits-report.sql', import.meta.url), 'utf8')
   .trim()
@@ -117,10 +117,10 @@ test('prints titled tables in query order, retaining nulls and zeroes and markin
     ],
     '\nWhere they come from',
     [{ came_from: 'direct', country: null, device: 'phone', language: 'it', visits: 3 }],
-    '\nChapters seen',
+    '\n' + sectionTitles[0],
     'Nothing yet',
-    '\nButtons used',
-    [{ clicked: 'play', place: 'home', clicks: 1, visits: 1 }],
+    '\n' + sectionTitles[1],
+    [Object.fromEntries(sectionColumns[1].map((name, index) => [name, ['play', 'home', 1, 1][index]]))],
   ])
 })
 

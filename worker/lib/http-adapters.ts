@@ -20,11 +20,9 @@ export function httpFailure<S extends number>(
   status: S,
   code: string,
   message = publicMessages.get(status) ?? 'Request failed.',
-  requestId?: string,
   details?: unknown
 ) {
-  const fields = { code, message, ...(requestId === undefined ? {} : { requestId }) }
-  const failure = apiError(status, fields, details)
+  const failure = apiError(status, { code, message }, details)
   return { status: failure.status, body: failure.error }
 }
 

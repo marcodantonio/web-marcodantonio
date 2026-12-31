@@ -1,7 +1,7 @@
 import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
 import { CROWD_PATH } from '../../src/features/explore/lib/steps'
-import { getTranslations, type Lang } from '../../src/i18n'
+import { getTranslations, type Language } from '../../src/i18n'
 import { explorePath, homePath, missingPath, privacyPath } from '../../src/lib/locale'
 import { expect, readSidewaysScroll, test } from './fixture'
 
@@ -27,7 +27,7 @@ test.beforeEach(async ({ baseURL, context }) => {
   })
 })
 
-async function visit(page: Page, path: string, lang: Lang) {
+async function visit(page: Page, path: string, lang: Language) {
   const response = await page.goto(path)
   expect(response?.status()).toBe(200)
   await expect(page.locator('html')).toHaveAttribute('lang', lang)
@@ -42,7 +42,7 @@ async function audit(page: Page) {
   await expectAccessible(page, { targetSize: true })
 }
 
-async function openForm(page: Page, lang: Lang, chapter: 'contact' | 'ask') {
+async function openForm(page: Page, lang: Language, chapter: 'contact' | 'ask') {
   await visit(page, homePath(lang), lang)
   const { controls, nav } = getTranslations(lang)
   const header = page.getByRole('banner')
@@ -60,7 +60,7 @@ async function openForm(page: Page, lang: Lang, chapter: 'contact' | 'ask') {
   await expect(form).toBeInViewport()
 }
 
-async function fillContact(page: Page, lang: Lang) {
+async function fillContact(page: Page, lang: Language) {
   const { contact } = getTranslations(lang)
   await openForm(page, lang, 'contact')
   const email = page.getByRole('textbox', { name: contact.email, exact: true })

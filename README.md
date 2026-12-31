@@ -1,6 +1,6 @@
 # web-marcodantonio
 
-One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and color through the page. Built with Astro, TypeScript, Three.js, GSAP, Lenis and Cloudflare Workers AI.
+One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and color through the page. Built with Astro, TypeScript, Three.js and Cloudflare Workers AI.
 
 ## What is in this repo
 
@@ -23,7 +23,7 @@ the canvas, chat transcript and form controls in place.
 The entry point is [site.ts](src/layouts/site.ts). Each scene has an
 AbortController for its handlers. Leaving a scene releases its 3D engine,
 observers and form widgets. The page keeps the consent tracker and transition
-canvas. Lenis runs on the GSAP ticker only when motion is enabled.
+canvas. The browser owns the scroll.
 
 ## Folders
 
@@ -57,7 +57,7 @@ npm run test:coverage       # Run Vitest with Istanbul thresholds for the projec
 npm run build               # Build for production
 npm run check               # Run the checks below through the Worker dry run
 npm run test:e2e            # Run Playwright on the last build in Google Chrome
-npm run verify:local        # Run check, then the full Playwright suite
+npm run verify:local        # Run check, then the critical browser journeys
 ```
 
 `npm run verify:docs` runs `scripts/ci/check-docs.mjs` to check local links,
@@ -85,7 +85,7 @@ Playwright tests phone and desktop layouts. The axe checks cover light and dark 
 The `staticPage` fixture reads HTML with scripts and network requests disabled.
 The `visitMethods` fixture records calls to `/api/visits` without writing to D1.
 
-`npm run verify:local` builds the site as part of `check`. When running Playwright separately, build first, even for one test file.
+`npm run verify:local` builds the site as part of `check`, then runs `npm run test:e2e:release` for consent, languages, forms, phone and complete journeys. After visual, motion or image changes, run `npm run test:e2e` for the full browser suite. When running Playwright separately, build first, even for one test file.
 
 ```bash
 npm run build
@@ -110,8 +110,8 @@ TypeScript check of the common tools.
 Pass web project folders to compare `.nvmrc`, versions of shared direct dependencies, `.npmrc` and common scripts and tests.
 
 Each local check also inspects module paths and named exports. With all four
-repositories side by side, run `npm run stack:check -- --workspace` for a strict
-comparison including `web-audio/web`. Missing checkouts fail this mode.
+repositories side by side, pass the other three for a strict comparison. A missing
+checkout fails the command.
 The comparison reads peer sources without executing them. Run `npm run test:tooling`
 in each project for the behavior cases in `scripts/ci/web-behavior.test.mjs`.
 
@@ -208,7 +208,7 @@ A rollback does not undo migrations.
 - [docs/CODEBASE.md](./docs/CODEBASE.md) - Architecture & file map.
 - [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) - Design tokens & reusable patterns.
 - [docs/COMPONENTS.md](./docs/COMPONENTS.md) - Component catalog & usage.
-- [docs/ANIMATION-GUIDE.md](./docs/ANIMATION-GUIDE.md) - Motion patterns, GSAP/ScrollTrigger, Lenis.
+- [docs/ANIMATION-GUIDE.md](./docs/ANIMATION-GUIDE.md) - Motion patterns and limits.
 - [docs/I18N-GUIDE.md](./docs/I18N-GUIDE.md) - Internationalization setup.
 - [docs/PERSONAI.md](./docs/PERSONAI.md) - personAI backend & knowledge base.
 - [docs/OPTIMIZATION.md](./docs/OPTIMIZATION.md) - Performance & bundle tips.
@@ -244,7 +244,7 @@ Use `npm run build` for the verification profile and `npm run build:production` 
 
 Astro owns the language prefix in `src/pages/[lang]`. Keep API, webhook and OAuth callback addresses independent of page links. The HTML middleware preserves explicit language headers. The Worker removes error responses from caches and strips HEAD bodies while preserving status, cookies and retry headers. Static assets can bypass the Worker.
 
-Use `npm run stack:check` for the local dependency contract and `npm run stack:check -- --workspace` to compare sibling checkouts. Run `npm run cloudflare:config:check` and `npm run openapi:check` for the deployment and API contracts. Use `npm run verify:local` for the full local suite. A local result does not establish deployment or provider acceptance.
+Use `npm run stack:check` for the local dependency contract and add the directories of the other sites to compare them. Run `npm run cloudflare:config:check` and `npm run openapi:check` for the deployment and API contracts. Use `npm run verify:local` for the full local suite. A local result does not establish deployment or provider acceptance.
 
 Run `npm run stats:generate` after changing public visit labels to regenerate `scripts/visits-report.sql` locally.
 

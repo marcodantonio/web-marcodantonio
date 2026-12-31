@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { bindScores } from '../../src/features/explore/scores'
 
-import { loadLanguage, getTranslations } from '../../src/i18n'
+import { getTranslations, loadLanguage } from '../../src/i18n'
 
 await Promise.all([loadLanguage('en'), loadLanguage('it')])
 

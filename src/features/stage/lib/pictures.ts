@@ -65,7 +65,7 @@ export function drawWord(word: string) {
   canvas.width = 512
   canvas.height = 200
   const context = canvas.getContext('2d', { willReadFrequently: true })!
-  const family = getComputedStyle(document.documentElement).getPropertyValue('--type-display')
+  const family = getComputedStyle(document.documentElement).getPropertyValue('--display')
 
   context.textAlign = 'center'
   context.textBaseline = 'middle'

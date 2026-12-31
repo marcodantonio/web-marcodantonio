@@ -10,7 +10,10 @@ vi.mock('@/site', async (importOriginal) => {
 })
 
 test('a project without stack tags still contributes its description and outcome to the chat', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ success: true })))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValueOnce(Response.json({ success: true, hostname: 'marcodantonio.it', action: 'personai' }))
+  )
   onTestFinished(() => {
     vi.unstubAllGlobals()
   })

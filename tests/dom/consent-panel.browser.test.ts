@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { bindConsent } from '../../src/components/consent'
-import { loadLanguage, getTranslations } from '../../src/i18n'
+import { getTranslations, loadLanguage } from '../../src/i18n'
 
 import { CONSENT_DELAY_MS } from '../../src/lib/consent-state'
 import { CONSENT_COOKIE } from '../../src/lib/consent-policy'

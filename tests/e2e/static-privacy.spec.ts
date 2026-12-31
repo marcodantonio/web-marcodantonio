@@ -1,4 +1,4 @@
-import { getTranslations, type Lang } from '../../src/i18n'
+import { getTranslations, type Language } from '../../src/i18n'
 import { privacyPath } from '../../src/lib/locale'
 import { expect, test } from './fixture'
 
@@ -8,7 +8,7 @@ for (const initial of ['it', 'en'] as const) {
     await page.goto(privacyPath(initial) + '?view=work#content')
     await expect(page.locator('astro-island')).toHaveCount(0)
     const main = page.locator('body > main#content')
-    const check = async (lang: Lang) => {
+    const check = async (lang: Language) => {
       const { title, sub, parts } = getTranslations(lang).privacy
       await expect(page).toHaveURL(privacyPath(lang) + '?view=work#content')
       await expect(page.getByRole('main')).toHaveCount(1)
@@ -56,20 +56,4 @@ test('privacy follows theme changes across documents', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: getTranslations('en').controls.themes.dark, exact: true })
   ).toHaveAttribute('aria-pressed', 'true')
-})
-
-test('Lenis leaves cross-document language links with a matching fragment alone', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('/it/privacy#content')
-  const wheelHandled = () =>
-    page.evaluate(
-      () => !document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: -1, bubbles: true, cancelable: true }))
-    )
-  await expect.poll(wheelHandled).toBe(true)
-  await page.locator('header a[lang="en"]').click()
-  await expect(page).toHaveURL('/en/privacy#content')
-  await page.waitForLoadState('domcontentloaded')
-  await expect.poll(wheelHandled).toBe(true)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect.poll(wheelHandled).toBe(false)
 })

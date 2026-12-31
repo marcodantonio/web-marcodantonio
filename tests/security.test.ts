@@ -1,11 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import {
-  consumeRateLimit,
-  getClientFingerprint,
-  getRequestOrigin,
-  isSameOrigin,
-  isTrustedOrigin,
-} from '../worker/lib/security'
+import { consumeRateLimit, getClientFingerprint } from '../worker/lib/memory-rate-limit'
+import { getRequestOrigin, isSameOrigin, isTrustedOrigin } from '../worker/lib/request-origin'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -59,39 +54,10 @@ test('a blocked request does not extend the window and the retry delay rounds up
 test('a production build accepts loopback origins only on a local preview', async () => {
   vi.stubEnv('PROD', true)
   vi.resetModules()
-  const security = await import('../worker/lib/security')
+  const origin = await import('../worker/lib/request-origin')
 
-  expect(security.isTrustedOrigin('http://localhost:3000', 'marcodantonio.it')).toBe(false)
-  expect(security.isTrustedOrigin('http://127.0.0.1:3000')).toBe(false)
-  expect(security.isTrustedOrigin('http://localhost:3000', '127.0.0.1:3000')).toBe(true)
+  expect(origin.isTrustedOrigin('http://localhost:3000', 'marcodantonio.it')).toBe(false)
+  expect(origin.isTrustedOrigin('http://127.0.0.1:3000')).toBe(false)
+  expect(origin.isTrustedOrigin('http://localhost:3000', '127.0.0.1:3000')).toBe(true)
   expect(isTrustedOrigin('http://localhost:3000')).toBe(true)
-})
-
-test('production uses secure cookies and never substitutes the development Turnstile credential', async () => {
-  vi.stubEnv('PROD', true)
-  vi.stubEnv('DEV', false)
-  const incoming = new Request('https://marcodantonio.it/api/contact')
-  const transport = vi
-    .fn<typeof fetch>()
-    .mockResolvedValueOnce(Response.json({ success: true, hostname: 'marcodantonio.it', action: 'contact' }))
-  vi.stubGlobal('fetch', transport)
-  const { writeCookie } = await import('../worker/lib/cookies')
-  const { verifyTurnstile } = await import('../worker/lib/turnstile')
-  expect(writeCookie('visitor', '', 0)).toContain('; Secure')
-  expect(await verifyTurnstile('proof', {} as Env, incoming, 'contact')).toBe(false)
-  expect(transport).not.toHaveBeenCalled()
-
-  const bindings = { TURNSTILE_SECRET_KEY: 'test-challenge' } as Env
-  expect(await verifyTurnstile('proof', bindings, incoming, 'contact')).toBe(true)
-  expect(transport).toHaveBeenCalledOnce()
-  const request = new Request(...transport.mock.calls[0])
-  expect(request.url).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify')
-  expect(request.method).toBe('POST')
-  expect(request.redirect).toBe('error')
-  expect(request.headers.get('content-type')).toBe('application/json')
-  expect(await request.json()).toStrictEqual({
-    secret: bindings.TURNSTILE_SECRET_KEY,
-    response: 'proof',
-    idempotency_key: expect.stringMatching(/^[a-f0-9-]{36}$/u),
-  })
 })

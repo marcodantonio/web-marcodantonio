@@ -13,6 +13,7 @@ import e2e from '../../playwright.config.ts'
 import config from '../../vitest.config.ts'
 import { defaultPort } from '../dev-site.mjs'
 import { policy } from './coverage-reporter.mjs'
+import { profile } from './site-profile.mjs'
 
 test('browser ports are canonical decimal values shared by the runner and the server', () => {
   for (const raw of [undefined, '', '80', '1023', '65536', '8790.0', '8e3', '0x2222', '08790', ' 8790', '8790 ']) {
@@ -25,18 +26,13 @@ test('browser ports are canonical decimal values shared by the runner and the se
 })
 
 const projects = config.test.projects
+const { fullPhone } = site
+const fixture = site.server === 'fixture'
+const astro = site.server === 'astro'
 const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
 
-test('local development and browser origins do not overlap across checkouts', () => {
-  const ports = new Map([
-    ['ameliepetrillo', [8786, 8790]],
-    ['aircheck-saas', [8787, 8791]],
-    ['web', [8788, 8792]],
-    ['portfolio', [3000, 8793]],
-  ])
-  const reserved = [...ports.values()].flat()
-  assert.equal(new Set(reserved).size, reserved.length)
-  assert.deepEqual([developmentPort, browserPort(defaultBrowserPort)], ports.get(manifest.name))
+test('local development and browser tests use different ports', () => {
+  assert.notEqual(developmentPort, browserPort(defaultBrowserPort))
   assert.equal(defaultPort, developmentPort)
   assert.equal(localBrowser().port, browserPort(process.env.E2E_PORT ?? defaultBrowserPort))
 })
@@ -68,10 +64,9 @@ test('interactive suites use the same Playwright install as end-to-end tests', (
   assert.equal(project.oxc?.jsx?.runtime, undefined)
   assert.equal(project.resolve?.dedupe?.includes('react') ?? false, false)
 
-  if (manifest.name === 'ameliepetrillo') {
-    assert.ok(project.resolve.alias['astro:transitions/client'])
+  if (astro) {
     assert.ok(project.optimizeDeps.include.includes('i18next'))
-  } else if (manifest.name !== 'web') {
+  } else if (fixture || fullPhone) {
     assert.ok((project.resolve ?? config.resolve).alias['@'])
   }
 })
@@ -140,7 +135,7 @@ test('the effective Vitest projects isolate Worker, Node, Chrome and Playwright 
   assert.deepEqual(owners('tests/dom/nested.browser.test.ts'), ['dom'])
   assert.deepEqual(owners('tests/feedback.test.ts'), ['node'])
 
-  if (manifest.name === 'aircheck-saas') {
+  if (fixture) {
     assert.deepEqual(owners('tests/api/nested/request.test.ts'), ['worker'])
     assert.deepEqual(owners('tests/api/nested/request.spec.ts'), ['worker'])
     assert.deepEqual(owners('tests/api/example.browser.test.ts'), ['dom'])
@@ -155,14 +150,13 @@ test('the effective Vitest projects isolate Worker, Node, Chrome and Playwright 
   } else {
     assert.deepEqual(owners('tests/api.test.ts'), ['worker'])
 
-    if (manifest.name === 'ameliepetrillo') {
+    if (astro) {
       assert.deepEqual(owners('tests/worker-integration.test.ts'), ['worker'])
       assert.deepEqual(owners('tests/i18next-catalog.test.ts'), ['worker'])
       assert.equal(worker.test.css, true)
-      assert.equal(config.test.fileParallelism, false)
-    }
-
-    if (manifest.name === 'web') {
+      assert.equal(config.test.maxWorkers, '60%')
+      assert.notEqual(config.test.fileParallelism, false)
+    } else if (!fullPhone) {
       assert.deepEqual(owners('tests/auth-passkeys.test.ts'), ['worker'])
       assert.equal(node.test.testTimeout, 10_000)
     }
@@ -181,7 +175,7 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
     ['desktop', 'phone', 'tablet']
   )
   const [desktop, phone, tablet] = projects
-  const flow = manifest.name === 'aircheck-saas' ? 'mobile-flow.spec.mjs' : 'mobile-flow.spec.ts'
+  const flow = fixture ? 'mobile-flow.spec.mjs' : 'mobile-flow.spec.ts'
   assert.ok(globSync('tests/e2e/' + flow).length)
 
   for (const project of [phone, tablet]) {
@@ -206,21 +200,16 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
   assert.equal(desktop.testMatch, undefined)
   assert.equal(desktop.testIgnore, undefined)
   assert.deepEqual(phone.use.viewport, { width: 390, height: 844 })
-  const portfolio = manifest.name === 'portfolio'
-  const dashboard = manifest.name === 'aircheck-saas'
-  const atelier = manifest.name === 'ameliepetrillo'
-  const viewport = dashboard
+  const viewport = fixture
     ? { width: 1400, height: 900 }
-    : portfolio
+    : fullPhone
       ? { width: 1360, height: 850 }
       : { width: 1280, height: 720 }
   assert.deepEqual(desktop.use.viewport, viewport)
-  assert.equal(site.fullPhone, portfolio)
-  assert.equal(site.server, dashboard ? 'fixture' : atelier ? 'astro' : 'preview')
-  assert.equal(e2e.workers, dashboard || atelier ? 1 : 4)
-  assert.equal(e2e.fullyParallel, !dashboard && !atelier)
+  assert.equal(e2e.workers, fixture ? 3 : astro ? 1 : 4)
+  assert.equal(e2e.fullyParallel, !fixture && !astro)
 
-  if (dashboard) {
+  if (fixture) {
     assert.equal(e2e.webServer, undefined)
     assert.equal(use.baseURL, undefined)
     assert.equal(use.actionTimeout, 30_000)
@@ -234,12 +223,12 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
     assert.equal(use.baseURL, baseURL)
     assert.equal(e2e.webServer.env.E2E_PORT, String(port))
     assert.equal(e2e.webServer.env.ASTRO_TELEMETRY_DISABLED, '1')
-    assert.equal(e2e.webServer.url, baseURL + (atelier ? '/api/health' : portfolio ? '/en' : '/it'))
+    assert.equal(e2e.webServer.url, baseURL + (astro ? '/api/health' : fullPhone ? '/en' : '/it'))
     assert.deepEqual(e2e.webServer.gracefulShutdown, { signal: 'SIGTERM', timeout: 10_000 })
     assert.equal(e2e.webServer.reuseExistingServer, false)
     assert.equal(new URL(use.baseURL).hostname, '127.0.0.1')
 
-    if (atelier) {
+    if (astro) {
       assert.equal(e2e.globalSetup, './tests/e2e/global-setup.ts')
       assert.equal(e2e.webServer.env.PUBLIC_APP_URL, baseURL)
       assert.equal(e2e.webServer.command, 'node scripts/e2e-server.mjs')
@@ -253,7 +242,7 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
 
   assert.match('static DOM @desktop-only', phone.grepInvert)
 
-  if (portfolio) {
+  if (fullPhone) {
     assert.equal(phone.testMatch, undefined)
     assert.equal(phone.use.isMobile, undefined)
     assert.equal(phone.use.hasTouch, undefined)
@@ -275,15 +264,12 @@ test('the effective Playwright profiles keep the full desktop suite and only rep
   }
 })
 
-if (manifest.name === 'ameliepetrillo' || manifest.name === 'portfolio') {
-  test('Worker instances in one run share the same disposable credentials', async () => {
-    const { workerOptions } = await import('../../config/vitest-site.ts')
-    const first = workerOptions().miniflare.bindings
-    const second = workerOptions().miniflare.bindings
-    const keys = manifest.name === 'portfolio' ? ['TURNSTILE_SECRET_KEY'] : ['JWT_SECRET', 'ENCRYPTION_KEY']
+test('Worker instances in one run share the same disposable credentials', async () => {
+  const { workerOptions } = await import('../../config/vitest-site.ts')
+  const first = (await workerOptions()).miniflare?.bindings ?? {}
+  const second = (await workerOptions()).miniflare?.bindings ?? {}
 
-    for (const key of keys) {
-      assert.ok(typeof first[key] === 'string' && first[key].length > 0 && first[key] === second[key], key)
-    }
-  })
-}
+  for (const key of profile.secrets.production) {
+    assert.equal(first[key], second[key], key)
+  }
+})

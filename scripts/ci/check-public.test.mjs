@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import timers from 'node:timers/promises'
-import { checkPublic } from './check-public.mjs'
+import { checkPublic, requirePublic } from './check-public.mjs'
 
 const hosts = ['one.test', 'www.one.test', 'two.test', 'www.two.test']
 const pages = [
   { path: '/en', status: 200, title: /^Home - /u },
   { path: '/en/no-such-page', status: 404, title: /^Page not found - /u },
 ]
-const portfolio = { hosts, pages, attempts: 6, allowFirewall: true }
+const site = { hosts, pages, attempts: 6, allowFirewall: true }
 const home = { path: '/it', status: 200, title: 'Home', canonical: true }
 const root = { path: '/', status: 307, locations: ['/it', '/en'] }
 const single = { hosts: [hosts[0]], pages: [home, root], attempts: 10, retryAll: true }
@@ -34,7 +34,7 @@ function mockHttp(t, respond) {
 
 test('one valid page and seven 403 responses cannot verify any host', async (t) => {
   const { request, wait } = mockHttp(t, (url) => (url.href === 'https://one.test/en' ? answer(url) : denied()))
-  const { verified, blocked, problems } = await checkPublic(portfolio)
+  const { verified, blocked, problems } = await checkPublic(site)
   assert.deepEqual(verified, [])
   assert.deepEqual(blocked, hosts.slice(1))
   assert.match(problems.join('\n'), /one\.test\/en\/no-such-page.*403/u)
@@ -44,7 +44,7 @@ test('one valid page and seven 403 responses cannot verify any host', async (t) 
 
 test('only fully verified hosts count as online and only uniform denials qualify as firewall blocks', async (t) => {
   const { request, timeout } = mockHttp(t, (url) => (url.hostname === hosts[1] ? answer(url) : denied()))
-  assert.deepEqual(await checkPublic(portfolio), {
+  assert.deepEqual(await checkPublic(site), {
     verified: [hosts[1]],
     blocked: [hosts[0], ...hosts.slice(2)],
     problems: [],
@@ -67,7 +67,7 @@ test('only fully verified hosts count as online and only uniform denials qualify
 
 test('one fully verified host cannot mask a partial 403 on another host', async (t) => {
   mockHttp(t, (url) => (url.href === 'https://two.test/en' ? denied() : answer(url)))
-  const { verified, blocked, problems } = await checkPublic(portfolio)
+  const { verified, blocked, problems } = await checkPublic(site)
   assert.deepEqual(verified, [hosts[0], hosts[1], hosts[3]])
   assert.deepEqual(blocked, [])
   assert.match(problems.join('\n'), /two\.test\/en.*403.*all paths/u)
@@ -75,12 +75,12 @@ test('one fully verified host cannot mask a partial 403 on another host', async 
 
 test('fails closed with no reachable host or no pages', async (t) => {
   mockHttp(t, denied)
-  const result = await checkPublic(portfolio)
+  const result = await checkPublic(site)
   assert.deepEqual(result.blocked, hosts)
   assert.match(result.problems.join('\n'), /no host/iu)
 
   for (const change of [{ hosts: [] }, { pages: [] }]) {
-    const empty = await checkPublic({ ...portfolio, ...change })
+    const empty = await checkPublic({ ...site, ...change })
     assert.deepEqual(empty.verified, [])
     assert.ok(empty.problems.length > 0)
   }
@@ -109,7 +109,7 @@ test('retries only the failed URL after a timeout, a redirect and a wrong title,
 
     return answer(url)
   })
-  assert.deepEqual(await checkPublic(portfolio), { verified: hosts, blocked: [], problems: [] })
+  assert.deepEqual(await checkPublic(site), { verified: hosts, blocked: [], problems: [] })
   assert.equal(request.mock.callCount(), 11)
   assert.equal(new Set(request.mock.calls.map((call) => call.arguments[1]?.signal)).size, 11)
   assert.deepEqual(
@@ -130,7 +130,7 @@ test('content and transport failures survive the last try, without logging respo
 
     return new Response('<title>Home - Site</title>', { status: 404 })
   })
-  const { problems } = await checkPublic(portfolio)
+  const { problems } = await checkPublic(site)
   assert.match(problems.join('\n'), /one\.test\/en: .*failed/iu)
   assert.match(problems.join('\n'), /no-such-page: .*title/iu)
   assert.doesNotMatch(problems.join('\n'), /private data/u)
@@ -152,7 +152,7 @@ test('a later 403 does not erase a failing check on an otherwise blocked host', 
 
     return denied()
   })
-  const { problems, blocked } = await checkPublic(portfolio)
+  const { problems, blocked } = await checkPublic(site)
   assert.deepEqual(blocked, [])
   assert.match(problems.join('\n'), /one\.test\/en.*403/u)
 })
@@ -200,4 +200,18 @@ test('rejects 403 without the firewall policy and never prints untrusted redirec
   assert.doesNotMatch(problems.join('\n'), /private/u)
   assert.equal(request.mock.callCount(), 20)
   assert.equal(wait.mock.callCount(), 9)
+})
+
+test('the readiness answer must be exact JSON, and a wrong one stops the release', async (t) => {
+  const ready = { path: '/api/health/ready', status: 200, ready: true }
+  const options = { hosts: [hosts[0]], pages: [ready], attempts: 1 }
+  const log = t.mock.method(console, 'log', () => {})
+  let body = '{"ok":true}'
+  mockHttp(t, () => new Response(body))
+  await requirePublic(options)
+  assert.deepEqual(log.mock.calls[0].arguments, ['Online: ' + hosts[0]])
+
+  for (body of ['{"ok":false}', 'null', 'not-json']) {
+    await assert.rejects(requirePublic(options), /not correct[\s\S]*ready/u)
+  }
 })

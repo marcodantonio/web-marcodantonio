@@ -35,8 +35,8 @@ export function respondError<S extends number>(
 }
 
 /** API misses are private, including when a page renderer also handles this origin. */
-export function apiNotFound(requestId?: string) {
-  return respondError(httpFailure(404, 'not_found', undefined, requestId), {})
+export function apiNotFound() {
+  return respondError(httpFailure(404, 'not_found'), {})
 }
 
 /** Emit a stable machine code and a public diagnostic. */
@@ -45,7 +45,7 @@ export function failure(code: string, status: number, headers?: HeadersInit) {
 }
 
 /** Upstream responses and redirects may have immutable headers. Keep cookies and streams intact. */
-export function secureResponse(request: Request, response: Response, policy: ResponsePolicy) {
+export function secureResponse(request: Request, response: Response, policy: ResponsePolicy = {}) {
   const headers = new Headers()
   mergeResponseHeaders(headers, response.headers)
   applyHttpSecurity(headers, { ...policy, secure: request.url.startsWith('https://') })

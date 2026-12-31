@@ -1,7 +1,7 @@
 import { exclusiveAction } from '@/lib/resources/exclusive-action'
 import { requestWithTimeout } from '@/lib/http-client'
 import { pendingButtons } from '@/components/ui/native-button'
-import type { Copy } from '@/i18n'
+import type { Copy } from '@/i18n/resources'
 import { type Game, type Score, timeOf } from './lib/scores'
 import { load, save } from './lib/store'
 

@@ -1,6 +1,17 @@
 {
   "extends": "./tsconfig.worker.json",
-  "compilerOptions": { "lib": ["ESNext", "DOM", "DOM.Iterable"], "noUncheckedIndexedAccess": false },
-  "include": ["worker", "tests/**/*.ts"],
-  "exclude": ["tests/dom/**", "tests/e2e/**"]
+  "compilerOptions": {
+    "allowJs": true,
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false,
+    "types": [
+      "./.cloudflare/types/index.d.ts",
+      "node",
+      "vite/client",
+      "astro/client",
+      "@cloudflare/vitest-plugin/types"
+    ]
+  },
+  "include": [".astro/types.d.ts", "src/**/*.d.ts", "worker", "tests/**/*.ts"],
+  "exclude": ["tests/dom/**", "tests/ui/**", "tests/e2e/**"]
 }

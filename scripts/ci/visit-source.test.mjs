@@ -10,20 +10,23 @@ import { visitLocale } from '../../src/lib/visit-labels.ts'
 import { buildVisitReport, renderVisitSql } from '../visits-report-core.mjs'
 import { dimensions } from '../visits-report-dimensions.mjs'
 
+const schema = ['0001_events', '0004_visit_events']
+  .map((name) => readFileSync(new URL(`../../migrations/${name}.sql`, import.meta.url), 'utf8'))
+  .join('\n')
 const file = new URL('../visits-report.sql', import.meta.url)
 const sql = renderVisitSql(dimensions)
 
 test('the portfolio reads the language field and retains its place limit while reducing private paths', () => {
   const event = { kind: 'click', name: '/cv/it?private', place: 'contact' }
   const input = { page: '/en?private', language: 'it', theme: 'dark', source: 'cv?private', events: [event] }
-  assert.deepEqual(readBatch(JSON.stringify(input)), {
+  assert.deepEqual(readBatch(input), {
     page: '/en',
     language: 'it',
     theme: 'dark',
     source: 'other',
     events: [{ kind: 'click', name: '/cv/it', place: 'contact', seconds: 0 }],
   })
-  assert.equal(readBatch(JSON.stringify({ ...input, events: [{ ...event, place: 'x'.repeat(81) }] })), null)
+  assert.equal(readBatch({ ...input, events: [{ ...event, place: 'x'.repeat(81) }] }), undefined)
 })
 
 test('standalone SQL matches all four generated aggregate queries', () => {
@@ -35,24 +38,23 @@ test('standalone SQL matches all four generated aggregate queries', () => {
     assert.match(section.sql, /^SELECT\b/u)
     assert.match(section.sql, /WHERE at > \(unixepoch\(\) - 2592000\) \* 1000/u)
     assert.doesNotMatch(section.sql, /;|\b(?:INSERT|UPDATE|DELETE FROM|DROP|ALTER|PRAGMA)\b/iu)
-    assert.ok(section.sql.includes(`FROM ${dimensions.table} WHERE`))
+    assert.ok(section.sql.includes('FROM visit_events WHERE'))
   }
 })
 
 test('the generator refuses unexpected identifiers and SQL in public labels', () => {
-  assert.throws(() => buildVisitReport({ ...dimensions, table: 'events; DROP TABLE events' }))
   assert.throws(() => buildVisitReport({ ...dimensions, language: 'private' }))
   assert.throws(() => buildVisitReport({ ...dimensions, targets: ['ok', 'private; SELECT 1'] }))
 })
 
 test('the Worker and SQLite agree on every source, campaign year and private suffix', () => {
   using db = new DatabaseSync(':memory:')
-  db.exec(readFileSync(new URL('../../migrations/0001_events.sql', import.meta.url), 'utf8'))
+  db.exec(schema)
   const report = db.prepare(readFileSync(file, 'utf8').split(';')[1])
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', 'session', 'open', '/it', '', 0, '/it', 'it', 'dark', 'phone', 'IT', ?)"
+    "INSERT INTO visit_events VALUES (?, 'browser', 'session', 'open', '/it', '', 0, '/it', 'it', 'dark', 'phone', 'IT', ?)"
   )
-  const clear = db.prepare('DELETE FROM events')
+  const clear = db.prepare('DELETE FROM visit_events')
 
   function check(input, expected) {
     assert.equal(visitSource(input), expected, input)
@@ -110,7 +112,7 @@ test('the report and public batch use the canonical language field', () => {
       events: [{ kind: 'open', name: page }],
     }
 
-    const batch = readBatch(JSON.stringify(input))
+    const batch = readBatch(input)
     assert.equal(batch?.language, language)
   }
 })

@@ -6,7 +6,7 @@ test('keeps transport status outside the public error', () => {
     status: 429,
     body: { code: 'limit', message: 'Too many requests.' },
   })
-  expect(httpFailure(400, 'bad', 'Invalid', undefined, null)).toStrictEqual({
+  expect(httpFailure(400, 'bad', 'Invalid', null)).toStrictEqual({
     status: 400,
     body: {
       code: 'bad',
@@ -14,11 +14,11 @@ test('keeps transport status outside the public error', () => {
       details: null,
     },
   })
-  expect(httpFailure(403, 'denied', 'Denied', 'req', {})).toStrictEqual({
+  expect(httpFailure(403, 'denied', 'Denied', {})).toStrictEqual({
     status: 403,
-    body: { message: 'Denied', code: 'denied', requestId: 'req', details: {} },
+    body: { message: 'Denied', code: 'denied', details: {} },
   })
-  expect(httpFailure(422, 'invalid', 'Invalid', undefined, { field: 'name' }).body.details).toEqual({ field: 'name' })
+  expect(httpFailure(422, 'invalid', 'Invalid', { field: 'name' }).body.details).toEqual({ field: 'name' })
 })
 
 test('uses a public fallback for an unmapped status without changing the application code', () => {

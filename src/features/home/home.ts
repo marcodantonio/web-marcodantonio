@@ -6,10 +6,10 @@ import { bindProjects } from './projects'
 import { bindTitle } from '@/features/stage/elastic-title'
 import { stageSignal, SKILL_EVENT } from '@/features/stage/lib/signal'
 import { REDUCED_MOTION } from '@/lib/motion'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 
 /** Change localized fragments while keeping the form controls, timeline and stage alive. */
-export function bindHome(scene: HTMLElement, language: () => Lang, signal: AbortSignal) {
+export function bindHome(scene: HTMLElement, language: () => Language, signal: AbortSignal) {
   const copy = () => getTranslations(language())
   const selection = { liked: [0], touched: false }
   const timeline = bindTimeline(scene.querySelector('#experience')!)

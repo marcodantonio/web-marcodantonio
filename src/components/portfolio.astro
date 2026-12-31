@@ -1,9 +1,9 @@
 ---
 import SiteShell from '@/layouts/site-shell.astro'
-import type { Lang } from '@/i18n'
+import type { Language } from '@/i18n'
 import LanguageLinks from '@/i18n/language-links.astro'
 interface Props {
-  lang: Lang
+  lang: Language
   page: 'home' | 'explore'
 }
 const { lang, page } = Astro.props

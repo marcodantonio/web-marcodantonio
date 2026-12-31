@@ -4,6 +4,7 @@ import { onRequest } from '../src/middleware'
 /** Render through the project middleware with its runtime context. */
 export async function render(request: Request, next: () => Promise<Response>) {
   const context = createContext({ request, defaultLocale: 'it' })
+  Object.assign(context.locals, { cfContext: { waitUntil() {}, passThroughOnException() {} } })
   const response = await onRequest(context, next)
 
   if (!response) {
@@ -12,6 +13,3 @@ export async function render(request: Request, next: () => Promise<Response>) {
 
   return response
 }
-
-/** No extra sitemap headers are required by the portfolio. */
-export const sitemapHeaders = {}

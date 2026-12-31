@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { httpFailure } from '../worker/lib/http-adapters'
 import { failure, json, respondError, secureResponse } from '../worker/lib/http-response'
-import { render, sitemapHeaders } from './http.fixture'
+import { sitemapHeaders } from './catalog.fixture'
+import { render } from './http.fixture'
 
 it.each(['GET', 'HEAD'])('preserves the same failure metadata through Worker and Astro for %s', async (method) => {
   const request = new Request('https://example.test/api/items', { method })
@@ -51,8 +52,8 @@ it.each(['GET', 'HEAD'])('keeps public cache directives and validators for %s', 
 it('keeps private JSON and both public error formats uncacheable', async () => {
   const request = new Request('https://example.test/api/items')
   const created = await render(request, () => Promise.resolve(json({ id: 1 }, 201)))
-  const invalid = respondError(httpFailure(422, 'invalid', 'Invalid', 'r1', {}), {})
-  const failed = respondError(httpFailure(500, 'failed', 'Failed', undefined, null), {})
+  const invalid = respondError(httpFailure(422, 'invalid', 'Invalid', {}), {})
+  const failed = respondError(httpFailure(500, 'failed', 'Failed', null), {})
 
   for (const response of [created, invalid, failed]) {
     expect(response.headers.get('Cache-Control')).toBe('no-store')
@@ -61,7 +62,7 @@ it('keeps private JSON and both public error formats uncacheable', async () => {
   expect(created.status).toBe(201)
   expect(await created.json()).toEqual({ id: 1 })
   expect(invalid.status).toBe(422)
-  expect(await invalid.json()).toEqual({ code: 'invalid', message: 'Invalid', requestId: 'r1', details: {} })
+  expect(await invalid.json()).toEqual({ code: 'invalid', message: 'Invalid', details: {} })
   expect(failed.status).toBe(500)
   expect(await failed.json()).toEqual({
     code: 'failed',

@@ -9,7 +9,8 @@ test('JSON failures require only the canonical error fields for code and message
     for (const [status, response] of Object.entries(operation.responses)) {
       const body = response.content?.['application/json']?.schema
 
-      if (Number(status) < 400 || !body) {
+      // Readiness answers 503 with its own body, not with an error.
+      if (Number(status) < 400 || !body || body.$ref?.endsWith('/Readiness')) {
         continue
       }
 

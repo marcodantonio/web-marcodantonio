@@ -68,10 +68,10 @@ it('uses the primary language URL even on the home page', () => {
 
 it('keeps canonical origin, language and default consistent across the head and sitemap', () => {
   const site = new URL('https://canonical.example')
-  const links = pageAlternates(site, '/guide', (lang, slug) => '/' + lang + '/' + slug)
+  const links = pageAlternates(locale, site, '/guide', (lang, slug) => '/' + lang + '/' + slug)
   for (const lang of locale.languages) expect(links[lang]).toBe(site.origin + '/' + lang + '/guide')
   expect(links['x-default']).toBe(links[locale.fallback])
-  expect(() => localizedUrls(site, () => '//other.example/page')).toThrow()
-  expect(() => localizedUrls(site, () => '/wrong/path')).toThrow()
-  expect(localizedUrls(site, (lang) => '/' + lang + '/guide/?test=1#section')).toEqual(links)
+  expect(() => localizedUrls(locale, site, () => '//other.example/page')).toThrow()
+  expect(() => localizedUrls(locale, site, () => '/wrong/path')).toThrow()
+  expect(localizedUrls(locale, site, (lang) => '/' + lang + '/guide/?test=1#section')).toEqual(links)
 })

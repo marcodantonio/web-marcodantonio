@@ -1,32 +1,37 @@
 import { normalizeTurnstileToken } from '../../src/lib/turnstile-token'
-import { hosts } from './hosts'
+import { isLocalUrl } from './local-url'
+import type { ChallengeOutcome } from './turnstile-response'
 import { verifyTurnstile as verifyProof } from './turnstile-transport'
 import { turnstileHostname } from './turnstile-verification'
 
-/** Public Cloudflare test secret: it accepts the tokens of the test site key. Development only. */
-const TEST_SECRET = '1x0000000000000000000000000000000AA'
+/** Public Cloudflare test pair. The secret accepts every proof, so only a local address can use it. */
+export const testSiteKey = '1x00000000000000000000BB'
+const testSecret = '1x0000000000000000000000000000000AA'
 
-/** Bind the proof to the deployed alias serving this request and to the selected form. */
+/**
+ * Bind the proof to the host that serves this request and to the selected form.
+ * A local address always uses the test secret, and skips the check when no secret is set.
+ */
 export async function verifyTurnstile(
-  value: unknown,
-  env: Env,
+  env: { TURNSTILE_SECRET_KEY?: string },
   request: Request,
-  action: 'contact' | 'personai'
-): Promise<boolean> {
+  value: unknown,
+  action: string
+): Promise<ChallengeOutcome> {
+  const url = new URL(request.url)
+  const local = isLocalUrl(url)
+  const secret = env.TURNSTILE_SECRET_KEY?.trim()
+
+  if (!secret) {
+    return local ? 'verified' : 'misconfigured'
+  }
+
+  if (!local && secret === testSecret) {
+    return 'misconfigured'
+  }
+
   const token = normalizeTurnstileToken(value)
+  const hostname = local ? url.hostname : turnstileHostname(url.origin)
 
-  if (!token) {
-    return false
-  }
-
-  const testing = import.meta.env.DEV
-  const secret = testing ? TEST_SECRET : env.TURNSTILE_SECRET_KEY?.trim()
-  const site = new URL(request.url)
-  const hostname = testing ? site.hostname : turnstileHostname(site.origin)
-
-  if (!secret || !hostname || (!testing && (secret === TEST_SECRET || !hosts.includes(hostname)))) {
-    return false
-  }
-
-  return verifyProof(secret, token, hostname, action, testing).catch(() => false)
+  return token && hostname ? verifyProof(local ? testSecret : secret, token, hostname, action, local) : 'invalid'
 }

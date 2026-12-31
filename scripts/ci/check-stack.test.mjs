@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { checkStacks, checkWebBaseline, checkWebFiles } from './check-stack.mjs'
+import { siteFiles, siteGroups } from './site-files.mjs'
 
 const has = (file) => existsSync(new URL('../../' + file, import.meta.url))
 
@@ -18,6 +19,44 @@ function project(name, dependencies, devDependencies = {}) {
 
   return { name, node: '26.15.1', npm: '12.2.3', manifest: { dependencies, devDependencies }, packages }
 }
+
+/** A site that holds the given files. The content defaults to the path. */
+const site = (name, files, changes = {}) => ({
+  name,
+  files: () => files,
+  has: (file) => files.includes(file),
+  read: (file) => changes[file] ?? file,
+})
+
+test('a path used by two sites must match, without a list of the common files', () => {
+  const file = 'worker/lib/new-module.ts'
+  const alone = site('alone', ['src/lib/other.ts'])
+  const local = site('local', [file])
+  assert.equal(checkWebFiles([local]), 0)
+  assert.equal(checkWebFiles([alone, local]), 0)
+  assert.equal(checkWebFiles([alone, local, site('peer', [file])]), 1)
+  assert.throws(
+    () => checkWebFiles([alone, local, site('peer', [file], { [file]: 'local-change' })]),
+    (error) => {
+      assert.match(error.message, /new-module\.ts.*local.*peer/u)
+      assert.doesNotMatch(error.message, /local-change/u)
+
+      return true
+    }
+  )
+})
+
+test('only declared site files may differ, and the deploy files still match where the command is the same', () => {
+  const files = ['src/site.ts', 'README.md', 'scripts/dev-site.mjs']
+  const changes = Object.fromEntries(files.map((file) => [file, 'site value']))
+  assert.equal(checkWebFiles([site('one', files), site('two', files, changes)]), 0)
+  const deploying = [...files, 'config/demo-worker.mjs']
+  assert.throws(
+    () => checkWebFiles([site('one', deploying), site('two', deploying, changes)]),
+    /dev-site\.mjs differs/u
+  )
+  assert.ok(siteGroups.every(({ files }) => files.every((file) => siteFiles.has(file))))
+})
 
 test('compares only shared dependencies, including npm aliases and packages absent from the first site', () => {
   const first = project('one', { react: '19.3.1' })
@@ -95,6 +134,8 @@ test('the real local gate rejects missing tools, late checks and omitted browser
   scripts.check = check.replace('npm run build && npm run bundle:check', 'npm run bundle:check && npm run build')
   assert.throws(() => checkWebBaseline(project), /bundle:check/u)
   scripts.check = check
+  const selection = { ...scripts, 'test:e2e:release': 'playwright test portal-motion.spec' }
+  assert.throws(() => checkWebBaseline({ ...project, manifest: { ...manifest, scripts: selection } }), /journeys/u)
   scripts['verify:local'] = 'npm run check'
   assert.throws(() => checkWebBaseline(project), /Playwright/u)
 })
@@ -172,116 +213,6 @@ test('rejects partial test suites, empty bundle checks, no coverage and repeated
   assert.throws(() => checkWebBaseline(project), /typegen/u)
 })
 
-test('compares the shared local checks only when peers are supplied, without exposing file contents', () => {
-  const local = { name: 'first', read: (path) => path }
-  const peer = { name: 'second', read: (path) => path + (path.includes('d1-restore.mjs') ? 'local-change' : '') }
-  const isolated = { name: 'self', read: () => assert.fail('Unexpected comparison') }
-  assert.equal(checkWebFiles([isolated]), 0)
-  assert.ok(checkWebFiles([local, { ...local, name: 'second' }]) > 0)
-  assert.throws(
-    () => checkWebFiles([local, peer]),
-    (error) => {
-      assert.match(error.message, /d1-restore.mjs.*first.*second/u)
-      assert.doesNotMatch(error.message, /local-change/u)
-
-      return true
-    }
-  )
-})
-
-test('checks the import rules on all sites and the shared modules on sites that use them', () => {
-  const shared = [
-    'src/lib/phone-prefixes.ts',
-    'worker/lib/cache-storage.ts',
-    'worker/lib/cache-public.ts',
-    'scripts/ai-orchestrator.mjs',
-    'scripts/ci/check-design-system.mjs',
-    'scripts/ci/fetch-transport.mjs',
-    'scripts/openapi/common-schemas.mjs',
-    'scripts/openapi/worker-contract.mjs',
-    'scripts/visits-report-chapters.mjs',
-    'scripts/visits-report-pages.mjs',
-    'worker/lib/document-csp.ts',
-    'worker/lib/execution-context.ts',
-    'worker/lib/audit-metadata.ts',
-    'tests/audit-metadata.test.ts',
-    'tests/session-credentials.ts',
-    'worker/lib/scheduled-recovery.ts',
-    'tests/scheduled-recovery.test.ts',
-    'worker/lib/queue-delivery.ts',
-    'tests/queue-delivery.test.ts',
-    'worker/lib/scheduled-time.ts',
-    'worker/lib/password-compute.ts',
-    'worker/lib/turnstile-transport.ts',
-    'src/lib/verification-code.ts',
-    'src/components/ui/password-icon.astro',
-    'src/lib/password-visibility.ts',
-    'worker/lib/rate-limit-http.ts',
-    'worker/lib/turnstile-response.ts',
-    'src/lib/visit-request.ts',
-    'src/components/ui/icon.astro',
-    'scripts/ai-workflow.mjs',
-    'scripts/ci/d1-schema-sql.mjs',
-    'src/lib/webauthn-support.ts',
-    'src/lib/password-policy.ts',
-    'src/i18n/catalog.ts',
-    'tests/i18next-catalog.test.ts',
-    'tests/login-action.test.ts',
-    'src/lib/login-response.ts',
-    'tests/login-response.test.ts',
-    'src/components/theme-icon.astro',
-  ]
-  const first = { name: 'first', read: (path) => path, has: (file) => shared.includes(file) }
-  const other = { ...first, name: 'other', has: () => false }
-
-  for (const file of [...shared, 'scripts/ci/import-rules.mjs', 'scripts/ci/import-rules.test.mjs']) {
-    const peer = { ...first, name: 'peer', read: (path) => path + (path === file ? 'drift' : '') }
-
-    if (shared.includes(file)) {
-      assert.ok(checkWebFiles([other, peer]) > 0)
-    }
-
-    assert.throws(
-      () => checkWebFiles([other, first, peer]),
-      (error) => error.message.includes(file)
-    )
-  }
-})
-
-test('compares the SQL tokenizer for every site', () => {
-  const local = { name: 'first', read: (path) => path }
-  const peer = { name: 'second', read: (path) => (path.endsWith('d1-sql-tokens.mjs') ? 'changed' : path) }
-  assert.throws(() => checkWebFiles([local, peer]), /d1-sql-tokens/u)
-})
-
-test('checks optional shared files only between sites using the corresponding tool', () => {
-  const local = { name: 'site', manifest: { dependencies: {}, devDependencies: {} }, read: (path) => path }
-
-  for (const [section, tool, expected] of [
-    ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/generate-api-linkset.mjs'],
-    ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/generate-api-linkset.test.mjs'],
-    ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/generate-openapi.mjs'],
-    ['devDependencies', '@apidevtools/swagger-parser', 'scripts/ci/validate-openapi.mjs'],
-    ['dependencies', 'astro', 'scripts/ci/astro-fetch.mjs'],
-    ['dependencies', 'astro', 'scripts/ci/astro-source.ts'],
-    ['dependencies', 'astro', 'scripts/dev.mjs'],
-    ['dependencies', 'astro', 'scripts/dev-worker-inbox.mjs'],
-  ]) {
-    const manifest = { ...local.manifest, [section]: { [tool]: '1.0.0' } }
-    const first = { ...local, name: 'first', manifest }
-    const peer = { name: 'peer', manifest, read: (path) => path + (path === expected ? 'changed' : '') }
-    assert.ok(checkWebFiles([local, peer]) > 0)
-    assert.throws(
-      () => checkWebFiles([local, first, peer]),
-      (error) => {
-        assert.ok(error.message.includes(expected))
-
-        return true
-      }
-    )
-  }
-})
-
 test('the native control kit needs no CSS generator, class merger or headless widget library', () => {
   const local = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
   const packages = { ...local.devDependencies, ...local.dependencies }
@@ -307,74 +238,6 @@ test('the native control kit needs no CSS generator, class merger or headless wi
   }
 })
 
-test('checks common tooling and release scripts for drift', () => {
-  for (const changed of [
-    'static-dom.ts',
-    'toast-host.ts',
-    'toast-feedback.css',
-    'outbound-fetch-ast.mjs',
-    'outbound-fetch-ast.test.mjs',
-    'cloudflare-release.mjs',
-    'd1-preflight.mjs',
-    'eslint-typescript.test.mjs',
-    'check-test-typecheck-coverage.mjs',
-    'browser-project.ts',
-    'toast-host.browser.test.ts',
-    'consent.browser.test.ts',
-    'visit-tracking.browser.test.ts',
-    'config/shared-coverage.ts',
-    'src/lib/adopted-styles.ts',
-    'tests/dom/adopted-styles.browser.test.ts',
-    'tests/dom/toast-styles.browser.test.ts',
-    'tests/dom/visit-queue.browser.test.ts',
-    'tests/visit-data.test.ts',
-    'tests/sitemap-xml.test.ts',
-    'tests/turnstile-proof.test.ts',
-    'scripts/ci/web-workspace.mjs',
-    'scripts/ci/database-binding.test.mjs',
-    'tests/dom/public-flow.browser.test.ts',
-    'config/rate-limit.ts',
-    'config/playwright-startup.ts',
-    'worker/lib/route-registration.ts',
-    'scripts/ci/web-behavior.test.mjs',
-    'worker/lib/native-router-core.ts',
-    'src/lib/theme-controls.ts',
-    'src/i18n/language-cookie.ts',
-    'src/i18n/preference.ts',
-    'worker/lib/home-language.ts',
-    'worker/lib/edge-address.ts',
-    'tests/edge-address.test.ts',
-    'worker/lib/request-view.ts',
-    'worker/lib/request-query.ts',
-    'src/lib/document-navigation.ts',
-    'src/middleware-http.server.ts',
-    'scripts/ci/generate-api-catalog.mjs',
-    'scripts/ci/generate-api-catalog.test.mjs',
-    'turnstile.browser.test.ts',
-    'theme-preference.browser.test.ts',
-    'turnstile-verification.ts',
-    'src/lib/input-validation.ts',
-    'worker/lib/input-validation.ts',
-    'route-path.ts',
-    'route-path.test.ts',
-    'theme-icon.ts',
-    'theme-icon.test.ts',
-    'browser-navigation.ts',
-    'browser-navigation.browser.test.ts',
-    'api-catalog-coverage.test.mjs',
-    'input-validation.test.ts',
-    'release-steps.mjs',
-    'cloudflare-config.mjs',
-  ]) {
-    const one = { name: 'one', read: (path) => path }
-    const two = { name: 'two', read: (path) => path + (path.endsWith(changed) ? 'edited' : '') }
-    assert.throws(
-      () => checkWebFiles([one, two]),
-      (error) => error.message.includes(changed)
-    )
-  }
-})
-
 test('pins npm and compares installation policies without exposing project configuration', () => {
   const local = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
   const base = project('left', {})
@@ -397,85 +260,6 @@ test('pins npm and compares installation policies without exposing project confi
   for (const name of ['esbuild', 'workerd']) {
     const version = lock.packages['node_modules/' + name].version
     assert.equal(local.allowScripts[name + '@' + version], true)
-  }
-})
-
-test('compares Turnstile, the menu and the statistics implementation only where adopted', () => {
-  const absent = { name: 'absent', read: (path) => path }
-  const enabled = {
-    ...absent,
-    name: 'enabled',
-    manifest: { scripts: { stats: 'node report.mjs' } },
-    has: (file) =>
-      [
-        'src/lib/turnstile-script.ts',
-        'src/styles/native-controls.css',
-        'src/lib/model-context.ts',
-        'scripts/cf.mjs',
-      ].includes(file),
-  }
-
-  for (const file of [
-    'src/lib/turnstile-script.ts',
-    'src/components/ui/alert-dialog-parts.ts',
-    'src/components/ui/badge-parts.ts',
-    'src/components/ui/card-parts.ts',
-    'src/components/ui/dialog-parts.ts',
-    'src/components/ui/dropdown-menu-position.ts',
-    'src/components/ui/native-button.ts',
-    'src/components/ui/native-field.ts',
-    'src/components/ui/primitive-styles.ts',
-    'src/components/ui/slot-props.ts',
-    'src/components/ui/toast-host.ts',
-    'src/components/ui/button.css',
-    'src/components/ui/dialog.css',
-    'src/components/ui/sheet.css',
-    'src/styles/native-controls.css',
-    'src/components/ui/select.css',
-    'src/components/ui/card.css',
-    'src/components/ui/badge.css',
-    'src/components/ui/input.css',
-    'src/components/ui/textarea.css',
-    'src/components/ui/checkbox.css',
-    'src/components/ui/dropdown-menu-shortcut.css',
-    'src/styles/foundation.css',
-    'scripts/cf.mjs',
-    'worker/lib/native-router.ts',
-    'tests/native-router.test.ts',
-    'scripts/ci/database.test.mjs',
-    'scripts/ci/check-public.mjs',
-    'scripts/ci/preview.mjs',
-    'scripts/ci/preview.test.mjs',
-    'scripts/ci/publish.test.mjs',
-    'scripts/ci/deploy-dry-run.test.mjs',
-    'src/lib/consent-state.ts',
-    'src/lib/consent-policy.ts',
-    'src/lib/model-context.ts',
-    'src/lib/visit-tracking.ts',
-    'src/lib/visit-data.ts',
-    'scripts/visits-report-core.mjs',
-    'scripts/ci/visit-core.test.mjs',
-    'worker/modules/visit-source.ts',
-  ]) {
-    const changed = { ...enabled, name: 'changed', read: (path) => path + (path === file ? 'drift' : '') }
-    if (
-      [
-        'src/components/ui/native-button.ts',
-        'src/components/ui/native-field.ts',
-        'src/components/ui/toast-host.ts',
-      ].includes(file)
-    ) {
-      assert.throws(
-        () => checkWebFiles([absent, changed]),
-        (error) => error.message.includes(file)
-      )
-    } else {
-      assert.ok(checkWebFiles([absent, changed]) > 0)
-    }
-    assert.throws(
-      () => checkWebFiles([absent, enabled, changed]),
-      (error) => error.message.includes(file)
-    )
   }
 })
 

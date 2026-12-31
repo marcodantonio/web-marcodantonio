@@ -3,12 +3,13 @@ import { failure, json } from '../lib/http-response'
 import { limitFailure } from '../lib/rate-limit-http'
 import { readJsonObject } from '../lib/bounded-input'
 import { en } from '@/i18n/en'
-import { isLang, type Lang } from '@/i18n/locales'
-import type { ErrorCode } from '@/i18n/resources'
+import { locale, type Language } from '@/i18n/locales'
 import { projectTags, siteProfile, skillGroups, socialLinks } from '@/site'
 import { generatedCvText } from './cv-text'
-import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
+import { consumeRateLimit, getClientFingerprint } from '../lib/memory-rate-limit'
+import { getRequestOrigin, isTrustedOrigin } from '../lib/request-origin'
 import { verifyTurnstile } from '../lib/turnstile'
+import { challengeFailure } from '../lib/turnstile-response'
 import { validateString } from '../lib/validate'
 import { readWorkersAIResponse } from '../lib/workers-ai'
 
@@ -65,14 +66,14 @@ const knowledgeDocuments: KnowledgeDocument[] = [
 /** Everything the assistant knows. It is small enough to send whole. */
 const context = knowledgeDocuments.map((document) => `## ${document.title}\n${document.content}`).join('\n\n')
 
-const LANG_LABEL: Record<Lang, string> = {
+const LANG_LABEL: Record<Language, string> = {
   it: 'Italian',
   en: 'English',
 }
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 
-function buildMessages(question: string, lang: Lang): ChatMessage[] {
+function buildMessages(question: string, lang: Language): ChatMessage[] {
   const language = LANG_LABEL[lang]
 
   const system = [
@@ -131,7 +132,7 @@ function parseStructuredResponse(raw: string): string {
   return text
 }
 
-async function answerQuestion(question: string, lang: Lang, AI: Env['AI']): Promise<PersonAIAnswer> {
+async function answerQuestion(question: string, lang: Language, AI: Env['AI']): Promise<PersonAIAnswer> {
   const model = DEFAULT_WORKERS_AI_MODEL
   const messages = buildMessages(question, lang)
 
@@ -172,15 +173,13 @@ async function answerQuestion(question: string, lang: Lang, AI: Env['AI']): Prom
   }
 }
 
-const refuse = (code: ErrorCode, status: number, headers?: HeadersInit) => failure(code, status, headers)
-
 /** The chat about Marco. */
 export async function askPersonAI(request: Request, env: Env): Promise<Response> {
   const { headers } = request
 
   try {
     if (!isTrustedOrigin(getRequestOrigin(headers), headers.get('host'))) {
-      return refuse('security', 403)
+      return failure('wrong_origin', 403)
     }
 
     const { allowed, retryAfterSeconds } = consumeRateLimit(`personai:${getClientFingerprint(headers)}`, {
@@ -195,25 +194,28 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
     const body = await readJsonObject(request, 32 * 1024)
 
     if (!body) {
-      return refuse('invalid', 400)
+      return failure('validation_error', 400)
     }
 
     const { question, lang, turnstileToken } = body
 
-    if (!(await verifyTurnstile(turnstileToken, env, request, 'personai'))) {
-      return refuse('security', 403)
+    const proof = await verifyTurnstile(env, request, turnstileToken, 'personai')
+    const unproven = challengeFailure(proof, 'invalid_turnstile')
+
+    if (unproven) {
+      return unproven
     }
 
     if (!validateString(question, 500)) {
-      return refuse('invalid', 400)
+      return failure('validation_error', 400)
     }
 
-    const result = await answerQuestion(question, isLang(lang) ? lang : 'it', env.AI)
+    const result = await answerQuestion(question, locale.isLocale(lang) ? lang : 'it', env.AI)
 
-    return result.answer ? json(result) : refuse('failed', 500)
+    return result.answer ? json(result) : failure('internal_error', 500)
   } catch {
     logFailure('personai: request failed')
 
-    return refuse('failed', 500)
+    return failure('internal_error', 500)
   }
 }

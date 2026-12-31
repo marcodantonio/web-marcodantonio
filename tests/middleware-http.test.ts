@@ -1,5 +1,8 @@
 import { expect, test, vi } from 'vitest'
-import { finalizeHttp, isHtmlResponse } from '../src/middleware-http.server'
+import { locale } from '../src/i18n/locales'
+import { finalizeHttp as createFinalizer, isHtmlResponse } from '../src/middleware-http.server'
+
+const finalizeHttp = createFinalizer(locale)
 
 test('leaves prerendered responses and ordinary page streams untouched', async () => {
   const request = new Request('https://example.test/page')

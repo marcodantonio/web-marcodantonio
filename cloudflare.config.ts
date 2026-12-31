@@ -10,7 +10,7 @@ export default defineConfig({
   worker: {
     name: NAME,
     entrypoint: './worker/index.ts',
-    ...workerDefaults({ node: true, operationalLogs: false }),
+    ...workerDefaults({ node: false, operationalLogs: false }),
     domains: hosts,
     triggers: [triggers.scheduled({ schedule: '17 3 * * *' })],
     assets: {

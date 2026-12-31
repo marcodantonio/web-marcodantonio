@@ -1,4 +1,4 @@
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import { documentTheme, type ThemePreference } from '@/lib/theme-preference'
 import { REDUCED_MOTION } from '@/lib/motion'
 import { director } from '@/features/descent/lib/director'
@@ -35,7 +35,7 @@ const TALL = '(max-width: 899px) and (orientation: portrait)'
 /** The engine owns its canvases and sign positions across language changes. */
 export function bindExplore(
   scene: HTMLElement,
-  language: () => Lang,
+  language: () => Language,
   preference: () => ThemePreference,
   signal: AbortSignal
 ) {

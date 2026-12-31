@@ -1,10 +1,9 @@
 import { expect, test } from 'vitest'
 import { translationKeys } from './translation-keys'
-import { getTranslations, getHomeSeo } from '../src/i18n/index.ts'
+import { getTranslations, locale } from '../src/i18n'
 
-test('matches copy and metadata keys', () => {
-  expect(translationKeys(getTranslations('en'))).toEqual(translationKeys(getTranslations('it')))
-  expect(translationKeys(getHomeSeo('en'))).toEqual(translationKeys(getHomeSeo('it')))
+test.each(locale.languages)('the %s copy has the keys of the default copy', (language) => {
+  expect(translationKeys(getTranslations(language))).toEqual(translationKeys(getTranslations(locale.fallback)))
 })
 
 test('detects missing keys, changed interpolation syntax and mismatched lists', () => {

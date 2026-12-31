@@ -1,9 +1,9 @@
 ---
 import { locale } from '../i18n/locales'
-import MissingPage from '@/features/errors/missing-page.astro'
+import ErrorPage from '@/features/errors/error-page.astro'
 
 /** Generate the page at build time, including on the Worker target. */
 export const prerender = true
 ---
 
-<MissingPage lang={locale.fallback} />
+<ErrorPage lang={locale.fallback} />

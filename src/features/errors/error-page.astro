@@ -1,11 +1,11 @@
 ---
-import type { Lang } from '@/i18n'
+import type { Language } from '@/i18n'
 import SiteShell from '@/layouts/site-shell.astro'
 import Document from '@/layouts/document.astro'
 import { getMissingHead } from '@/lib/seo'
 
 interface Props {
-  lang: Lang
+  lang: Language
 }
 
 const { lang } = Astro.props

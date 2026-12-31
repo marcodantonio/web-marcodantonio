@@ -4,7 +4,7 @@ import { bindTools } from '../src/components/webmcp-tools'
 import { agentCatalog } from '../src/lib/agent-discovery.ts'
 import { explorePath, homePath } from '../src/lib/locale.ts'
 import type { ModelContextTool } from '../src/lib/model-context.ts'
-import type { Lang } from '../src/i18n/index.ts'
+import type { Language } from '../src/i18n/index.ts'
 import { siteProfile } from '../src/site.ts'
 
 function browser() {
@@ -19,7 +19,7 @@ function browser() {
   return { tab, registerTool, context, fallback }
 }
 
-function mount(lang: Lang, path: string = homePath(lang)) {
+function mount(lang: Language, path: string = homePath(lang)) {
   return { stop: bindTools(lang, path) }
 }
 

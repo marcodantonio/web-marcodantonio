@@ -2,11 +2,11 @@
 import SiteFonts from '../components/site-fonts.astro'
 import '@/styles/reset.css'
 import '@/styles/site.css'
-import type { Lang } from '@/i18n'
+import type { Language } from '@/i18n'
 import { type PageHead, socialTags, themeColors } from '@/lib/seo'
 import { SITE_URL, siteProfile } from '@/site'
 
-type Props = PageHead & { lang: Lang }
+type Props = PageHead & { lang: Language }
 
 const { lang, title, description, canonical, languages = {}, indexed = true, facts } = Astro.props
 ---
@@ -39,10 +39,10 @@ const { lang, title, description, canonical, languages = {}, indexed = true, fac
     {socialTags(Astro.props).map((tag) => (
       <meta {...tag} />
     ))}
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />
-    <link rel="apple-touch-icon" href="/apple-icon.png" sizes="180x180" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     {facts && (
       <script is:inline type="application/ld+json" set:html={JSON.stringify(facts).replaceAll('<', '\\u003c')} />
     )}

@@ -1,3 +1,5 @@
+import { escapeHtml } from '../lib/html.ts'
+
 /** Rendered content has no provider, recipient or retry metadata. */
 export type MailContent = { subject: string; text: string; html?: string }
 
@@ -21,22 +23,13 @@ export function accessMail(copy: {
   }
 }
 
-function escapeContact(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;')
-}
-
 /** Render a contact notification from a validated sender address and plain message. */
 export function contactMail(sender: string, message: string): Required<MailContent> {
-  const body = escapeContact(message).replaceAll(/\r\n?|\n/g, '<br>')
+  const body = escapeHtml(message).replaceAll(/\r\n?|\n/g, '<br>')
 
   return {
     subject: `New message from ${sender}`,
     text: `From: ${sender}\n\n${message}`,
-    html: `<p><strong>From:</strong> ${escapeContact(sender)}</p><hr /><p>${body}</p>`,
+    html: `<p><strong>From:</strong> ${escapeHtml(sender)}</p><hr /><p>${body}</p>`,
   }
 }

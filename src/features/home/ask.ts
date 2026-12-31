@@ -1,11 +1,13 @@
 import { decodeHttpError } from '@/lib/http-client'
-import { isInputChoice, isInputObject } from '@/lib/input-validation'
+import { isInputObject } from '@/lib/input-validation'
 import { bindGuard } from '@/components/guard'
-import { getTranslations, type Lang, type ErrorCode } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
+import { errorText } from './error-text'
+import type { ErrorCode } from '@/i18n/resources'
 import { pulseStage, stageSignal } from '@/features/stage/lib/signal'
 
 /** Text-only transcript and a fresh Turnstile challenge for every question. */
-export function bindAsk(section: HTMLElement, language: () => Lang, signal: AbortSignal) {
+export function bindAsk(section: HTMLElement, language: () => Language, signal: AbortSignal) {
   const form = section.querySelector('form')!
   const input = form.querySelector('input')!
   const submit = form.querySelector('button')!
@@ -26,7 +28,7 @@ export function bindAsk(section: HTMLElement, language: () => Lang, signal: Abor
     return p
   }
 
-  async function request(text: string, lang: Lang): Promise<{ answer?: string; error?: ErrorCode }> {
+  async function request(text: string, lang: Language): Promise<{ answer?: string; error?: ErrorCode }> {
     const turnstileToken = await tokenFor().catch(() => null)
 
     if (!turnstileToken) {
@@ -47,12 +49,7 @@ export function bindAsk(section: HTMLElement, language: () => Lang, signal: Abor
         return { answer: result['answer'] }
       }
 
-      const code = decodeHttpError(result)?.code
-
-      return {
-        error:
-          code === 'rate_limited' ? 'limit' : isInputChoice(code, ['security', 'invalid', 'failed']) ? code : 'failed',
-      }
+      return { error: errorText(decodeHttpError(result)?.code, 'failed') }
     } catch {
       return { error: 'offline' }
     }

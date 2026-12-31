@@ -1,9 +1,9 @@
 ---
 import { TRACKS } from '@/features/stage/lib/timeline'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 
 interface Props {
-  lang: Lang
+  lang: Language
 }
 
 const { items } = getTranslations(Astro.props.lang).path

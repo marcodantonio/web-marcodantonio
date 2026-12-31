@@ -31,7 +31,7 @@ test('preserves contact text and escapes sender and message once for HTML', () =
   expect(letter.subject).toBe("New message from o'brien@example.test")
   expect(letter.text).toBe('From: o\'brien@example.test\n\n<b>"Hi"</b> & you\r\nNext\rLast\nEnd')
   expect(letter.html).toBe(
-    '<p><strong>From:</strong> o&#039;brien@example.test</p><hr /><p>&lt;b&gt;&quot;Hi&quot;&lt;/b&gt; &amp; you<br>Next<br>Last<br>End</p>'
+    '<p><strong>From:</strong> o&#39;brien@example.test</p><hr /><p>&lt;b&gt;&quot;Hi&quot;&lt;/b&gt; &amp; you<br>Next<br>Last<br>End</p>'
   )
 })
 

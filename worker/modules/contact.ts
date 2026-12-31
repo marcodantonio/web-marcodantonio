@@ -5,10 +5,11 @@ import { logFailure } from '../lib/safe-log'
 import { rateLimitKey } from '../lib/rate-limit-decision'
 import { bindingFailure, limitFailure } from '../lib/rate-limit-http'
 import { localInbox, prepareMailDelivery, type InboxEnv } from './mail-contract'
-import type { ErrorCode } from '@/i18n'
 import { contactSender, siteEmail } from '@/site-identity'
-import { consumeRateLimit, getClientFingerprint, getRequestOrigin, isTrustedOrigin } from '../lib/security'
+import { consumeRateLimit, getClientFingerprint } from '../lib/memory-rate-limit'
+import { getRequestOrigin, isTrustedOrigin } from '../lib/request-origin'
 import { verifyTurnstile } from '../lib/turnstile'
+import { challengeFailure } from '../lib/turnstile-response'
 import { contactFingerprint, contactValue, validContactEmail, validContactMessage } from '@/lib/contact-form'
 
 const contactSchema = z.object({
@@ -16,7 +17,6 @@ const contactSchema = z.object({
   senderEmail: z.string().refine(validContactEmail),
   message: z.string().refine(validContactMessage),
 })
-const refuse: (error: ErrorCode, status: number) => Response = failure
 
 async function deliverContact(env: Env & InboxEnv, url: URL, fields: z.infer<typeof contactSchema>) {
   const { submissionId, senderEmail, message } = fields
@@ -24,7 +24,7 @@ async function deliverContact(env: Env & InboxEnv, url: URL, fields: z.infer<typ
   const inbox = localInbox(env, local)
 
   if (!inbox && typeof env.EMAIL?.send !== 'function') {
-    return 'failed' as const
+    return 'internal_error' as const
   }
 
   const content = contactMail(senderEmail, message)
@@ -46,17 +46,17 @@ async function deliverContact(env: Env & InboxEnv, url: URL, fields: z.infer<typ
       .first<{ fingerprint: string; accepted: number }>()
 
     if (prior && prior.fingerprint !== fingerprint) {
-      return 'invalid' as const
+      return 'validation_error' as const
     }
 
-    return prior?.accepted === 1 ? undefined : ('uncertain' as const)
+    return prior?.accepted === 1 ? undefined : ('delivery_unconfirmed' as const)
   }
 
   // A crash or missing receipt leaves the claim closed to any further send.
   const result = await deliver()
 
   if (result.action === 'reconcile') {
-    return 'uncertain' as const
+    return 'delivery_unconfirmed' as const
   }
 
   // A late response cannot release or confirm a different draft or an already completed claim.
@@ -67,10 +67,10 @@ async function deliverContact(env: Env & InboxEnv, url: URL, fields: z.infer<typ
   const saved = await db.prepare(transition).bind(submissionId, fingerprint).run()
 
   if (saved.meta.changes !== 1) {
-    return 'uncertain' as const
+    return 'delivery_unconfirmed' as const
   }
 
-  return result.action === 'retry' ? ('failed' as const) : undefined
+  return result.action === 'retry' ? ('internal_error' as const) : undefined
 }
 
 /** Sends the contact form. A refusal carries an error code, and the page shows the text in its language. */
@@ -78,7 +78,7 @@ export async function sendContact(request: Request, env: Env): Promise<Response>
   const { headers } = request
 
   if (!isTrustedOrigin(getRequestOrigin(headers), headers.get('host'))) {
-    return refuse('security', 403)
+    return failure('wrong_origin', 403)
   }
 
   const key = rateLimitKey(getClientFingerprint(headers), 'contact')
@@ -96,8 +96,11 @@ export async function sendContact(request: Request, env: Env): Promise<Response>
 
   const form = await request.formData().catch(() => new FormData())
 
-  if (!(await verifyTurnstile(contactValue(form, 'cf-turnstile-response'), env, request, 'contact'))) {
-    return refuse('security', 403)
+  const proof = await verifyTurnstile(env, request, contactValue(form, 'cf-turnstile-response'), 'contact')
+  const unproven = challengeFailure(proof, 'invalid_turnstile')
+
+  if (unproven) {
+    return unproven
   }
 
   const fields = contactSchema.safeParse({
@@ -107,19 +110,21 @@ export async function sendContact(request: Request, env: Env): Promise<Response>
   })
 
   if (!fields.success) {
-    return refuse('invalid', 400)
+    return failure('validation_error', 400)
   }
 
-  const error = await deliverContact(env, new URL(request.url), fields.data).catch(() => 'uncertain' as const)
+  const error = await deliverContact(env, new URL(request.url), fields.data).catch(
+    () => 'delivery_unconfirmed' as const
+  )
 
-  if (error === 'invalid') {
-    return refuse(error, 400)
+  if (error === 'validation_error') {
+    return failure(error, 400)
   }
 
   if (error) {
     logFailure('contact: delivery failed')
 
-    return refuse(error, 502)
+    return failure(error, 502)
   }
 
   return json({})

@@ -271,7 +271,7 @@ it('mounts a single theme controller, follows other tabs and detaches the active
   }
 })
 
-it('restores a choice on swaps and visibility changes even if the storage API is blocked', () => {
+it('keeps a choice on visibility changes even if the storage API is blocked', () => {
   const original = document.documentElement.dataset['theme']
   const state = createThemePreference()
   const render = vi.fn()
@@ -282,16 +282,17 @@ it('restores a choice on swaps and visibility changes even if the storage API is
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('denied')
     })
-    document.dispatchEvent(new Event('astro:page-load'))
+    document.dispatchEvent(new Event('visibilitychange'))
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('denied')
     })
     state.set('dark')
+    state.set('dark')
+    expect(document.documentElement.dataset['theme']).toBe('dark')
     document.documentElement.dataset['theme'] = 'light'
-    document.dispatchEvent(new Event('astro:page-load'))
+    state.set('dark')
     expect(document.documentElement.dataset['theme']).toBe('dark')
     document.dispatchEvent(new Event('visibilitychange'))
-    document.dispatchEvent(new Event('astro:after-swap'))
     expect(render).toHaveBeenLastCalledWith('dark', 'dark')
   } finally {
     stop()

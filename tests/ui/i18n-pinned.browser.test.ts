@@ -1,6 +1,6 @@
 import { createInstance } from 'i18next'
 import { expect, test, vi } from 'vitest'
-import { loadLanguage, createTranslationTree, locale } from '../../src/i18n'
+import { createTranslationTree, loadLanguage, locale } from '../../src/i18n'
 
 test('keeps a pinned translator stable across language switches and refreshes it on bundle edits', async () => {
   const instance = createInstance()

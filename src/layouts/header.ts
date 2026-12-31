@@ -2,7 +2,7 @@ import { requireControl } from '@/lib/required-control'
 import { flip, spring } from '@/lib/flip'
 import { SECTIONS } from '@/lib/header-options'
 import { homePath, explorePath, privacyPath } from '@/lib/locale'
-import { getTranslations, isLang, type Lang } from '@/i18n'
+import { getTranslations, locale, type Language } from '@/i18n'
 import { themePreference, type ThemePreference } from '@/lib/theme-preference'
 const timing = spring(460, 36, 500)
 function marker() {
@@ -34,7 +34,7 @@ function marker() {
 }
 
 /** Animate the active chapter, language and preference independently. */
-export function bindHeader(change: (lang: Lang) => void, signal: AbortSignal) {
+export function bindHeader(change: (lang: Language) => void, signal: AbortSignal) {
   const header = requireControl(document, '[data-part="site-header"]')
   const menu = requireControl(header, '#menu')
   const nav = header.querySelector('nav:not(#menu)')
@@ -49,7 +49,7 @@ export function bindHeader(change: (lang: Lang) => void, signal: AbortSignal) {
     button.addEventListener(
       'click',
       () => {
-        if (isLang(button.lang)) {
+        if (locale.isLocale(button.lang)) {
           change(button.lang)
         }
       },
@@ -97,7 +97,7 @@ export function bindHeader(change: (lang: Lang) => void, signal: AbortSignal) {
 
   signal.addEventListener('abort', () => observer.disconnect(), { once: true })
 
-  return (lang: Lang, preference: ThemePreference) => {
+  return (lang: Language, preference: ThemePreference) => {
     const t = getTranslations(lang),
       home = homePath(lang)
     header.querySelector('[data-part="skip"]')!.textContent = t.controls.skip

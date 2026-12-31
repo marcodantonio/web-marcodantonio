@@ -1,32 +1,13 @@
 import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, relative, resolve, sep } from 'node:path'
 import process from 'node:process'
+import { pathToFileURL } from 'node:url'
 
-const { name, scripts = {} } = JSON.parse(readFileSync('package.json', 'utf8'))
-const audio = name === 'web'
-const root = realpathSync(audio ? '..' : '.')
-const engineering = [
-  'ENGINEERING_RULES',
-  'REPO_MAP',
-  'AI_WORKFLOW',
-  'AI_ORCHESTRATION_STANDARD',
-  'PROJECT_STATUS',
-  'REMAINING_WORK',
-  'DEPLOYMENT',
-  'FUNCTIONAL_SCOPE',
-]
-const profiles = new Map([
-  ['ameliepetrillo', [...engineering, 'REPO_AUDIT']],
-  ['aircheck-saas', [...engineering, 'README', 'QA_CHECKLIST']],
-  ['portfolio', ['INDEX', 'CODEBASE', 'QUICK-START', 'DESIGN-SYSTEM', 'COMPONENTS', 'ANIMATION-GUIDE', 'WORKLOG']],
-  ['web', ['TESTING', 'WORKFLOWS', 'ARCHITECTURE']],
-])
-const docs = audio ? '../docs' : 'docs'
-const guides = new Set(['README.md', ...(audio ? ['DESIGN.md', '../README.md', '../AGENTS.md'] : ['AGENTS.md'])])
-
-for (const source of profiles.get(name) ?? []) {
-  guides.add(`${docs}/${source}.md`)
-}
+const { scripts = {} } = JSON.parse(readFileSync('package.json', 'utf8'))
+const { profile } = await import(pathToFileURL(resolve('scripts/ci/site-profile.mjs')).href)
+const root = realpathSync(profile.folder ? '..' : '.')
+const docs = profile.folder ? '../docs' : 'docs'
+const guides = new Set(profile.guides)
 
 /** @param {string} directory */
 function collect(directory) {
@@ -43,7 +24,7 @@ function collect(directory) {
   }
 }
 
-if (!audio && statSync(docs, { throwIfNoEntry: false })?.isDirectory()) {
+if (statSync(docs, { throwIfNoEntry: false })?.isDirectory()) {
   collect(docs)
 }
 
@@ -193,9 +174,7 @@ for (const file of [...guides].sort()) {
   }
 
   // Historical evidence records commands that existed at the time of the audit.
-  const history = /^(?:AUDIT_.*|REPO_AUDIT|PROJECT_STATUS|HISTORY|WORKLOG|LUMOS_LAYOUT_REVIEW)\.md$/u.test(
-    basename(file)
-  )
+  const history = /^(?:AUDIT_.*|REPO_AUDIT|PROJECT_STATUS|HISTORY|WORKLOG)\.md$/u.test(basename(file))
 
   for (const [index, [plain, raw]] of lines(text).entries()) {
     const location = `${file}:${index + 1}`
@@ -227,5 +206,5 @@ for (const file of [...guides].sort()) {
 }
 
 if (!process.exitCode) {
-  console.log(`Checked ${count} documentation sources for ${name}.`)
+  console.log(`Checked ${count} documentation sources.`)
 }

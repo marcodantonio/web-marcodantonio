@@ -1,10 +1,9 @@
 import { visitRequest } from './visit-request'
 import { enLabels } from '@/i18n/control-labels'
-import { visitLocale } from '@/lib/visit-labels'
 import type { VisitStartOptions } from '@/lib/visit-adapter'
 import { createVisitClient } from '@/lib/visit-tracking'
-import { stableName } from '@/lib/visit-batch'
-import { clickPlace, clickTarget, linkTarget, visitPage } from '../../worker/modules/visit-click.ts'
+import { stableName } from '@/lib/stable-name'
+import { clickPlace, clickTarget, linkTarget, visitLocale, visitPage } from '@/lib/visit-labels'
 
 const visits = createVisitClient(visitRequest(), visitLocale)
 

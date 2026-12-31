@@ -60,10 +60,10 @@ export function releaseSteps({ target, dryRun, mode, tree, ...unknown }, actions
     }
 
     steps.push(() => actions.migrate(target))
-  }
 
-  if (actions.verify) {
-    steps.push(() => actions.verify())
+    if (actions.verify) {
+      steps.push(() => actions.verify())
+    }
   }
 
   steps.push(() => actions.runCf(args, { stdio: 'inherit', timeoutMs, env: actions.env }))

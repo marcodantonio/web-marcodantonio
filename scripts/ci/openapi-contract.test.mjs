@@ -22,12 +22,18 @@ test('the offline document covers the explicit Worker operations exactly once', 
   assert.equal(consent(visits.post).required, true)
   assert.equal(consent(visits.delete), undefined)
   assert.equal(visits.delete.requestBody, undefined)
+  const codeOf = (status) => visits.post.responses[status].content['application/json'].schema.properties.code
+  assert.deepEqual(codeOf(403).enum, ['wrong_origin', 'no_consent'])
+  assert.deepEqual(
+    [400, 413, 429, 500, 503].map((status) => codeOf(status).const),
+    ['validation_error', 'payload_too_large', 'rate_limited', 'internal_error', 'service_unavailable']
+  )
   assert.equal(openapi.components.schemas.VisitBatch.properties.events.maxItems, 50)
 })
 
 test('describes actual request and response media, rate limits and game constraints', () => {
   const { paths, components } = openapi
-  assert.equal(catalog.length, 10)
+  assert.equal(catalog.length, 11)
   const chat = paths['/api/personai'].post
   assert.ok(chat.requestBody.content['application/json'])
   assert.equal(components.schemas.Question.properties.question.maxLength, 500)
@@ -49,12 +55,12 @@ test('describes actual request and response media, rate limits and game constrai
 })
 
 test('the static index rejects duplicate, dynamic, missing and additional Worker registrations', async () => {
-  const operation = ".post('/api/contact', sendContact)"
+  const operation = ".post('/api/contact', fetchHandler(sendContact))"
   for (const replacement of [
     operation + operation,
-    '.post(dynamicPath, sendContact)',
+    '.post(dynamicPath, fetchHandler(sendContact))',
     ".get('/api/new', read)" + operation,
-    ".put('/api/contact', sendContact)",
+    ".put('/api/contact', fetchHandler(sendContact))",
     '',
   ]) {
     const changed = source.replace(operation, replacement)
@@ -63,7 +69,7 @@ test('the static index rejects duplicate, dynamic, missing and additional Worker
   }
   assert.throws(() =>
     readWorkerRoutes(
-      "function createDispatch(cache) { const routes = new NativeRouter().use('*', siteGuard(cache))[method]('/api/x', send);return routes.handler({}) }"
+      "function createRoutes(cache) { return new NativeRouter().use('*', siteGuard(cache))[method]('/api/x', send) }"
     )
   )
 })
@@ -121,7 +127,7 @@ test('rejects duplicate, foreign or missing documentation links and incorrect re
 test('checks the advertised method on its own Worker route, ignoring comments and unrelated handlers', () => {
   const source = `
     // '/cv/it': { POST: sendCv }
-    function createDispatch(cache) { const routes = new NativeRouter().use('*', siteGuard(cache)).get('/cv/it', sendCv).post('/api/other', send);return routes.handler({}) }
+    function createRoutes(cache) { return new NativeRouter().use('*', siteGuard(cache)).get('/cv/it', sendCv).post('/api/other', send) }
   `
   const endpoint = { method: 'GET', path: new URL('/cv/it', site).href, description: 'CV' }
   validateEndpoints([endpoint], site, source)

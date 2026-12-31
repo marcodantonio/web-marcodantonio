@@ -8,15 +8,15 @@ type Context = {
 }
 
 /** Binding failures have no retry hint. An exhausted quota keeps its actual deadline. */
-function refusal(status: 429 | 503, context?: Context, requestId?: string) {
+function refusal(status: 429 | 503, context?: Context) {
   const code = status === 503 ? 'service_unavailable' : 'rate_limited'
-  return respondError(httpFailure(status, code, undefined, requestId), context ?? {})
+  return respondError(httpFailure(status, code), context ?? {})
 }
 
 export const bindingFailure = createBindingFailure((status) => refusal(status))
 
-export function contextualLimit<T extends Context>(requestId?: (context: T) => string | undefined) {
-  return createBindingFailure<T>((status, context) => refusal(status, context, requestId?.(context)))
+export function contextualLimit<T extends Context>() {
+  return createBindingFailure<T>((status, context) => refusal(status, context))
 }
 
 export function limitFailure(retryAfterSeconds: number) {

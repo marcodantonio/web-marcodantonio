@@ -3,12 +3,10 @@
 import process from 'node:process'
 import { runCf } from './cf-command.mjs'
 import { preflightDatabase as configured, localDatabase, preflightFormat } from './d1-bindings.mjs'
-import { schemaQuery } from './d1-preflight-schema.mjs'
-import * as site from './d1-preflight-site.mjs'
+import { inspectSchema, schemaQuery } from './d1-preflight-schema.mjs'
 import { parseBookmark, parsePreflightArguments, query, readRemoteDatabaseId } from './d1-preflight-core.mjs'
 
 export { parseBookmark }
-export * from './d1-preflight-site.mjs'
 
 /** @param {string[]} argv */
 export function parseArguments(argv) {
@@ -26,25 +24,36 @@ export function resolveConfiguredDatabase(options, config) {
   return database.id
 }
 
-function inspect(options, migrationText) {
-  const rows = query(options.databaseId, schemaQuery, ['type', 'name', 'sql'], options.local)
+/** @param {{ databaseId: string, local: boolean }} database */
+function inspect(database) {
+  const rows = query(database.databaseId, schemaQuery, ['type', 'name', 'sql'], database.local)
 
-  const report = site.inspectSchema(options, rows, migrationText)
-  if (!['empty', 'aligned'].includes(report.classification)) {
-    throw new Error('D1 schema or migration history is incompatible')
+  return inspectSchema(database, rows)
+}
+
+/** Refuse a release when the migrations of this checkout do not continue the remote schema. @param {string} target */
+export function checkSchema(target) {
+  return inspect({ databaseId: configured(target).id, local: target === 'local' })
+}
+
+/** After the migrations the remote schema must be complete. @param {string} target */
+export function verifySchema(target) {
+  if (checkSchema(target).classification !== 'aligned') {
+    throw new Error('D1 schema does not match the migrations of this checkout')
   }
-  return report
+
+  console.log('D1 schema matches the migrations')
 }
 
 /** The local emulator may use a production binding ID, but must never read the remote database. */
 export function inspectLocalSchema() {
   const database = localDatabase()
 
-  return inspect({ target: 'local', databaseId: database.id, local: true })
+  return inspect({ databaseId: database.id, local: true })
 }
 
 /** Only an exact target and UUID match may authorize catalog and bookmark reads. */
-export function buildPreflightArtifact(requested, migrationText) {
+export function buildPreflightArtifact(requested) {
   const { target, environment, database } = requested
 
   if (environment !== target) {
@@ -54,7 +63,7 @@ export function buildPreflightArtifact(requested, migrationText) {
   const configuredDatabaseId = resolveConfiguredDatabase(requested)
   const local = target === 'local'
   const databaseId = local ? 'local' : readRemoteDatabaseId(requested, configuredDatabaseId)
-  const report = inspect({ target, databaseId: configuredDatabaseId, local }, migrationText)
+  const report = inspect({ databaseId: configuredDatabaseId, local })
 
   return {
     format: preflightFormat,

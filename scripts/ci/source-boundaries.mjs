@@ -6,8 +6,7 @@ import ts from 'typescript'
 /** Parse Astro frontmatter separately from scripts sent to the browser. */
 function scripts(file, source) {
   if (!file.endsWith('.astro')) {
-    const server =
-      file === 'src/actions/index.ts' || /(?:\.server\.[cm]?[jt]sx?$|^src\/(?:middleware\.|pages\/.*\.ts$))/u.test(file)
+    const server = /(?:\.server\.[cm]?[jt]sx?$|^src\/(?:middleware\.|pages\/.*\.ts$))/u.test(file)
 
     return [{ code: source, server }]
   }
@@ -99,7 +98,7 @@ function databaseCall(node) {
   const receiver = unwrap(method.expression)
   const name = ts.isIdentifier(receiver) ? receiver.text : member(receiver)
 
-  return /^(?:db|database|visits|aircheck_db)$/iu.test(name ?? '')
+  return /^(?:db|database)$/iu.test(name ?? '')
 }
 
 function privateBinding(node) {
@@ -159,14 +158,13 @@ export function inspectSource(file, source, scope) {
       const runtime =
         path === 'cloudflare:workers' ||
         path === 'astro:env/server' ||
-        /^src\/actions(?:\/index(?:\.ts)?)?$/u.test(path ?? '') ||
         /\.server(?:\.[cm]?[jt]sx?)?$/u.test(path ?? '') ||
         (/^worker\//u.test(path ?? '') &&
-          !/^worker\/modules\/(?:visit-source|visit-click|images\/image-variants\.constants|rental-requests\/rental-requests\.domain)(?:\.ts)?$/u.test(
+          !/^worker\/modules\/(?:visit-source|images\/image-variants\.constants|rental-requests\/rental-requests\.domain)(?:\.ts)?$/u.test(
             path ?? ''
           ))
 
-      if (scope === 'ui' && (runtime || /^(?:src\/)?(?:features|screens|pages)\//u.test(path ?? ''))) {
+      if (scope === 'ui' && (runtime || /^(?:src\/)?(?:features|pages)\//u.test(path ?? ''))) {
         violations.add('shared UI imports ' + path)
       }
 

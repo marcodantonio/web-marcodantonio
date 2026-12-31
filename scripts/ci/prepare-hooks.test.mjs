@@ -5,18 +5,13 @@ import { test } from 'node:test'
 import { hookDirectory } from './prepare-hooks.mjs'
 
 test('only the repository default or the managed hook directory can be migrated', () => {
-  for (const [site, prefix] of [
-    ['web', 'web/'],
-    ['portfolio', ''],
-    ['aircheck-saas', ''],
-    ['ameliepetrillo', ''],
-  ]) {
-    const expected = prefix + '.githooks'
-    assert.equal(hookDirectory(site, undefined), expected)
-    assert.equal(hookDirectory(site, prefix + '.husky/_'), expected)
-    assert.equal(hookDirectory(site, expected), expected)
-    assert.equal(hookDirectory(site, '/custom/owner-hooks'), undefined)
-    assert.equal(hookDirectory(site, '/dev/null'), undefined)
+  for (const folder of ['', 'site/']) {
+    const expected = folder + '.githooks'
+    assert.equal(hookDirectory(folder, undefined), expected)
+    assert.equal(hookDirectory(folder, folder + '.husky/_'), expected)
+    assert.equal(hookDirectory(folder, expected), expected)
+    assert.equal(hookDirectory(folder, '/custom/owner-hooks'), undefined)
+    assert.equal(hookDirectory(folder, '/dev/null'), undefined)
   }
 })
 

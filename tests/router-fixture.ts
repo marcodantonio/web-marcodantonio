@@ -1,7 +1,10 @@
-import { NativeRouter } from '../worker/lib/native-router.ts'
+import { NativeRouter } from '../worker/lib/native-router'
 
-/** Exercise the production registration path with a synthetic resource. */
+/** Register the same two verbs through the site's public router API. */
 export function routerFixture(handler: (request: Request) => Response) {
-  const dispatch = new NativeRouter<object>().get('/api/items', handler).post('/api/items', handler).handler()
-  return (path: string, method: string) => dispatch(new Request('https://router.test' + path, { method }), {})
+  const app = new NativeRouter()
+  app.get('/api/items', (context) => handler(context.req.raw))
+  app.post('/api/items', (context) => handler(context.req.raw))
+
+  return (path: string, method: string) => app.request(path, { method })
 }

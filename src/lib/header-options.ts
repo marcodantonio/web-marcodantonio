@@ -1,10 +1,10 @@
-import type { Lang } from '@/i18n'
+import type { Language } from '@/i18n'
 import type { ThemePreference } from '@/lib/theme-preference'
 
 /** Chapter order in desktop and mobile navigation. */
 export const SECTIONS = ['about', 'projects', 'experience', 'skills', 'ask', 'contact'] as const
 /** Language names in their own language. */
-export const LANGS: { id: Lang; name: string }[] = [
+export const LANGS: { id: Language; name: string }[] = [
   { id: 'it', name: 'Italiano' },
   { id: 'en', name: 'English' },
 ]

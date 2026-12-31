@@ -7,7 +7,7 @@ test('UI primitives are independent of pages, screens and product features', () 
 
   for (const code of [
     "export { Nav } from '../../features/nav'",
-    "import '@/screens/billing'",
+    "import '@/features/billing'",
     "const late = import('@/pages/cart')",
     "import { env } from 'cloudflare:workers'",
   ]) {
@@ -24,12 +24,12 @@ test('frontend code cannot issue database queries or read Worker secrets', () =>
   for (const code of [
     "env.DB.prepare('SELECT 1')",
     'await database.batch(statements)',
-    'const result = env.VISITS.exec(sql)',
+    'const result = env.DB.exec(sql)',
     "import { env } from 'cloudflare:workers'",
     "import server from '../../worker/index'",
     "import { getUser } from '@/lib/user.server'",
     "export { token } from '@/features/email.server.ts'",
-    "import { type Settings, load } from '../../worker/lib/database'",
+    "import { type Settings, load } from '../../worker/lib/db'",
     "const late = import('../../worker/modules/auth/secret.service')",
   ]) {
     assert.ok(inspectSource(page, '<script>' + code + '</script>', 'server').length, code)
@@ -52,24 +52,11 @@ test('frontend code cannot issue database queries or read Worker secrets', () =>
   assert.deepEqual(inspectSource('src/a.ts', "const example = 'database.prepare(query)'", 'server'), [])
 })
 
-test('only the Astro Actions entry may delegate to server modules from the actions directory', () => {
-  const entry = 'src/actions/index.ts'
-  const code = "import { submit } from '../features/contact.route.server'"
-
-  assert.deepEqual(inspectSource(entry, code, 'server'), [])
-  assert.equal(inspectSource('src/actions/client.ts', code, 'server').length, 1)
-  assert.equal(inspectSource(entry, 'db.prepare(sql)', 'server').length, 1)
-
-  for (const path of ['@/actions', '@/actions/index', '@/actions/index.ts']) {
-    assert.equal(inspectSource('src/client.ts', "import '" + path + "'", 'server').length, 1)
-  }
-})
-
 test('checks static bracket access and local browser imports without reporting credential contents', () => {
   for (const code of [
     "env['DB'].prepare(sql)",
-    "env.AIRCHECK_DB?.['batch'](queries)",
-    "env['VISITS']['exec'](sql)",
+    "env.DB?.['batch'](queries)",
+    "env['DB']['exec'](sql)",
     '(database as D1Database).withSession()',
   ]) {
     assert.deepEqual(inspectSource('src/example.ts', code, 'server'), [

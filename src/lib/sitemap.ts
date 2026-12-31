@@ -1,3 +1,5 @@
+import { escapeXml } from './xml.ts'
+
 export type SitemapEntry = {
   loc: string
   alternates?: Readonly<Record<string, string>>
@@ -20,10 +22,6 @@ export function sitemapLanguages(
   return Object.entries(alternates)
     .filter(([code]) => code !== 'x-default')
     .map(([, loc]) => ({ ...metadata, loc, alternates }))
-}
-
-function escapeXml(value: string) {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 }
 
 /** Serialize an ordered URL set with optional language links and crawl metadata. */

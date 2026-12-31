@@ -1,10 +1,10 @@
 import type { Choice } from '@/lib/consent-state'
 import { privacyPath } from '@/lib/locale'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import { bindConsentPopover } from '@/lib/consent-popover'
 
 /** One tracker for the document, independent of scene and language. */
-export function bindConsent(language: () => Lang) {
+export function bindConsent(language: () => Language) {
   const panel = document.querySelector<HTMLElement>('[data-part="consent"]')!
   const status = panel.querySelector<HTMLElement>('[data-choice-status]')!
   let current: Choice | undefined

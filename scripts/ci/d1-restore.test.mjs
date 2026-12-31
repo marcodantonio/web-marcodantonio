@@ -114,10 +114,11 @@ test('rejects empty, malformed and truncated exports without printing SQL or pat
 
 test('checks definitions as well as missing and unexpected objects', () => {
   reject('CREATE TABLE _cf_metadata(id);', /schema/u)
-  reject(dump.replace(/^CREATE (?:UNIQUE )?INDEX .*?;/mu, ''), /schema/u)
-  const table = /^CREATE TABLE (?:IF NOT EXISTS )?(\S+) \(/mu.exec(schema)?.[1]
-  assert.ok(table)
-  reject(`${dump} ALTER TABLE ${table} ADD COLUMN drift TEXT;`, /schema/u)
+  // A later migration can drop the first index, so remove the last one.
+  const index = [...dump.matchAll(/^CREATE (?:UNIQUE )?INDEX .*?;/gmu)].at(-1)
+  assert.ok(index)
+  reject(dump.replace(index[0], ''), /schema/u)
+  reject(`${dump} ALTER TABLE visit_events ADD COLUMN drift TEXT;`, /schema/u)
   reject(dump + 'CREATE VIEW _cf_extra AS SELECT 1;', /schema/u)
 })
 

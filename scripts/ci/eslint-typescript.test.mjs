@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { ESLint } from 'eslint'
 import ts from 'typescript'
@@ -31,7 +30,7 @@ test('bundled projects inherit the same resolution and strict checks', () => {
   assert.equal(base.moduleResolution, 'bundler')
   assert.equal(base.forceConsistentCasingInFileNames, true)
 
-  for (const file of ['tsconfig.json', 'tsconfig.node.json', 'tsconfig.worker.json'].filter(existsSync)) {
+  for (const file of ['tsconfig.json', 'tsconfig.worker.json']) {
     const { options, errors } = ts.getParsedCommandLineOfConfigFile(
       file,
       {},

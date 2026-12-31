@@ -7,7 +7,7 @@ import { stageProgress } from '@/features/stage/lib/progress'
 import { COIN_EVENT, GOLD, stageSignal } from '@/features/stage/lib/signal'
 import { documentTheme, type ExplicitTheme as Theme } from '@/lib/theme-preference'
 import { REDUCED_MOTION } from '@/lib/motion'
-import type { Copy } from '@/i18n'
+import type { Copy } from '@/i18n/resources'
 import { bindTracker } from './tracker'
 import { bindDetector } from './detector'
 
@@ -179,7 +179,7 @@ export function bindStage(scene: HTMLElement, copy: () => Copy, signal: AbortSig
         // A space matches several subsets. Load the greeting and let drawWord use the CSS fallback on failure.
         document.fonts
           .load(
-            '900 100px ' + (getComputedStyle(root).getPropertyValue('--type-display').trim() || 'sans-serif'),
+            '900 100px ' + (getComputedStyle(root).getPropertyValue('--display').trim() || 'sans-serif'),
             latest.word
           )
           .catch(() => undefined),

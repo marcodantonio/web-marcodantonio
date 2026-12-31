@@ -1,6 +1,6 @@
 ---
 import Icon from '@/components/ui/icon.astro'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import { PLACES } from './lib/world'
 import { MISSIONS } from './lib/missions'
 import { privacyPath } from '@/lib/locale'
@@ -9,7 +9,7 @@ import HelpContent from './help-content.astro'
 import PlaceCard from './place-card.astro'
 import Fallback from './fallback.astro'
 interface Props {
-  lang: Lang
+  lang: Language
 }
 const { lang } = Astro.props
 const t = getTranslations(lang)

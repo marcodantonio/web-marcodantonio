@@ -1,4 +1,4 @@
-SELECT date(at / 1000, 'unixepoch') AS day, count(DISTINCT visitor) AS visitors, count(DISTINCT visit) AS visits FROM events WHERE at > (unixepoch() - 2592000) * 1000 GROUP BY day ORDER BY day DESC;
+SELECT date(at / 1000, 'unixepoch') AS day, count(DISTINCT visitor) AS visitors, count(DISTINCT visit) AS visits FROM visit_events WHERE at > (unixepoch() - 2592000) * 1000 GROUP BY day ORDER BY day DESC;
 SELECT CASE
     WHEN label = '' THEN 'direct'
     WHEN instr(label, char(0)) > 0 THEN 'other'
@@ -25,7 +25,7 @@ FROM (
       THEN country ELSE 'other' END AS country,
     CASE WHEN device IN ('desktop', 'phone', 'tablet') THEN device ELSE 'other' END AS device,
     CASE WHEN language IN ('it', 'en') THEN language ELSE 'other' END AS language, visit
-  FROM events WHERE at > (unixepoch() - 2592000) * 1000 AND kind = 'open'
+  FROM visit_events WHERE at > (unixepoch() - 2592000) * 1000 AND kind = 'open'
 )
 GROUP BY came_from, country, device, language ORDER BY visits DESC LIMIT 20;
 SELECT CASE WHEN instr(name, char(0)) = 0 AND label IN (/* views */
@@ -35,7 +35,7 @@ SELECT CASE WHEN instr(name, char(0)) = 0 AND label IN (/* views */
       '/it/404', '/en/404'
     ) THEN label ELSE 'other' END AS seen,
  count(DISTINCT visit) AS visits, sum(seconds) / count(DISTINCT visit) AS seconds_each
- FROM (SELECT name, visit, seconds, substr(name, 1, min(instr(name || '?', '?'), instr(name || '#', '#')) - 1) AS label FROM events WHERE at > (unixepoch() - 2592000) * 1000 AND kind = 'view')
+ FROM (SELECT name, visit, seconds, substr(name, 1, min(instr(name || '?', '?'), instr(name || '#', '#')) - 1) AS label FROM visit_events WHERE at > (unixepoch() - 2592000) * 1000 AND kind = 'view')
  GROUP BY seen ORDER BY visits DESC, seconds_each DESC;
 SELECT CASE
     WHEN instr(name, char(0)) > 0 THEN 'other'
@@ -74,5 +74,5 @@ SELECT CASE
     ) THEN place ELSE 'other' END AS place,
     count(*) AS clicks, count(DISTINCT visit) AS visits
     FROM (SELECT name, place, visit, substr(name, 1, min(instr(name || '?', '?'), instr(name || '#', '#')) - 1) AS target, CASE WHEN substr(place, 1, 1) = '/' THEN substr(place, 1, min(instr(place || '?', '?'), instr(place || '#', '#')) - 1) ELSE place END AS location
-    FROM events WHERE at > (unixepoch() - 2592000) * 1000 AND kind = 'click')
+    FROM visit_events WHERE at > (unixepoch() - 2592000) * 1000 AND kind = 'click')
     GROUP BY 1, 2 ORDER BY clicks DESC LIMIT 30;

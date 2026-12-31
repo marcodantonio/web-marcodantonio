@@ -1,12 +1,5 @@
-import { readFileSync } from 'node:fs'
 import process from 'node:process'
-
-const requiredBySite = new Map([
-  ['aircheck-saas', ['ENCRYPTION_KEY_B64', 'STRIPE_SECRET_KEY', 'TURNSTILE_SECRET_KEY']],
-  ['ameliepetrillo', ['JWT_SECRET', 'ENCRYPTION_KEY']],
-  ['web', ['TURNSTILE_SECRET_KEY', 'TOTP_ENCRYPTION_KEY', 'JWT_SECRET']],
-  ['portfolio', ['TURNSTILE_SECRET_KEY']],
-])
+import { profile } from './site-profile.mjs'
 
 /** Validate binding kinds without reading or returning any credential values. */
 export function checkBindings(env, required, optional = []) {
@@ -33,30 +26,15 @@ export function checkBindings(env, required, optional = []) {
 
 /** Inspect only local release declarations. Provider metadata and deployment checks remain separate. */
 export async function checkWorkerSecrets() {
-  const { name } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
-  const required = requiredBySite.get(name)
-
-  if (!required) {
-    throw new Error('Unknown Worker profile')
-  }
-
-  const manifest =
-    name === 'ameliepetrillo'
-      ? JSON.parse(readFileSync(new URL('../../config/runtime-env.json', import.meta.url), 'utf8'))
-      : null
-  const optional = Object.values(manifest?.secrets ?? {}).flat()
-  /** @type {string[]} */
-  const flexible = manifest?.runtime.secretOrText ?? []
+  const { optional = [], either = [], ...required } = profile.secrets
   const { default: config } = await import('../../cloudflare.config.ts')
-  const modes = name === 'aircheck-saas' ? ['production', 'staging'] : ['production']
+  /** @type {Record<string, number>} */
   const counts = {}
 
-  for (const mode of modes) {
+  for (const [mode, names] of Object.entries(required)) {
     const { worker } = typeof config === 'function' ? config({ mode, isPreview: false }) : config
-    const configuredSecrets = flexible.filter((key) => worker.env[key]?.type === 'secret')
-    const expected =
-      mode === 'staging' ? required.map((key) => (key === 'STRIPE_SECRET_KEY' ? 'STRIPE_SANDBOX_KEY' : key)) : required
-    counts[mode] = checkBindings(worker.env, expected, [...optional, ...configuredSecrets])
+    const configured = either.filter((/** @type {string} */ key) => worker.env[key]?.type === 'secret')
+    counts[mode] = checkBindings(worker.env, names, [...optional, ...configured])
   }
 
   return counts

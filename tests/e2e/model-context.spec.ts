@@ -1,6 +1,6 @@
 import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
-import { getTranslations, type Lang } from '../../src/i18n'
+import { getTranslations, type Language } from '../../src/i18n'
 import { explorePath, homePath } from '../../src/lib/locale'
 import type { ModelContextTool } from '../../src/lib/model-context'
 import { expect, test } from './fixture'
@@ -27,7 +27,7 @@ async function execute(page: Page, name: (typeof names)[number]) {
   }, name)
 }
 
-async function checkCv(page: Page, lang: Lang) {
+async function checkCv(page: Page, lang: Language) {
   const [tab] = await Promise.all([page.context().waitForEvent('page'), execute(page, 'download_cv')])
   await expect(tab).toHaveURL(`/cv/${lang}`)
   await tab.close()

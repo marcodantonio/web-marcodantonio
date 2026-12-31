@@ -5,7 +5,7 @@ import { test } from 'node:test'
 
 const migration = `
   export function execFileSync(binary, args, { env }) {
-    if (binary !== process.execPath || args.join(' ') !== 'scripts/cf.mjs') {
+    if (binary !== process.execPath || args.join(' ') !== 'scripts/local-database.mjs migrate') {
       throw new Error('Expected only the local database command')
     }
 

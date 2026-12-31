@@ -1,13 +1,21 @@
 import { expect, test } from 'vitest'
-import { deviceOf, readBatch, stableName } from '../src/lib/visit-batch.ts'
+import { stableName } from '../src/lib/stable-name.ts'
+import { readBatch } from '../src/lib/visit-batch.ts'
+import { deviceOf } from '../src/lib/visit-data.ts'
 
-const batch = (events: unknown[], more = {}) =>
-  JSON.stringify({ page: '/it', language: 'it', theme: 'dark', source: '', events, ...more })
+const batch = (events: unknown[], more = {}) => ({
+  page: '/it',
+  language: 'it',
+  theme: 'dark',
+  source: '',
+  events,
+  ...more,
+})
 
 test('a batch rejects unknown fields, and a wrong one is refused whole', () => {
   expect(
     readBatch(batch([{ kind: 'view', name: 'about', seconds: 12.6, email: 'x@y.z' }], { ip: '1.2.3.4' }))
-  ).toBeNull()
+  ).toBeUndefined()
   expect(readBatch(batch([{ kind: 'view', name: 'about', seconds: 13 }]))).toStrictEqual({
     page: '/it',
     language: 'it',
@@ -15,13 +23,13 @@ test('a batch rejects unknown fields, and a wrong one is refused whole', () => {
     source: '',
     events: [{ kind: 'view', name: 'about', place: '', seconds: 13 }],
   })
-  expect(readBatch('no json')).toBe(null)
-  expect(readBatch('null')).toBe(null)
-  expect(readBatch(batch([]))).toBe(null)
-  expect(readBatch(batch([{ kind: 'typed', name: 'secret' }]))).toBe(null)
-  expect(readBatch(batch([{ kind: 'click', name: 'a'.repeat(201) }]))).toBe(null)
-  expect(readBatch(batch([{ kind: 'view', name: 'about', seconds: -1 }]))).toBe(null)
-  expect(readBatch(batch(Array(51).fill({ kind: 'click', name: 'x' })))).toBe(null)
+  expect(readBatch('no json')).toBeUndefined()
+  expect(readBatch(null)).toBeUndefined()
+  expect(readBatch(batch([]))).toBeUndefined()
+  expect(readBatch(batch([{ kind: 'typed', name: 'secret' }]))).toBeUndefined()
+  expect(readBatch(batch([{ kind: 'click', name: 'a'.repeat(201) }]))).toBeUndefined()
+  expect(readBatch(batch([{ kind: 'view', name: 'about', seconds: -1 }]))).toBeUndefined()
+  expect(readBatch(batch(Array(51).fill({ kind: 'click', name: 'x' })))).toBeUndefined()
 })
 
 test('a button has the same name in both languages', () => {
@@ -42,9 +50,9 @@ test('the device is a phone, a tablet or a desktop', () => {
 test('requires the language field and rejects aliases even alongside a valid language', () => {
   const events = [{ kind: 'open', name: '/it' }]
   const current = { page: '/it', language: 'it', theme: 'dark', source: '', events }
-  expect(readBatch(JSON.stringify(current))?.language).toBe('it')
-  expect(readBatch(JSON.stringify({ ...current, language: undefined, lang: 'it' }))).toBeNull()
-  expect(readBatch(batch(events, { lang: 'it' }))).toBeNull()
+  expect(readBatch(current)?.language).toBe('it')
+  expect(readBatch({ ...current, language: undefined, lang: 'it' })).toBeUndefined()
+  expect(readBatch(batch(events, { lang: 'it' }))).toBeUndefined()
   expect(readBatch(batch(events, { language: 'en' }))?.language).toBe('en')
-  expect(readBatch(batch(events, { language: 'unknown' }))).toBeNull()
+  expect(readBatch(batch(events, { language: 'unknown' }))).toBeUndefined()
 })

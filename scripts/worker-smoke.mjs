@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -7,7 +7,10 @@ import { parseArgs } from 'node:util'
 import { runCf } from './ci/cf-command.mjs'
 
 const { values } = parseArgs({ options: { build: { type: 'boolean' } } })
-const mode = ['--mode', values.build ? 'production' : 'verification']
+const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
+// A site can replace the verification output with the production build before its bundle check.
+const production = values.build || Object.hasOwn(scripts, 'prebundle:check')
+const mode = ['--mode', production ? 'production' : 'verification']
 // A dry run must work without the operator's login or API credentials.
 const home = mkdtempSync(join(tmpdir(), 'worker-smoke-'))
 /** @type {NodeJS.ProcessEnv} */

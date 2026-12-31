@@ -4,19 +4,19 @@ import { bindDescent } from '@/features/descent/descent'
 import { bindStage } from '@/features/stage/stage'
 import { bindHome } from '@/features/home/home'
 import { bindExplore } from '@/features/explore/explore'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import { localDestination, writeHistory } from '@/lib/browser-navigation'
 import { homePath, missingPath, isExplore } from '@/lib/locale'
 import { bindLanguage } from './language'
 import { updateHead } from '@/lib/update-head'
-import { REDUCED_MOTION } from '@/lib/motion'
+import { bindChapterLinks } from '@/lib/chapter-links'
 import { bindPalette } from './palette'
 
 /** Astro supplies inert, same-document scene templates. Never parse markup from a request. */
 export function startSite() {
   const root = document.documentElement
   const scene = document.querySelector<HTMLElement>('[data-scene]')!
-  let lang: Lang = root.lang === 'en' ? 'en' : 'it'
+  let lang: Language = root.lang === 'en' ? 'en' : 'it'
   const language = () => lang
   const copy = () => getTranslations(lang)
   let page = scene.dataset.scene!
@@ -25,7 +25,7 @@ export function startSite() {
 
   const original = scene.cloneNode(true) as HTMLElement
   const initial = lang
-  function snapshot(target: string, next: Lang) {
+  function snapshot(target: string, next: Language) {
     if (target === original.dataset.scene && next === initial) {
       return original.cloneNode(true) as HTMLElement
     }
@@ -160,25 +160,9 @@ export function startSite() {
     recover()
   }
 
+  bindChapterLinks()
+
   function idle() {
-    const motion = matchMedia(REDUCED_MOTION)
-    let stop: (() => void) | undefined
-    async function sync() {
-      if (motion.matches) {
-        stop?.()
-        stop = undefined
-        return
-      }
-
-      const { startSmoothScroll } = await import('@/lib/scroll-engine')
-
-      if (!motion.matches) {
-        stop ??= startSmoothScroll()
-      }
-    }
-
-    motion.addEventListener('change', () => void sync())
-    void sync()
     void import('@/components/webmcp-tools').then((module) => {
       tools = module
       stopTools = tools.bindTools(lang, path)

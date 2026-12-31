@@ -35,7 +35,7 @@ export function syncNavigation(root: Document | HTMLElement, current: URL) {
 
 let installed = false
 
-/** Delegation survives Astro document swaps and restores from browser history. */
+/** Delegation survives restores from browser history. */
 export function installNavigation() {
   if (installed) {
     return
@@ -43,7 +43,6 @@ export function installNavigation() {
 
   installed = true
   const refresh = () => syncNavigation(document, new URL(location.href))
-  document.addEventListener('astro:page-load', refresh)
   window.addEventListener('pageshow', refresh)
   window.addEventListener('hashchange', refresh)
   window.addEventListener('popstate', refresh)

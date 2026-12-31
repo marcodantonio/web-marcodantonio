@@ -2,7 +2,7 @@ import { type Act, director } from '@/features/descent/lib/director'
 import { watchPull } from '@/features/descent/lib/pull'
 import { explorePath, homePath, isExplore } from '@/lib/locale'
 import { prefersReducedMotion, REDUCED_MOTION } from '@/lib/motion'
-import type { Copy } from '@/i18n'
+import type { Copy } from '@/i18n/resources'
 import { documentTheme } from '@/lib/theme-preference'
 
 const isHome = (path: string) => path === homePath('it') || path === homePath('en')

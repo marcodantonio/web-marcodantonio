@@ -1,5 +1,5 @@
 import { siteverifyRequest } from './turnstile-request'
-import { readChallengeResponse } from './turnstile-response'
+import { readChallengeResponse, type ChallengeOutcome } from './turnstile-response'
 
 /** One proof, one fixed endpoint and one deadline including the bounded response body. */
 export async function verifyTurnstile(
@@ -9,16 +9,21 @@ export async function verifyTurnstile(
   action: string,
   testing: boolean,
   remoteIp?: string
-): Promise<boolean> {
+): Promise<ChallengeOutcome> {
   const { url, init } = siteverifyRequest(secret, token, {
     remoteip: remoteIp,
     idempotency_key: crypto.randomUUID(),
   })
-  const response = await fetch(url, {
-    ...init,
-    redirect: 'error',
-    signal: AbortSignal.timeout(10_000),
-  })
 
-  return readChallengeResponse(response, hostname, action, testing)
+  try {
+    const response = await fetch(url, {
+      ...init,
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+    })
+
+    return await readChallengeResponse(response, hostname, action, testing)
+  } catch {
+    return 'unavailable'
+  }
 }

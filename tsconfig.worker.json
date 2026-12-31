@@ -3,11 +3,14 @@
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["./.cloudflare/types/index.d.ts", "astro/client", "node", "vite/client"],
+    "types": ["./.cloudflare/types/index.d.ts", "node", "vite/client", "astro/client"],
     "paths": {
       "@/*": ["./src/*"]
     },
+    "moduleDetection": "force",
+    "noUncheckedSideEffectImports": true,
+    "verbatimModuleSyntax": true,
     "esModuleInterop": true
   },
-  "include": ["worker", "cloudflare.config.ts", "vitest.config.ts", "config/*.ts"]
+  "include": [".astro/types.d.ts", "src/**/*.d.ts", "worker", "*.config.ts", "config/*.ts"]
 }

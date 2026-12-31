@@ -41,7 +41,7 @@ test('dry runs validate the build without syncing external inputs, migrating D1 
   }
 
   await publish(['--dry-run'], actions)
-  assert.deepEqual(actions.calls, ['verify', ['deploy', '--no-provision', '--dry-run']])
+  assert.deepEqual(actions.calls, [['deploy', '--no-provision', '--dry-run']])
 })
 
 test('an unsupported deployment option fails before any operation', async () => {
@@ -87,7 +87,7 @@ test('uses the supplied deployment environment only for the CLI and waits for it
   assert.deepEqual(actions.calls, ['preflight', 'prepare', 'production', 'verify', command, 'check'])
 })
 
-test('checks configuration and schema even in dry runs and forwards validated release values', async () => {
+test('checks the configuration even in dry runs and forwards validated release values', async () => {
   const actions = observed()
   const env = { SITE_URL: 'https://example.test' }
   actions.validate = () => {
@@ -107,7 +107,7 @@ test('checks configuration and schema even in dry runs and forwards validated re
     actions.calls,
     staged
       ? ['config', 'preflight', 'prepare', 'production', 'schema', command, 'check']
-      : ['config', 'schema', ['deploy', '--no-provision', '--dry-run']]
+      : ['config', ['deploy', '--no-provision', '--dry-run']]
   )
 })
 

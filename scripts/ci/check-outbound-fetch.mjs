@@ -44,6 +44,7 @@ const transports = new Map([
 
 const forwards = new Set([
   'worker/index.ts:fetch:astro.fetch(request, env, context)',
+  'worker/api.ts:answer:(cache ? createRoutes(cache) : routes).fetch(request, env)',
   'worker/api.ts:fetch:env.ASSETS.fetch(request)',
   "worker/modules/crowd.ts:joinCrowd:env.CROWD.getByName('map').fetch(request)",
 ])

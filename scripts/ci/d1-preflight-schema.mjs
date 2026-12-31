@@ -1,7 +1,8 @@
 import { hash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import { isDeepStrictEqual } from 'node:util'
 import { loadMigrationBaseline } from './d1-restore.mjs'
-import { sqliteIdentifier, validateCatalog } from './d1-preflight-core.mjs'
+import { readHistory, sqliteIdentifier, validateCatalog } from './d1-preflight-core.mjs'
 import { sqlTokens } from './d1-sql-tokens.mjs'
 
 /** Same ordered projection for the local baseline and the remote catalog. */
@@ -41,12 +42,12 @@ export function snapshot(rows) {
   }
 }
 
-/** Replay only regular local migration files, in the same order as the ledger. */
-export function baseline() {
+/** Replay only regular local migration files, in the same order as the ledger. @param {number} [count] */
+export function baseline(count) {
   const db = new DatabaseSync(':memory:', { allowExtension: false, defensive: true })
 
   try {
-    const { names, digest } = loadMigrationBaseline(db)
+    const { names, digest } = loadMigrationBaseline(db, count)
     const schema = snapshot(
       db
         .prepare(schemaQuery)
@@ -61,5 +62,50 @@ export function baseline() {
     return { names, digest, application: schema.application }
   } finally {
     db.close()
+  }
+}
+
+/**
+ * An empty database, or the exact schema after the first migrations, can receive the rest of them.
+ * @param {ReturnType<typeof baseline>} expected
+ * @param {unknown[]} application
+ * @param {string[]} history
+ */
+function classify(expected, application, history) {
+  if (application.length === 0 && history.length === 0) {
+    return 'empty'
+  }
+
+  const complete = history.length === expected.names.length
+
+  if (history.length && isDeepStrictEqual(history, expected.names.slice(0, history.length))) {
+    const reference = complete ? expected : baseline(history.length)
+
+    if (isDeepStrictEqual(application, reference.application)) {
+      return complete ? 'aligned' : 'pending'
+    }
+  }
+
+  throw new Error('D1 schema or migration history is incompatible')
+}
+
+/** Compare the full schema and the ordered ledger with the checked-in migrations.
+ * @param {{ databaseId: string, local: boolean }} database
+ * @param {SchemaRow[]} rows
+ */
+export function inspectSchema({ databaseId, local }, rows) {
+  const expected = baseline()
+  const schema = snapshot(rows)
+  const history = schema.ledger ? readHistory(databaseId, local) : []
+
+  return {
+    classification: classify(expected, schema.application, history),
+    migration: expected.names.at(-1),
+    migrations: expected.names,
+    migrationDigest: expected.digest,
+    schemaDigest: schema.digest,
+    objectCount: rows.length,
+    applicationTableCount: schema.tableCount,
+    migrationHistory: history,
   }
 }

@@ -142,11 +142,13 @@ export function countTables(db, tables) {
 /**
  * Preflight and restore replay and fingerprint the same bytes in ledger order.
  * @param {DatabaseSync} db
+ * @param {number} [count] Stop after this number of files.
  */
-export function loadMigrationBaseline(db) {
+export function loadMigrationBaseline(db, count) {
   const names = readdirSync(migrations)
     .filter((name) => name.endsWith('.sql'))
     .sort()
+    .slice(0, count)
   restrictSql(db)
   const digests = names.map((name) => {
     const { bytes, sql } = readSqlFile(join(migrations, name))

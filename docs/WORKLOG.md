@@ -1,5 +1,13 @@
 # Worklog
 
+## Native scroll and browser animations
+
+GSAP and Lenis are gone. The browser owns the wheel and the glide between two chapters, so that glide is shorter than before. The chapter titles, the name, the detector and the language change keep their effect with the Web Animations API, CSS transitions and one small frame loop.
+
+## Common HTTP contracts
+
+The visits endpoint, the Turnstile check and the last error handler now give the same answers as the other sites. Visit errors have a JSON code. A Turnstile outage returns `503 service_unavailable` and no longer looks like a refused proof. An unexpected API error returns `500 internal_error` in place of `503 failed`, so the contact form says that the delivery is uncertain. The Worker ignores visit identifiers that it did not issue. No table, cookie name or path changed.
+
 ## Native portfolio and map
 
 Astro renders the shell, chapters, map panels and localized missing page. TypeScript binds scene controls, forms, Turnstile, scores and camera dialogs. The document owns consent and the descent animation. The dependency manifest and lockfile no longer require a React renderer. Test fixtures now use native elements and the catalog API. Verify the built pages separately for keyboard focus, motion changes, WebGL fallback and scene transitions.

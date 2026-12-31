@@ -1,11 +1,11 @@
 ---
 import Home from '@/features/home/home.astro'
 import Explore from '@/features/explore/explore.astro'
-import MissingContent from '@/features/errors/missing-content.astro'
-import type { Lang } from '@/i18n'
+import ErrorContent from '@/features/errors/error-content.astro'
+import type { Language } from '@/i18n'
 interface Props {
   page: 'home' | 'explore' | 'missing'
-  lang: Lang
+  lang: Language
 }
 const { lang, page } = Astro.props
 ---
@@ -25,7 +25,7 @@ const { lang, page } = Astro.props
     </div>
     <p data-part="purse" role="status"></p>
     <main id="content" tabindex="-1">
-      {page === 'home' ? <Home {lang} /> : <MissingContent {lang} />}
+      {page === 'home' ? <Home {lang} /> : <ErrorContent {lang} />}
     </main>
     <div data-part="detector" aria-hidden="true">
       <span></span>

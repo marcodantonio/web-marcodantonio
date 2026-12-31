@@ -114,7 +114,7 @@ export function applyDocumentTheme(theme: ExplicitTheme) {
 }
 
 /** Refresh storage preferences when a tab becomes active or returns from history. */
-export function watchThemeRestore(refresh: (event?: Event) => void) {
+export function watchThemeRestore(refresh: () => void) {
   function restore(event: PageTransitionEvent) {
     if (event.persisted) {
       refresh()
@@ -127,13 +127,11 @@ export function watchThemeRestore(refresh: (event?: Event) => void) {
     }
   }
 
-  document.addEventListener('astro:page-load', refresh)
   window.addEventListener('pageshow', restore)
   window.addEventListener('focus', refresh)
   document.addEventListener('visibilitychange', visible)
 
   return () => {
-    document.removeEventListener('astro:page-load', refresh)
     window.removeEventListener('pageshow', restore)
     window.removeEventListener('focus', refresh)
     document.removeEventListener('visibilitychange', visible)
@@ -160,14 +158,8 @@ export function createThemePreference() {
     for (const listener of listeners) listener()
   }
 
-  function reconcile(event?: Event) {
-    const swapped = event?.type === 'astro:page-load'
-
+  function reconcile() {
     if (temporary) {
-      if (swapped && current !== undefined) {
-        publish(current)
-      }
-
       return
     }
 
@@ -177,17 +169,13 @@ export function createThemePreference() {
     try {
       stored = localStorage.getItem(THEME_KEY)
     } catch {
-      // Reapply an in-memory selection after a document swap even when storage is blocked.
-      if (swapped && current !== undefined) {
-        publish(current)
-      }
-
+      // Blocked storage keeps the choice of this page.
       return
     }
 
     const next = themePreference(stored)
 
-    if (next !== current || swapped) {
+    if (next !== current) {
       publish(next)
     }
   }
@@ -240,13 +228,11 @@ export function createThemePreference() {
     }
     const stop = subscribe(sync)
     const stopSystem = watchSystemTheme(sync)
-    document.addEventListener('astro:after-swap', sync)
     sync()
 
     return () => {
       stop()
       stopSystem()
-      document.removeEventListener('astro:after-swap', sync)
     }
   }
 

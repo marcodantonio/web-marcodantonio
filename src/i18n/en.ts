@@ -1,5 +1,5 @@
 import { enLabels as labels } from './control-labels.ts'
-import type { Copy } from './index.ts'
+import type { Copy } from './resources.ts'
 
 /** English description and alternative text for the home page preview. */
 export const homeSeo = {
@@ -10,6 +10,7 @@ export const homeSeo = {
 
 /** English page copy and source for the assistant's project descriptions. */
 export const en: Copy = {
+  seo: homeSeo,
   nav: labels.nav,
   hero: {
     roles: ['Software Developer', 'AI and computer vision', 'infrastructure', 'product prototyping'],

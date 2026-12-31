@@ -6,6 +6,15 @@ export { expect }
 
 /** Keep static markup isolated from the interactive page and its optional visits mock. */
 export const test = base.extend<{ staticPage: Page; visitMethods: string[] }>({
+  // A blocked style or script can leave a page that still passes its own checks.
+  page: async ({ page }, run) => {
+    const blocked: string[] = []
+    page.on('console', (message) => {
+      if (/violates the following Content Security Policy/u.test(message.text())) blocked.push(message.text())
+    })
+    await run(page)
+    expect(blocked).toEqual([])
+  },
   staticPage: async ({ browser }, run) => {
     const page = await createStaticPage(browser)
 

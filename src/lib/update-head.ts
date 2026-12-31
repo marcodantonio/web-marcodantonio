@@ -1,8 +1,8 @@
-import type { Lang } from '@/i18n'
+import type { Language } from '@/i18n'
 import { headOf, socialTags } from '@/lib/seo'
 
 /** Refresh only the values managed by the site when the page or its language changes. */
-export function updateHead(path: string, language: Lang) {
+export function updateHead(path: string, language: Language) {
   const page = headOf(path, language)
 
   if (!page) {

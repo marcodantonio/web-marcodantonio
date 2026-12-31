@@ -1,39 +1,16 @@
-import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import ts from 'typescript'
 
-const roots = ['web-ameliepetrillo', 'web-aircheck', 'web-audio/web', 'web-marcodantonio']
-
 /**
+ * Compare the local project first, then each directory from the command line.
+ *
  * @param {string} cwd
- * @param {string[]} args
- * @param {(path: string) => boolean} [exists]
+ * @param {string[]} dirs
  */
-export function projectRoots(cwd, args, exists = existsSync) {
+export function projectRoots(cwd, dirs) {
   const local = resolve(cwd)
 
-  if (!args.includes('--workspace')) {
-    return [...new Set([local, ...args.map((dir) => resolve(local, dir))])]
-  }
-
-  if (args.length !== 1) {
-    throw new Error('Use --workspace alone')
-  }
-
-  const parent = resolve(local, local === resolve(local, '../../web-audio/web') ? '../..' : '..')
-  const peers = roots.map((dir) => resolve(parent, dir))
-
-  if (!peers.includes(local)) {
-    throw new Error('Unknown web workspace root')
-  }
-
-  for (const dir of peers) {
-    if (!exists(resolve(dir, 'package.json'))) {
-      throw new Error(`Missing workspace package at ${dir}`)
-    }
-  }
-
-  return [local, ...peers.filter((dir) => dir !== local)]
+  return [...new Set([local, ...dirs.map((dir) => resolve(local, dir))])]
 }
 
 /** @param {string} file @param {string} source */

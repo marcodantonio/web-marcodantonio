@@ -287,8 +287,8 @@ export function startSiteVisits(site: SiteVisits) {
         })
 
         if (response.status === 403) {
-          const code = (await readHttpError(response))?.code?.toLowerCase()
-          refused = !code || code === 'no_consent' || code === 'forbidden'
+          // A renewed session can repair its proof. No other refusal changes while this page is open.
+          refused = (await readHttpError(response))?.code !== 'csrf_mismatch'
         }
 
         return response

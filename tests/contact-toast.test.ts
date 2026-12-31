@@ -2,7 +2,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { notify } from '../src/lib/toast-feedback'
 import { showContactResult } from '../src/features/home/contact.ts'
 import { spellWord } from '../src/features/stage/lib/signal.ts'
-import { getTranslations, type ErrorCode } from '../src/i18n/index.ts'
+import { getTranslations } from '../src/i18n/index.ts'
+import type { ErrorCode } from '../src/i18n/resources.ts'
 
 vi.mock('../src/lib/toast-feedback', () => ({ notify: vi.fn() }))
 vi.mock('../src/features/stage/lib/signal.ts', () => ({ spellWord: vi.fn() }))

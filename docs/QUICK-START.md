@@ -14,9 +14,8 @@ New to this portfolio? Start here to understand the DNA and add a feature withou
 - **Astro 7** (static pages) and **Cloudflare Workers** (server)
 - **TypeScript** and native browser APIs
 - **Plain CSS** in `src/styles/site.css`, with color tokens for each chapter
-- **Lenis** smooths scrolling when reduced motion is off.
 - **Three.js** draws the 3D body behind the page, with a [2D fallback](./ANIMATION-GUIDE.md#limits).
-- **GSAP** and **ScrollTrigger** for type. The Web Animations API and CSS handle interface motion.
+- The Web Animations API and CSS for type and interface motion.
 
 ## File Structure at a Glance
 

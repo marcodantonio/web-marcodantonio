@@ -1,4 +1,4 @@
-import { gsap } from '@/lib/gsap'
+import { everyFrame } from '@/lib/every-frame'
 import { isFinePointer, prefersReducedMotion } from '@/lib/motion'
 
 /** animate the original glyphs until the scene or motion preference changes. */
@@ -90,13 +90,13 @@ export function bindName(name: HTMLElement) {
     }
   }
 
-  const started = gsap.ticker.time
+  const started = performance.now() / 1000
 
   tick(started)
-  gsap.ticker.add(tick)
+  const stop = everyFrame(tick)
 
   return () => {
-    gsap.ticker.remove(tick)
+    stop()
 
     for (const { line, glyphs } of lines) {
       delete line.dataset.live

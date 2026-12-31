@@ -1,7 +1,6 @@
 import { cpSync, lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { database } from '../cf.mjs'
-import { runCf } from './cf-command.mjs'
+import { resolveDatabase, runCf } from './cf.mjs'
 import { d1MigrationArgs } from './d1-migrations.mjs'
 
 import { serveDemo } from '../../config/demo-worker.mjs'
@@ -41,7 +40,7 @@ export function startDemoWorker({ host, port, origin, state }, profile) {
   }
 
   const { assets, bundle, entrypoint } = copyBuild(state)
-  const { args, persistTo } = migrationPlan(database, state)
+  const { args, persistTo } = migrationPlan(resolveDatabase('local').id, state)
   runCf(args)
 
   return serveDemo({ host, port, profile, origin, state, persistTo, assets, bundle, entrypoint })

@@ -9,7 +9,7 @@
 
 - [DESIGN-SYSTEM.md](./DESIGN-SYSTEM.md): tokens, primitives, patterns, reuse checklist
 - [COMPONENTS.md](./COMPONENTS.md): component catalog with props, behavior, and examples
-- [ANIMATION-GUIDE.md](./ANIMATION-GUIDE.md): motion tokens, GSAP/ScrollTrigger patterns, Lenis bridge, scroll-linked animation examples
+- [ANIMATION-GUIDE.md](./ANIMATION-GUIDE.md): type in motion, interface motion, scroll rules and limits
 
 ## Content & I18N
 

@@ -500,8 +500,9 @@ it.each([
   { code: 'forbidden', message: 'Denied' },
   { error: 'no_consent' },
   { code: 'forbidden', error: 'Denied' },
+  { code: 'wrong_origin', message: 'Denied' },
   { success: false, error: { code: 'NO_CONSENT', message: 'Denied' } },
-])('blocks later batches after a consent refusal without blocking removal', async (body) => {
+])('blocks later batches after a refusal without blocking removal', async (body) => {
   const denied = body === null ? new Response(null, { status: 403 }) : Response.json(body, { status: 403 })
   const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok).mockResolvedValueOnce(denied)
   const client = createVisitClient(request, { languages: ['it'] })
@@ -514,4 +515,15 @@ it.each([
   await client.forget()
   expect(request).toHaveBeenCalledTimes(2)
   expect(request.mock.calls[1]?.[1].method).toBe('DELETE')
+})
+
+it('continues after a stale session proof, which the next request can repair', async () => {
+  const stale = Response.json({ code: 'csrf_mismatch', message: 'Denied' }, { status: 403 })
+  const request = vi.fn<Parameters<typeof createVisitClient>[0]>(ok).mockResolvedValueOnce(stale)
+  stop = createVisitClient(request, { languages: ['it'] }).start(site)
+  await drain()
+  click()
+  vi.advanceTimersByTime(15_000)
+  await drain()
+  expect(request).toHaveBeenCalledTimes(2)
 })

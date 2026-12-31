@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import ts from 'typescript'
-
-const { name } = JSON.parse(readFileSync('package.json', 'utf8'))
 
 function project(file) {
   const { config, error } = ts.readConfigFile(file, ts.sys.readFile)
@@ -33,10 +30,9 @@ test('the application and Worker share bundler and JSON resolution without shari
   assert.ok(worker.compilerOptions.types.includes('./.cloudflare/types/index.d.ts'))
   assert.ok(worker.include.includes('worker'))
   assert.ok(worker.include.includes('config/*.ts'))
-  assert.equal(worker.compilerOptions.lib.includes('DOM'), name !== 'web')
-
-  if (name === 'web') {
-    assert.equal(worker.compilerOptions.erasableSyntaxOnly, true)
+  // The Worker types change the DOM signatures, so the browser projects leave them out.
+  for (const file of ['tsconfig.json', 'tsconfig.e2e.json']) {
+    assert.deepEqual(project(file).compilerOptions.types, ['node', 'vite/client', 'astro/client'], file)
   }
 
   assert.equal(app.compilerOptions.jsx, undefined)
@@ -61,24 +57,10 @@ test('browser and Worker test projects retain their separate source sets', () =>
     browser.include.some((glob) => glob.endsWith('.tsx')),
     false
   )
-  assert.ok(unit.exclude.includes('tests/e2e/**'))
-  assert.ok(browser.include.some((path) => path.includes('tests/e2e')))
   assert.ok(browser.include.includes('playwright.config.ts'))
 
-  if (name === 'web' || name === 'portfolio') {
-    assert.ok(unit.exclude.includes('tests/dom/**'))
-    assert.ok(browser.include.includes('tests/dom'))
-  }
-
-  if (name === 'aircheck-saas') {
-    const consent = 'tests/dom/mcp-oauth-consent.browser.test.ts'
-    assert.ok(unit.files.includes(consent))
-    assert.ok(browser.exclude.includes(consent))
-    assert.ok(browser.include.some((path) => path.includes('tests/ui')))
-  }
-
-  if (name === 'ameliepetrillo') {
-    assert.equal(project('tsconfig.node.json').compilerOptions.composite, true)
-    assert.ok(unit.include.includes('src/**/*.json'))
+  for (const folder of ['dom', 'ui', 'e2e']) {
+    assert.ok(unit.exclude.includes(`tests/${folder}/**`), folder)
+    assert.ok(browser.include.includes(`tests/${folder}`), folder)
   }
 })

@@ -43,10 +43,10 @@ Repository instructions for coding agents (Codex, Claude Code, Copilot, Cursor, 
 - A new section is a `section[data-chapter]` with a `data-part="sheet"`. Give it a shape and a palette.
 - Use `ElasticTitle` for chapter titles.
 - Style with `data-part` selectors in `src/styles/site.css`. No classes and no inline styles .
-- Do not add scroll listeners. Use `src/lib/scroll-signal` or ScrollTrigger from `src/lib/gsap`.
+- Do not add scroll listeners. Use `src/lib/scroll-signal`.
 - Do not add a second canvas or isolated effects.
 - Keep copy literal and concise — no filler text, no AI hype.
-- Do not reintroduce: `.surface-card`, `.section-copy`, `.eyebrow`, `ScrambleText`, `react-parallax-tilt`.
+- Do not reintroduce: `.surface-card`, `.section-copy`, `.eyebrow`, `ScrambleText`.
 - After meaningful changes: update the relevant `docs/` file + add entry to `docs/WORKLOG.md`.
 
 ## Checks

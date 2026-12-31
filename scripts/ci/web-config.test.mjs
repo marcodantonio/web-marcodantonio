@@ -30,10 +30,6 @@ test('worker and app compiler options inherit strict defaults', () => {
   const app = ts.readConfigFile(projects[0], ts.sys.readFile).config
   assert.ok(app.extends.includes('astro/tsconfigs/strictest'))
 
-  if (existsSync('tsconfig.node.json')) {
-    projects.push('tsconfig.node.json')
-  }
-
   for (const file of projects) {
     const { config } = ts.readConfigFile(file, ts.sys.readFile)
     assert.ok([config.extends].flat().includes('./tsconfig.base.json'), file)

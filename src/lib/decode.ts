@@ -1,4 +1,4 @@
-import { gsap } from '@/lib/gsap'
+import { everyFrame } from '@/lib/every-frame'
 import { prefersReducedMotion } from '@/lib/motion'
 import { scramble } from '@/lib/scramble'
 
@@ -125,8 +125,10 @@ export function decodeChange(change: () => void, before: string, after: string) 
   }
 
   root.dataset.decoding = ''
+  const halt = everyFrame(tick)
+
   stop = () => {
-    gsap.ticker.remove(tick)
+    halt()
     restore(pieces)
     stop = null
     delete root.dataset.decoding
@@ -136,6 +138,4 @@ export function decodeChange(change: () => void, before: string, after: string) 
       change()
     }
   }
-
-  gsap.ticker.add(tick)
 }

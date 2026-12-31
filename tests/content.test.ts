@@ -1,7 +1,7 @@
 import { locale } from '../src/i18n/locales'
 import { expect, test } from 'vitest'
 import { en, homeSeo as enSeo } from '../src/i18n/en.ts'
-import { getTranslations, getHomeSeo } from '../src/i18n/index.ts'
+import { getTranslations } from '../src/i18n/index.ts'
 import { it, homeSeo as itSeo } from '../src/i18n/it.ts'
 import { projectTags, skillGroups } from '../src/site.ts'
 import { explorePath, homePath, missingPath, privacyPath } from '../src/lib/locale.ts'
@@ -43,8 +43,8 @@ test.each(['it', 'en'] as const)('the %s page heads and browser titles match the
   const seo = { it: itSeo, en: enSeo }[lang]
   const home = getHomeHead(lang)
 
-  expect(getHomeSeo(lang)).toStrictEqual(seo)
-  expect(getHomeSeo(lang)).not.toBe(seo)
+  expect(getTranslations(lang).seo).toStrictEqual(seo)
+  expect(getTranslations(lang).seo).not.toBe(seo)
   expect(home.description).toBe(seo.description)
   expect(home.card?.imageText).toBe(seo.imageText)
   expect(home.facts).toMatchObject({

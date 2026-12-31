@@ -4,7 +4,6 @@ import { anchors, externalTargets, pages, pathsAndDownloads, places, visitLocale
 export const dimensions = {
   siteSections: chapterSections,
   stripLabelSuffix: true,
-  table: 'events',
   languages: visitLocale.languages,
   pages,
   places,

@@ -7,7 +7,7 @@ function source(path) {
 }
 
 test('the map, portfolio and missing page share the native shell and recovery controls', async () => {
-  for (const entry of ['components/portfolio.astro', 'features/errors/missing-page.astro']) {
+  for (const entry of ['components/portfolio.astro', 'features/errors/error-page.astro']) {
     const markup = await source(entry)
     assert.match(markup, /<SiteShell/)
     assert.doesNotMatch(markup, /client:/)
@@ -25,7 +25,7 @@ test('prerendered content is available before the browser attaches controls', as
   assert.match(home, /<SocialLinks/)
   assert.match(home, /<Image data-part="portrait"/)
   assert.match(await source('features/explore/explore.astro'), /<HelpContent/)
-  const missing = await source('features/errors/missing-content.astro')
+  const missing = await source('features/errors/error-content.astro')
   assert.match(missing, /aria-labelledby="missing-title"/)
   assert.match(missing, /<h1 id="missing-title"/)
   assert.match(missing, /href=\{getRelativeLocaleUrl\(lang\)\}/)

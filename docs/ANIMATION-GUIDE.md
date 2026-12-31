@@ -98,7 +98,7 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 
 - The name in the hero trades letter width: a wide letter makes its neighbors narrow. The pointer or an idle wave drives it.
 - Transforms place the letters of the name, so their changing width does not shift the layout.
-- `ElasticTitle` opens a chapter title letter by letter with a scrubbed ScrollTrigger. It first gives each word its final width, so the lines never change.
+- `ElasticTitle` opens a chapter title letter by letter as the scroll moves the clock of its Web Animations. It first gives each word its final width, so the lines never change.
 - `src/lib/decode.ts` runs the language change. `src/lib/scramble.ts` picks signs of about the same width, so the text does not move.
 - Both change the `wdth` and `wght` axes of Anybody.
 
@@ -111,9 +111,9 @@ The stage reads `public/portrait-relief.png`, 256 by 128 pixels. The left half i
 - `Tracker` keeps detection boxes on the face, the crate and the skill in focus. The box of a skill follows the part as the shader draws it: nearer, larger and turned. The engine reports their place in `stageSignal.seen`.
 - Text arrives from its own side with a CSS scroll timeline. Browsers without it show the text at once.
 - CSS transitions handle project changes and small states.
-- `src/layouts/site.ts` checks the motion setting before loading `src/lib/scroll-engine.ts` on idle or after a short delay. With reduced motion it skips the download and keeps native scrolling. Turning reduced motion off starts Lenis on the GSAP ticker. Turning it back on stops Lenis and restores native scrolling.
-- Import GSAP only from `@/lib/gsap`.
-- Read the scroll through `src/lib/scroll-signal` or ScrollTrigger. Do not add scroll listeners.
+- The browser owns the scroll. `src/lib/chapter-links.ts` glides to the next or the previous chapter with the native smooth scroll. A far chapter fades the text and moves at once. With reduced motion a link is a native jump.
+- Use `everyFrame` from `src/lib/every-frame.ts` for work on each frame.
+- Read the scroll through `src/lib/scroll-signal`. Do not add scroll listeners.
 
 ## Limits
 

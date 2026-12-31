@@ -1,7 +1,7 @@
-import { gsap } from '@/lib/gsap'
+import { everyFrame } from '@/lib/every-frame'
 import { stageSignal } from '@/features/stage/lib/signal'
 import { skillGroups } from '@/site'
-import type { Copy } from '@/i18n'
+import type { Copy } from '@/i18n/resources'
 
 /** Height of a label in pixels. */
 const LABEL = 22
@@ -29,7 +29,9 @@ export function bindTracker(box: HTMLElement, copy: () => Copy) {
       const { name, x, y, width, height, index = -1 } = seen
       const key = `${name}${index}`
 
-      gsap.set(box, { x: x - width / 2, y: y - height / 2, width, height })
+      box.style.transform = `translate(${x - width / 2}px, ${y - height / 2}px)`
+      box.style.width = `${width}px`
+      box.style.height = `${height}px`
 
       if (fresh || box.dataset.name !== key) {
         box.dataset.name = key
@@ -59,7 +61,5 @@ export function bindTracker(box: HTMLElement, copy: () => Copy) {
     }
   }
 
-  gsap.ticker.add(follow)
-
-  return () => gsap.ticker.remove(follow)
+  return everyFrame(follow)
 }

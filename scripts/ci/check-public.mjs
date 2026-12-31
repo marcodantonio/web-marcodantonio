@@ -1,7 +1,7 @@
 import timers from 'node:timers/promises'
 
 /**
- * @typedef {{path: string, status: number, title?: string | RegExp, canonical?: boolean, locations?: string[]}} Page
+ * @typedef {{path: string, status: number, title?: string | RegExp, canonical?: boolean, ready?: boolean, locations?: string[]}} Page
  * @typedef {{hosts: string[], pages: Page[], attempts: number, allowFirewall?: boolean, retryAll?: boolean,
  * onRetry?: (attempt: number, attempts: number) => void}} Checks
  */
@@ -14,7 +14,7 @@ async function checkPage(url, page, allowFirewall) {
       redirect: 'manual',
       signal: AbortSignal.timeout(10_000),
     })
-    const html = page.title || page.canonical ? await response.text() : ''
+    const text = page.title || page.canonical || page.ready ? await response.text() : ''
 
     if (!response.bodyUsed) {
       await response.body?.cancel()
@@ -32,7 +32,7 @@ async function checkPage(url, page, allowFirewall) {
     }
 
     if (page.title) {
-      const title = /<title>([^<]*)<\/title>/u.exec(html)?.[1]
+      const title = /<title>([^<]*)<\/title>/u.exec(text)?.[1]
       const matches = typeof page.title === 'string' ? title === page.title : title && page.title.test(title)
 
       if (!matches) {
@@ -40,8 +40,12 @@ async function checkPage(url, page, allowFirewall) {
       }
     }
 
-    if (page.canonical && !html.includes(`<link rel="canonical" href="${url}"`)) {
+    if (page.canonical && !text.includes(`<link rel="canonical" href="${url}"`)) {
       return { problem: url + ': missing or incorrect canonical' }
+    }
+
+    if (page.ready && JSON.parse(text)?.ok !== true) {
+      return { problem: url + ': the service is not ready' }
     }
 
     return {}
@@ -99,4 +103,22 @@ export async function checkPublic(options) {
   }
 
   return { verified, blocked, problems }
+}
+
+/** Stop the release when a published host does not answer as expected. @param {Checks} options */
+export async function requirePublic(options) {
+  const { verified, blocked, problems } = await checkPublic({
+    onRetry: (attempt, attempts) => console.log(`The site is not ready, check ${attempt} of ${attempts}`),
+    ...options,
+  })
+
+  if (blocked.length) {
+    console.warn('Firewall blocked all paths (403), unverified: ' + blocked.join(', '))
+  }
+
+  if (problems.length) {
+    throw new Error('The release is online, but the public site is not correct:\n' + problems.join('\n'))
+  }
+
+  console.log('Online: ' + verified.join(', '))
 }

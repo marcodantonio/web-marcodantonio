@@ -2,17 +2,17 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { bindAsk } from '../../src/features/home/ask'
 import { PULSE_EVENT, stageSignal } from '../../src/features/stage/lib/signal'
-import { loadLanguage, getTranslations, type Lang } from '../../src/i18n'
+import { getTranslations, loadLanguage, type Language } from '../../src/i18n'
 
 await Promise.all([loadLanguage('en'), loadLanguage('it')])
 
-const chat = vi.hoisted(() => ({ lang: 'en' as Lang, getToken: vi.fn<() => Promise<string>>() }))
+const chat = vi.hoisted(() => ({ lang: 'en' as Language, getToken: vi.fn<() => Promise<string>>() }))
 
 vi.mock('@/lib/turnstile', () => ({ createTurnstile: () => ({ mount: () => undefined, getToken: chat.getToken }) }))
 const request = vi.fn<typeof fetch>()
 let dispose: (() => void) | undefined
 
-function openChat(lang: Lang) {
+function openChat(lang: Language) {
   chat.lang = lang
   vi.stubGlobal('fetch', request)
   const target = document.createElement('main')

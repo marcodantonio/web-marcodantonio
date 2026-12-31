@@ -3,10 +3,25 @@ import ts from 'typescript'
 
 const verbs = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'all'])
 
+/** The handler inside the adapter that passes the request, the bindings and the URL. */
+function fetchTarget(handler) {
+  const wrapped =
+    ts.isCallExpression(handler) && handler.expression.getText() === 'fetchHandler' && handler.arguments.length === 1
+
+  return wrapped ? handler.arguments[0] : handler
+}
+
 /** Inspect the same fluent chain the Worker dispatches. Never evaluate project code. */
 export function registrations(expression, { resolvePath, guard }) {
   const calls = []
   let current = expression
+  // The answers for a missing route and for a failure close the chain. They register no path.
+  for (const name of ['onError', 'notFound']) {
+    if (ts.isCallExpression(current) && current.expression.name?.text === name) {
+      assert.equal(current.arguments.length, 1, 'Expected one handler for ' + name)
+      current = current.expression.expression
+    }
+  }
   while (ts.isCallExpression(current)) {
     const member = current.expression
     assert.ok(
@@ -16,7 +31,7 @@ export function registrations(expression, { resolvePath, guard }) {
     assert.equal(current.arguments.length, 2, 'Expected one path and one handler')
     const [path, handler] = current.arguments
     assert.ok(!ts.isSpreadElement(path) && !ts.isSpreadElement(handler), 'Dynamic Worker arguments')
-    calls.push({ method: member.name.text, path, handler })
+    calls.push({ method: member.name.text, path, handler: fetchTarget(handler) })
     current = member.expression
   }
   assert.ok(

@@ -19,22 +19,30 @@ export function importProject(files, project) {
 
 /**
  * Enforce the full preset and recognize only the runtime modules available in each scope.
- * @param {string[]} workerTests
  * @returns {import('eslint').Linter.Config[]}
  */
-export function importChecks(workerTests) {
+export function importChecks() {
+  const worker = ['cloudflare:workers']
+
   return [
     {
       ...flatConfigs.recommended,
       ...importProject(['**/*.ts'], './tsconfig.json'),
     },
     {
-      files: ['worker/**/*.ts'],
-      settings: { 'import-x/core-modules': ['cloudflare:workers'] },
+      files: ['src/**/*.ts', 'src/**/*.astro'],
+      settings: {
+        'import-x/core-modules': [
+          'astro:assets',
+          'astro:content',
+          'astro:env/client',
+          'astro:i18n',
+          'astro:middleware',
+          ...worker,
+        ],
+      },
     },
-    {
-      files: workerTests,
-      settings: { 'import-x/core-modules': ['cloudflare:workers', 'cloudflare:test'] },
-    },
+    { files: ['worker/**/*.ts'], settings: { 'import-x/core-modules': worker } },
+    { files: ['tests/**/*.ts'], settings: { 'import-x/core-modules': [...worker, 'cloudflare:test'] } },
   ]
 }

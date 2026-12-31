@@ -1,7 +1,7 @@
 /** Exercise both real forms with local challenges and no network outside the preview. */
 import { expectAccessible } from './axe.ts'
 import type { Page } from '@playwright/test'
-import { getTranslations, type Lang } from '../../src/i18n'
+import { getTranslations, type Language } from '../../src/i18n'
 import { homePath } from '../../src/lib/locale'
 import { expect, test } from './fixture'
 
@@ -66,7 +66,7 @@ function installProvider(result: ScriptResult) {
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 /** Hold the script until the test releases it. Only the local preview can serve other files. */
-async function open(page: Page, baseURL: string | undefined, lang: Lang) {
+async function open(page: Page, baseURL: string | undefined, lang: Language) {
   const downloads: string[] = []
   const posts: string[] = []
   const script = Promise.withResolvers<ScriptResult>()
@@ -111,7 +111,7 @@ async function open(page: Page, baseURL: string | undefined, lang: Lang) {
   })
 
   await page.goto(homePath(lang))
-  await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-site-ready', '')
   await expect(page.locator('[data-part="guard"]')).toHaveCount(0)
   expect(downloads).toHaveLength(0)
 
