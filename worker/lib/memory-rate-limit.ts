@@ -9,14 +9,14 @@ type RateLimitState = {
 }
 
 const globalState = globalThis as typeof globalThis & {
-  __portfolioRateLimitStore?: Map<string, RateLimitState>
+  __rateLimitStore?: Map<string, RateLimitState>
 }
 
 // NOTE: in-memory state is per-isolate on Cloudflare Workers, so the effective
 // global limit is (limit times isolates). Accepted: Turnstile is the primary abuse
 // gate; this limiter only blunts per-isolate bursts.
-const rateLimitStore = globalState.__portfolioRateLimitStore ?? new Map<string, RateLimitState>()
-globalState.__portfolioRateLimitStore = rateLimitStore
+const rateLimitStore = globalState.__rateLimitStore ?? new Map<string, RateLimitState>()
+globalState.__rateLimitStore = rateLimitStore
 
 // Requests without edge metadata share one bounded bucket.
 export function getClientFingerprint(headersLike: HeadersLike): string {

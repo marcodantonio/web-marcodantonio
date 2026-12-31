@@ -29,7 +29,7 @@ test('frontend code cannot issue database queries or read Worker secrets', () =>
     "import server from '../../worker/index'",
     "import { getUser } from '@/lib/user.server'",
     "export { token } from '@/features/email.server.ts'",
-    "import { type Settings, load } from '../../worker/lib/database'",
+    "import { type Settings, load } from '../../worker/lib/db'",
     "const late = import('../../worker/modules/auth/secret.service')",
   ]) {
     assert.ok(inspectSource(page, '<script>' + code + '</script>', 'server').length, code)
