@@ -216,6 +216,12 @@ test('the forms work on each address of the site', async () => {
   }
 })
 
+test.each(['/api/contact', '/api/personai', '/api/scores'])('%s refuses a write that names no origin', async (path) => {
+  const response = await answer(new Request('https://marcodantonio.it' + path, { method: 'POST' }), env)
+  expect(response?.status).toBe(403)
+  expect(await response?.json()).toMatchObject({ code: 'wrong_origin' })
+})
+
 test('the contact form sends a safe message, and says what went wrong', async () => {
   const send = (fields: Record<string, string>, headers = {}) =>
     call('/api/contact', { method: 'POST', body: form(fields), headers })

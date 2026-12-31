@@ -33,5 +33,8 @@ test('a list matches only a complete serialized origin', () => {
   const local = 'http://localhost:5173'
   expect(isAllowedOrigin(local, [url.origin, local])).toBe(true)
   expect(isAllowedOrigin(null, [url.origin])).toBe(false)
-  expect(isAllowedOrigin('https:account.example.test', ['https:account.example.test'])).toBe(false)
+
+  for (const entry of ['https:account.example.test', 'null', url.origin + '/']) {
+    expect(isAllowedOrigin(entry, [entry])).toBe(false)
+  }
 })
