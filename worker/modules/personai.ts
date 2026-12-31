@@ -7,7 +7,7 @@ import { locale, type Language } from '@/i18n/locales'
 import { projectTags, siteProfile, skillGroups, socialLinks } from '@/site'
 import { generatedCvText } from './cv-text'
 import { consumeRateLimit, getClientFingerprint } from '../lib/memory-rate-limit'
-import { getRequestOrigin, isTrustedOrigin } from '../lib/request-origin'
+import { matchesOrigin } from '../lib/csrf-origin'
 import { verifyTurnstile } from '../lib/turnstile'
 import { challengeFailure } from '../lib/turnstile-response'
 import { validateString } from '../lib/validate'
@@ -178,7 +178,7 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
   const { headers } = request
 
   try {
-    if (!isTrustedOrigin(getRequestOrigin(headers), headers.get('host'))) {
+    if (!matchesOrigin(request, new URL(request.url))) {
       return failure('wrong_origin', 403)
     }
 

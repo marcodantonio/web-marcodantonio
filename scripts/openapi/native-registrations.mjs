@@ -12,7 +12,7 @@ function fetchTarget(handler) {
 }
 
 /** Inspect the same fluent chain the Worker dispatches. Never evaluate project code. */
-export function registrations(expression, { resolvePath, guard }) {
+export function registrations(expression, { resolvePath, guards = [] }) {
   const calls = []
   let current = expression
   // The answers for a missing route and for a failure close the chain. They register no path.
@@ -43,7 +43,7 @@ export function registrations(expression, { resolvePath, guard }) {
   )
   const rows = new Map()
   const ordered = calls.reverse()
-  if (guard) {
+  for (const guard of guards) {
     const first = ordered.shift()
     assert.ok(
       first?.method === 'use' &&

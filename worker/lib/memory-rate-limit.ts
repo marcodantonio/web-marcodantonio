@@ -29,6 +29,13 @@ export function consumeRateLimit(
   options: { limit: number; windowMs: number }
 ): { allowed: boolean; retryAfterSeconds: number } {
   const now = Date.now()
+
+  for (const [name, { resetAt }] of rateLimitStore) {
+    if (resetAt <= now) {
+      rateLimitStore.delete(name)
+    }
+  }
+
   const bucket = rateLimitKey(key)
   const state = rateLimitStore.get(bucket)
 

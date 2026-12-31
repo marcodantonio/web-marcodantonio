@@ -69,7 +69,7 @@ test('the static index rejects duplicate, dynamic, missing and additional Worker
   }
   assert.throws(() =>
     readWorkerRoutes(
-      "function createRoutes(cache) { return new NativeRouter().use('*', siteGuard(cache))[method]('/api/x', send) }"
+      "function createRoutes(cache) { return new NativeRouter().use('*', refuseOtherSites()).use('*', siteGuard(cache))[method]('/api/x', send) }"
     )
   )
 })
@@ -127,7 +127,7 @@ test('rejects duplicate, foreign or missing documentation links and incorrect re
 test('checks the advertised method on its own Worker route, ignoring comments and unrelated handlers', () => {
   const source = `
     // '/cv/it': { POST: sendCv }
-    function createRoutes(cache) { return new NativeRouter().use('*', siteGuard(cache)).get('/cv/it', sendCv).post('/api/other', send) }
+    function createRoutes(cache) { return new NativeRouter().use('*', refuseOtherSites()).use('*', siteGuard(cache)).get('/cv/it', sendCv).post('/api/other', send) }
   `
   const endpoint = { method: 'GET', path: new URL('/cv/it', site).href, description: 'CV' }
   validateEndpoints([endpoint], site, source)

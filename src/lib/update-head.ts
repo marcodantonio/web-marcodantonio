@@ -1,5 +1,6 @@
 import type { Language } from '@/i18n'
-import { headOf, socialTags } from '@/lib/seo'
+import { factsJson, socialTags } from '@/lib/page-head'
+import { headOf } from '@/lib/seo'
 
 /** Refresh only the values managed by the site when the page or its language changes. */
 export function updateHead(path: string, language: Language) {
@@ -49,7 +50,7 @@ export function updateHead(path: string, language: Language) {
   if (page.facts) {
     const script = document.createElement('script')
     script.type = 'application/ld+json'
-    script.textContent = JSON.stringify(page.facts).replaceAll('<', '\\u003c')
+    script.textContent = factsJson(page.facts)
     head.appendChild(script)
   }
 }

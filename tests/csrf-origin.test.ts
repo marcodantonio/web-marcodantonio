@@ -1,34 +1,37 @@
 import { expect, test } from 'vitest'
-import { isAllowedOrigin, requestOrigin } from '../worker/lib/csrf-origin'
+import { isAllowedOrigin, isOtherSite, matchesOrigin } from '../worker/lib/csrf-origin'
 
-const site = 'https://account.example.test:8443'
+const url = new URL('https://account.example.test:8443/api/account')
+const ask = (headers: Record<string, string>) => new Request(url, { method: 'POST', headers })
 
-test('mutations requiring an explicit Origin never inherit the referring page', () => {
-  const headers = new Headers({ referer: site + '/settings' })
-  expect(requestOrigin(headers, 'origin-only')).toBeNull()
-  expect(requestOrigin(headers)).toBe(site)
-  headers.set('origin', site)
-  expect(isAllowedOrigin(requestOrigin(headers, 'origin-only'), [site])).toBe(true)
-  headers.append('origin', site)
-  expect(isAllowedOrigin(requestOrigin(headers), [site])).toBe(false)
-})
+test('only the exact origin of the address proves the same site', () => {
+  expect(matchesOrigin(ask({ Origin: url.origin }), url)).toBe(true)
+  expect(isOtherSite(ask({ Origin: url.origin }), url)).toBe(false)
 
-test('malformed or ambiguous referrers cannot be repaired into trusted origins', () => {
-  for (const referer of [
-    'https:account.example.test:8443',
-    'https://account.example.test:99999/page',
-    'https:///account.example.test:8443',
-    'https://@account.example.test:8443/',
-    site + '/page, https://other.example.test',
-    site + '\\other',
+  for (const origin of [
+    'null',
+    '',
+    url.origin + '/',
+    url.origin + '.other',
+    'http://account.example.test:8443',
+    'https://user@account.example.test:8443',
+    `${url.origin}, ${url.origin}`,
   ]) {
-    expect(requestOrigin(new Headers({ referer }))).toBeNull()
+    const request = ask({ Origin: origin, Referer: url.origin + '/account' })
+    expect(matchesOrigin(request, url)).toBe(false)
+    expect(isOtherSite(request, url)).toBe(true)
   }
 })
 
-test('an explicit opaque origin is never replaced by a trusted Referer', () => {
-  for (const origin of ['null', '', site + '/', 'http://account.example.test:8443', site + '.other']) {
-    const headers = new Headers({ origin, referer: site + '/account' })
-    expect(isAllowedOrigin(requestOrigin(headers), [site])).toBe(false)
-  }
+test('the referring page is no evidence, and a client without an origin is not another site', () => {
+  const request = ask({ Referer: url.origin + '/account' })
+  expect(matchesOrigin(request, url)).toBe(false)
+  expect(isOtherSite(request, url)).toBe(false)
+})
+
+test('a list matches only a complete serialized origin', () => {
+  const local = 'http://localhost:5173'
+  expect(isAllowedOrigin(local, [url.origin, local])).toBe(true)
+  expect(isAllowedOrigin(null, [url.origin])).toBe(false)
+  expect(isAllowedOrigin('https:account.example.test', ['https:account.example.test'])).toBe(false)
 })

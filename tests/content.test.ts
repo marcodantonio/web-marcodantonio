@@ -5,7 +5,8 @@ import { getTranslations } from '../src/i18n/index.ts'
 import { it, homeSeo as itSeo } from '../src/i18n/it.ts'
 import { projectTags, skillGroups } from '../src/site.ts'
 import { explorePath, homePath, missingPath, privacyPath } from '../src/lib/locale.ts'
-import { getExploreHead, getHomeHead, getMissingHead, getPrivacyHead, headOf, socialTags } from '../src/lib/seo.ts'
+import { getExploreHead, getHomeHead, getMissingHead, getPrivacyHead, headOf } from '../src/lib/seo.ts'
+import { socialTags } from '../src/lib/page-head.ts'
 
 const shape = (value: unknown): unknown =>
   value && typeof value === 'object'
@@ -67,7 +68,7 @@ test.each(['it', 'en'] as const)('the %s page heads and browser titles match the
   expect(headOf(explorePath(lang), lang)?.title).toBe(`${copy.explore.title} - Marco D'Antonio`)
   expect(getPrivacyHead(lang).description).toBe(copy.privacy.sub)
   expect(headOf(privacyPath(lang), lang)?.title).toBe(`${copy.privacy.title} - Marco D'Antonio`)
-  expect(getMissingHead(lang)).toEqual({ title: `${copy.missing.title} - Marco D'Antonio`, indexed: false })
+  expect(getMissingHead(lang)).toEqual({ title: `${copy.missing.title} - Marco D'Antonio` })
   expect(headOf(missingPath(lang), lang)).toEqual(getMissingHead(lang))
   expect(headOf('/unknown', lang)).toBeUndefined()
 })

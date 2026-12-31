@@ -39,7 +39,7 @@ export function readWorkerRoutes(source) {
   const [result, ...rest] = factories[0].body?.statements ?? []
   assert.ok(result && !rest.length && ts.isReturnStatement(result) && result.expression, 'Unexpected Worker routes')
   const routes = registrations(result.expression, {
-    guard: 'siteGuard(cache)',
+    guards: ['refuseOtherSites()', 'siteGuard(cache)'],
     resolvePath: (node) => routePath(node, file),
   })
   const entries = []

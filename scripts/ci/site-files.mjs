@@ -80,7 +80,6 @@ export const siteFiles = new Set([
   'worker/lib/request-origin.ts',
   'worker/lib/types/context.ts',
   'worker/middlewares.ts',
-  'worker/modules/visits.ts',
   // Tests of the pages, routes and policies above.
   'tests/api.test.ts',
   'tests/auth-return-path.test.ts',

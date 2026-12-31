@@ -8,9 +8,7 @@ import { socialLinks } from '@/site'
 import { clickPlace, clickTarget, visitPage, visitView } from '../src/lib/visit-labels.ts'
 import { visits } from '../worker/modules/visits.ts'
 
-const schema = ['0001_events', '0004_visit_events']
-  .map((name) => readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), 'utf8'))
-  .join('\n')
+const schema = readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8')
 const [, report, viewReport, clickReport] = readFileSync(
   new URL('../scripts/visits-report.sql', import.meta.url),
   'utf8'

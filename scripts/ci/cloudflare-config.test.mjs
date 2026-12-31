@@ -104,7 +104,7 @@ test('the release command, Node pin and package pins are checked together', () =
 
 test('runtime profiles keep query redaction and disable public previews and invocation logs', () => {
   for (const operationalLogs of [false, true]) {
-    const profile = { node: true, operationalLogs }
+    const profile = { operationalLogs }
     const value = workerDefaults(profile)
     assert.equal(matchesWorkerProfile(value, profile), true)
     assert.equal(matchesWorkerProfile({ ...value, previewUrls: true }, profile), false)
