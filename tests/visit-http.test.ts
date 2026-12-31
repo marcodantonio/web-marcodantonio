@@ -94,6 +94,15 @@ test.each([
   ])
 })
 
+test('withdrawal works without cookies, and a local address clears only its own names', async () => {
+  const local = new URL('http://localhost/api/visits')
+  const request = new Request(local, { method: 'DELETE', headers: { Origin: url.origin } })
+  const answer = await handlers.forget(request, {}, local)
+  expect(answer.status).toBe(204)
+  expect(forget).not.toHaveBeenCalled()
+  expect(answer.headers.getSetCookie().map((value) => value.split(';')[0])).toEqual(['visitor=', 'visit='])
+})
+
 test('a visit keeps an identifier of the previous release', async () => {
   const old = 'ab'.repeat(32)
   await send('POST', 'consent=yes; __Host-visitor=' + old)

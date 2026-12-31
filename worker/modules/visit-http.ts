@@ -21,10 +21,12 @@ const expiredOldCookies = ['visitor', 'visit'].flatMap((name) =>
 
 /** Two paths can each hold a cookie with the same name, so read every pair. */
 function visitorsOf(request: Request) {
-  const pairs = (request.headers.get('Cookie') ?? '').split(';').map((pair) => pair.trim().split('='))
+  const pairs = (request.headers.get('Cookie') ?? '').split(';').map((pair) => pair.trim())
 
   return new Set(
-    pairs.flatMap(([name = '', value = '']) => (oldNames.includes(name) && oldVisitor.test(value) ? [value] : []))
+    oldNames
+      .flatMap((name) => pairs.filter((pair) => pair.startsWith(name + '=')).map((pair) => pair.slice(name.length + 1)))
+      .filter((value) => oldVisitor.test(value))
   )
 }
 
