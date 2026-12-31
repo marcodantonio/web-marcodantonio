@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest'
-import { isAllowedOrigin, requestOrigin } from '../worker/lib/csrf-origin.ts'
 import { failure, json } from '../worker/lib/http-response.ts'
 import { rateLimitResponse } from '../worker/lib/rate-limit-decision.ts'
 
@@ -32,11 +31,3 @@ test.each([200, 405, 429, 503])('private replies remove shared cache metadata fo
     expect(response.headers.has(name), name).toBe(false)
   }
 })
-
-test.each(['null', '', 'https://site.test/path', 'https://site.test:444'])(
-  'an invalid or untrusted Origin never inherits the trusted Referer (%s)',
-  (origin) => {
-    const headers = new Headers({ Origin: origin, Referer: 'https://site.test/page' })
-    expect(isAllowedOrigin(requestOrigin(headers), ['https://site.test'])).toBe(false)
-  }
-)

@@ -10,9 +10,7 @@ import { visitLocale } from '../../src/lib/visit-labels.ts'
 import { buildVisitReport, renderVisitSql } from '../visits-report-core.mjs'
 import { dimensions } from '../visits-report-dimensions.mjs'
 
-const schema = ['0001_events', '0004_visit_events']
-  .map((name) => readFileSync(new URL(`../../migrations/${name}.sql`, import.meta.url), 'utf8'))
-  .join('\n')
+const schema = readFileSync(new URL('../../migrations/0001_init.sql', import.meta.url), 'utf8')
 const file = new URL('../visits-report.sql', import.meta.url)
 const sql = renderVisitSql(dimensions)
 

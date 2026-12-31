@@ -1,4 +1,5 @@
 import { preventStorage } from './cache-storage.ts'
+import { currentRequestId } from './request-id.ts'
 
 /** A year is the minimum for the preload list of browsers. The static header files hold the same two values. */
 export const transportPolicy = 'max-age=63072000; includeSubDomains; preload'
@@ -10,7 +11,7 @@ type SecurityPolicy = {
   privateReferrer?: boolean
 }
 
-/** Every answer names its request. A value from the client is never used. */
+/** Every answer names its request. */
 export const requestIdHeader = 'X-Request-Id'
 
 /** Set common response protections without replacing application-specific CSP or cookies. */
@@ -27,7 +28,7 @@ export function applyHttpSecurity(headers: Headers, policy: SecurityPolicy) {
   }
 
   if (!headers.has(requestIdHeader)) {
-    headers.set(requestIdHeader, crypto.randomUUID())
+    headers.set(requestIdHeader, currentRequestId() ?? crypto.randomUUID())
   }
 
   headers.set('X-Content-Type-Options', 'nosniff')
@@ -42,5 +43,3 @@ export function applyHttpSecurity(headers: Headers, policy: SecurityPolicy) {
     headers.set('Strict-Transport-Security', transportPolicy)
   }
 }
-
-export { isAllowedOrigin, requestOrigin } from './csrf-origin.ts'

@@ -26,7 +26,6 @@ export default defineConfig(
       'build',
       'coverage',
       'dist',
-      'docs/archive',
       'worker/lib/openapi-catalog.ts',
     ],
   },

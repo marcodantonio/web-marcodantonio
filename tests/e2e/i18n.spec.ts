@@ -91,7 +91,7 @@ test('switching languages updates privacy and 404 titles and preserves the 404 a
   expect(await missing.text()).toContain(en.missing.title)
   const address = missingPath('en') + '?example=1'
   await page.goto(address)
-  await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-site-ready', '')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await page.locator('header button[lang="it"]').press('Enter')
   await expect(page).toHaveTitle(it.missing.title + " - Marco D'Antonio")

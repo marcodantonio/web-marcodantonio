@@ -18,6 +18,7 @@ import { sendCv } from './modules/cv'
 import { askPersonAI } from './modules/personai'
 import { readScores, saveScore } from './modules/scores'
 import { visits } from './modules/visits'
+import { refuseOtherSites } from './lib/write-guard'
 
 export { Crowd } from './modules/crowd'
 
@@ -40,6 +41,7 @@ const staticPages = new WeakSet<Request>()
 
 function createRoutes(cache?: ReturnType<typeof cvCache>) {
   return new NativeRouter()
+    .use('*', refuseOtherSites())
     .use('*', siteGuard(cache))
     .get('/api/health', () => json(healthCheck()))
     .get('/api/health/ready', ({ env }) => readinessReply(env.DB))

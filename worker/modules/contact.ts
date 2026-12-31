@@ -7,7 +7,7 @@ import { bindingFailure, limitFailure } from '../lib/rate-limit-http'
 import { localInbox, prepareMailDelivery, type InboxEnv } from './mail-contract'
 import { contactSender, siteEmail } from '@/site-identity'
 import { consumeRateLimit, getClientFingerprint } from '../lib/memory-rate-limit'
-import { getRequestOrigin, isTrustedOrigin } from '../lib/request-origin'
+import { matchesOrigin } from '../lib/csrf-origin'
 import { verifyTurnstile } from '../lib/turnstile'
 import { challengeFailure } from '../lib/turnstile-response'
 import { contactFingerprint, contactValue, validContactEmail, validContactMessage } from '@/lib/contact-form'
@@ -77,7 +77,7 @@ async function deliverContact(env: Env & InboxEnv, url: URL, fields: z.infer<typ
 export async function sendContact(request: Request, env: Env): Promise<Response> {
   const { headers } = request
 
-  if (!isTrustedOrigin(getRequestOrigin(headers), headers.get('host'))) {
+  if (!matchesOrigin(request, new URL(request.url))) {
     return failure('wrong_origin', 403)
   }
 

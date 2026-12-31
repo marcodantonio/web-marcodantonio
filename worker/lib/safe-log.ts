@@ -1,3 +1,5 @@
+import { currentRequestId } from './request-id.ts'
+
 export type LogLevel = 'info' | 'warn' | 'error'
 
 const MAX_MESSAGE_LENGTH = 2000
@@ -45,8 +47,10 @@ export function diagnosticFields<T extends Record<string, unknown>>(context: T) 
 }
 
 export function structuredLog(level: LogLevel, message: string, fields: Record<string, unknown>, error?: unknown) {
+  const requestId = currentRequestId()
   applicationLog(level, message, (label) => [
     JSON.stringify({
+      ...(requestId && { requestId }),
       ...diagnosticFields(fields),
       ...(error === undefined ? {} : { error }),
       level,

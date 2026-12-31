@@ -5,10 +5,7 @@ import { env as local } from 'cloudflare:workers'
 import { expect, afterAll, beforeAll, beforeEach, onTestFinished, test, vi } from 'vitest'
 import { MOST, PACE } from '@/features/explore/lib/steps'
 import { siteProfile } from '@/site'
-import events from '../migrations/0001_events.sql?raw'
-import visitEvents from '../migrations/0004_visit_events.sql?raw'
-import delivery from '../migrations/0003_contact_delivery.sql?raw'
-import scores from '../migrations/0002_scores.sql?raw'
+import schema from '../migrations/0001_init.sql?raw'
 import reportSql from '../scripts/visits-report.sql?raw'
 import api, { answer, type Crowd } from '../worker/api'
 import worker from '../worker/index'
@@ -78,7 +75,7 @@ function form(fields: Record<string, string>) {
 }
 
 beforeAll(async () => {
-  for (const statement of `${events};${scores};${delivery};${visitEvents}`
+  for (const statement of schema
     .replace(/--.*$/gm, '')
     .split(';')
     .filter((part) => part.trim())) {
@@ -206,11 +203,23 @@ test('a HEAD request still gets the local CV redirect when the upstream is offli
 test('the forms work on each address of the site', async () => {
   for (const host of ['marcodantonio.it', 'www.marcodantonio.it', 'marcodantonio.com', 'www.marcodantonio.com']) {
     const body = form({ senderEmail: 'a@b.it', message: 'Hi' })
-    const response = await call('/api/contact', { method: 'POST', body, headers: { host, origin: `https://${host}` } })
+    const request = new Request(`https://${host}/api/contact`, {
+      method: 'POST',
+      body,
+      headers: { origin: `https://${host}`, 'cf-connecting-ip': `10.0.1.${++visitor}` },
+    })
+    sent = request
+    const response = (await answer(request, env))!
 
     expect(response.status, host).toBe(200)
     expect(await response.json(), host).toStrictEqual({})
   }
+})
+
+test.each(['/api/contact', '/api/personai', '/api/scores'])('%s refuses a write that names no origin', async (path) => {
+  const response = await answer(new Request('https://marcodantonio.it' + path, { method: 'POST' }), env)
+  expect(response?.status).toBe(403)
+  expect(await response?.json()).toMatchObject({ code: 'wrong_origin' })
 })
 
 test('the contact form sends a safe message, and says what went wrong', async () => {
@@ -798,17 +807,14 @@ test.each([
   expect(response.headers.getSetCookie()).toEqual([])
 })
 
-test.each([
-  ['/api/visits', 60],
-  ['/api/scores', 12],
-] as const)('invalid batches on %s still count towards the rate limit', async (path, limit) => {
+test('invalid scores still count towards the rate limit', async () => {
   const headers = { cookie: 'consent=yes', 'cf-connecting-ip': '192.0.2.44' }
 
-  for (let i = 0; i < limit; i++) {
-    expect((await post(path, {}, headers)).status).toBe(400)
+  for (let i = 0; i < 12; i++) {
+    expect((await post('/api/scores', {}, headers)).status).toBe(400)
   }
 
-  const response = await post(path, {}, headers)
+  const response = await post('/api/scores', {}, headers)
   expect(response.status).toBe(429)
   expect(Number(response.headers.get('retry-after'))).toBeGreaterThan(0)
   expect(await response.json()).toMatchObject({ code: 'rate_limited' })

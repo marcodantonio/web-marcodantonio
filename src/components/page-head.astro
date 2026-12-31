@@ -1,0 +1,20 @@
+---
+import { factsJson, robotsOf, socialTags, type PageHead } from '../lib/page-head'
+
+type Props = PageHead
+
+const { title, description, canonical, languages = {}, facts } = Astro.props
+---
+
+<title>{title}</title>
+{description && <meta name="description" content={description} />}
+<meta name="robots" content={robotsOf(Astro.props)} />
+{canonical && <link rel="canonical" href={canonical} />}
+{canonical && <link rel="sitemap" href="/sitemap.xml" />}
+{Object.entries(languages).map(([code, href]) => (
+  <link rel="alternate" hreflang={code} {href} />
+))}
+{socialTags(Astro.props).map((tag) => (
+  <meta {...tag} />
+))}
+{facts && <script is:inline type="application/ld+json" set:html={factsJson(facts)} />}

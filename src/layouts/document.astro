@@ -3,12 +3,14 @@ import SiteFonts from '../components/site-fonts.astro'
 import '@/styles/reset.css'
 import '@/styles/site.css'
 import type { Language } from '@/i18n'
-import { type PageHead, socialTags, themeColors } from '@/lib/seo'
+import PageHead from '@/components/page-head.astro'
+import type { PageHead as Head } from '@/lib/page-head'
+import { themeColors } from '@/lib/seo'
 import { SITE_URL, siteProfile } from '@/site'
 
-type Props = PageHead & { lang: Language }
+type Props = Head & { lang: Language }
 
-const { lang, title, description, canonical, languages = {}, indexed = true, facts } = Astro.props
+const { lang, ...head } = Astro.props
 ---
 
 <!doctype html>
@@ -24,28 +26,15 @@ const { lang, title, description, canonical, languages = {}, indexed = true, fac
       data-dark={themeColors[1]?.color}
     />
     <script is:inline src="/theme.js"></script>
-    <title>{title}</title>
-    {description && <meta name="description" content={description} />}
+    <PageHead {...head} />
     <meta name="application-name" content={siteProfile.name} />
     <link rel="author" href={SITE_URL} />
     <meta name="author" content={siteProfile.name} />
     <meta name="creator" content={siteProfile.name} />
-    <meta name="robots" content={indexed ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex'} />
-    {canonical && <link rel="canonical" href={canonical} />}
-    {canonical && <link rel="sitemap" href="/sitemap.xml" />}
-    {Object.entries(languages).map(([code, href]) => (
-      <link rel="alternate" hreflang={code} {href} />
-    ))}
-    {socialTags(Astro.props).map((tag) => (
-      <meta {...tag} />
-    ))}
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
-    {facts && (
-      <script is:inline type="application/ld+json" set:html={JSON.stringify(facts).replaceAll('<', '\\u003c')} />
-    )}
   </head>
   <body>
     <slot />

@@ -16,7 +16,7 @@ export function hasSiteBindings(worker) {
   const { env } = worker
 
   return (
-    matchesWorkerProfile(worker, { node: false, operationalLogs: false }) &&
+    matchesWorkerProfile(worker, { operationalLogs: false }) &&
     env.AI?.type === 'ai' &&
     !('CONTACT_FROM_EMAIL' in env) &&
     !('RESEND_API_KEY' in env) &&

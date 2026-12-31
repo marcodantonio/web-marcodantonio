@@ -21,7 +21,7 @@ test.each(submissions)('contact quotas and replay after a $scenario submission',
   const sql = new DatabaseSync(':memory:')
 
   try {
-    sql.exec(readFileSync('migrations/0003_contact_delivery.sql', 'utf8'))
+    sql.exec(readFileSync('migrations/0001_init.sql', 'utf8'))
     const visits = {
       prepare(query: string) {
         const statement = sql.prepare(query)

@@ -1,37 +1,11 @@
-function parseHttpUrl(value: string) {
-  // The URL constructor repairs missing slashes and backslashes. Reject ambiguous browser evidence first.
-  if (!/^https?:\/\/[^/?#@\s\\]+(?:[/?#]|$)/iu.test(value) || /[\s\\]/u.test(value)) {
-    return null
-  }
-
-  try {
-    return new URL(value)
-  } catch {
-    return null
-  }
-}
-
-/** Only an absent Origin can fall back to Referer. Keep an invalid Origin distinct from absence. */
-export function requestOrigin(
-  headers: Pick<Headers, 'get'>,
-  policy: 'origin-only' | 'origin-or-referer' = 'origin-or-referer'
-): string | null {
-  const origin = headers.get('origin')
-
-  if (origin !== null) {
-    return origin || 'null'
-  }
-
-  if (policy === 'origin-only') {
-    return null
-  }
-
-  const referer = headers.get('referer')
-
-  return referer ? (parseHttpUrl(referer)?.origin ?? null) : null
-}
-
 /** Compare serialized browser origins exactly, including scheme and non-default ports. */
 export function isAllowedOrigin(origin: string | null, allowed: readonly string[]): boolean {
-  return origin !== null && allowed.includes(origin) && parseHttpUrl(origin)?.origin === origin
+  return origin !== null && allowed.includes(origin) && URL.parse(origin)?.origin === origin
 }
+
+/** A browser names its site in each write. Nothing else is evidence of the origin. */
+export const matchesOrigin = (request: Request, url: URL) =>
+  isAllowedOrigin(request.headers.get('Origin'), [url.origin])
+
+/** A client that is not a browser sends no origin, so only a browser can be another site. */
+export const isOtherSite = (request: Request, url: URL) => request.headers.has('Origin') && !matchesOrigin(request, url)

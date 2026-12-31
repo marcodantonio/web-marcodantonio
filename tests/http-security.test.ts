@@ -1,42 +1,5 @@
 import { expect, test } from 'vitest'
-import { applyHttpSecurity, isAllowedOrigin, requestOrigin } from '../worker/lib/http-security'
-
-const site = 'https://site.test'
-
-test('only an absent Origin permits a referring page as evidence', () => {
-  const headers = new Headers({ referer: site + '/page?q=1' })
-  expect(requestOrigin(headers)).toBe(site)
-
-  for (const origin of ['null', '', 'https://other.test']) {
-    headers.set('origin', origin)
-    expect(isAllowedOrigin(requestOrigin(headers), [site])).toBe(false)
-  }
-
-  expect(requestOrigin(new Headers())).toBeNull()
-
-  for (const referer of [
-    'invalid',
-    'blob:https://site.test/id',
-    'https://user@site.test/',
-    'https://:pass@site.test/',
-  ]) {
-    expect(requestOrigin(new Headers({ referer }))).toBeNull()
-  }
-})
-
-test('only exact serialized HTTP origins match the configured list', () => {
-  expect(isAllowedOrigin(site, [site])).toBe(true)
-  expect(isAllowedOrigin('http://localhost:5173', [site, 'http://localhost:5173'])).toBe(true)
-  expect(isAllowedOrigin(null, [site])).toBe(false)
-
-  for (const origin of ['http://site.test', site + ':9000', site + '.other.test']) {
-    expect(isAllowedOrigin(origin, [site])).toBe(false)
-  }
-
-  for (const origin of ['', 'null', 'ftp://site.test', site + '/', site + ', ' + site, 'https://user@site.test']) {
-    expect(isAllowedOrigin(origin, [origin])).toBe(false)
-  }
-})
+import { applyHttpSecurity } from '../worker/lib/http-security'
 
 test('security headers preserve application policy, cookies and response metadata', () => {
   const headers = new Headers({

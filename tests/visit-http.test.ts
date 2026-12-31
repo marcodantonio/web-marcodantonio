@@ -6,10 +6,7 @@ const visitor = crypto.randomUUID()
 const visit = crypto.randomUUID()
 const save = vi.fn(async () => undefined)
 const forget = vi.fn(async () => undefined)
-const limit = vi.fn<(request: Request) => Response | undefined>()
 const handlers = visitHandlers<object, object>({
-  allowsOrigin: (request) => request.headers.get('Origin') === url.origin,
-  limit,
   parse: (body) => (body['ok'] ? body : undefined),
   save,
   forget,
@@ -46,12 +43,6 @@ test('a browser without cookies has not agreed', async () => {
   expect(save).not.toHaveBeenCalled()
 })
 
-test('the limit of the site answers before consent and storage', async () => {
-  limit.mockReturnValueOnce(new Response(null, { status: 429 }))
-  expect((await send('POST')).status).toBe(429)
-  expect(save).not.toHaveBeenCalled()
-})
-
 test('a visit without its visitor starts again, and a known pair stays', async () => {
   const created = expect.stringMatching(/^[\da-f-]{36}$/u)
   await send('POST', 'consent=yes; __Host-visit=' + visit)
@@ -73,45 +64,24 @@ test.each([
   expect(save).not.toHaveBeenCalled()
 })
 
-test.each([
-  ['a name without prefix', `visitor=${visitor}`, [visitor]],
-  ['a hexadecimal value', '__Host-visitor=' + 'ab'.repeat(32), ['ab'.repeat(32)]],
-  ['a base64url value', '__Host-visitor=' + 'A'.repeat(43), ['A'.repeat(43)]],
-  ['an old and a new cookie', `visitor=${visitor}; __Host-visitor=${visit}`, [visitor, visit]],
-  ['an unknown value', 'visitor=%27; __Host-visitor=x', []],
-])('withdrawal erases the visits of the previous release: %s', async (_name, cookie, erased) => {
-  const answer = await send('DELETE', cookie)
+test('withdrawal erases the visits of this browser and ignores a foreign value', async () => {
+  const answer = await send('DELETE', '__Host-visitor=' + visitor)
   expect(answer.status).toBe(204)
-  expect(forget.mock.calls).toEqual(erased.map((value) => [{}, value]))
+  expect(forget.mock.calls).toEqual([[{}, visitor]])
   const cleared = answer.headers.getSetCookie().map((value) => value.split('; ').slice(0, 3).join('; '))
-  expect(cleared.toSorted()).toEqual([
-    '__Host-visit=; Path=/; Max-Age=0',
-    '__Host-visitor=; Path=/; Max-Age=0',
-    'visit=; Path=/; Max-Age=0',
-    'visit=; Path=/api/visits; Max-Age=0',
-    'visitor=; Path=/; Max-Age=0',
-    'visitor=; Path=/api/visits; Max-Age=0',
-  ])
+  expect(cleared).toEqual(['__Host-visitor=; Path=/; Max-Age=0', '__Host-visit=; Path=/; Max-Age=0'])
+  forget.mockClear()
+  expect((await send('DELETE', '__Host-visitor=' + 'ab'.repeat(32))).status).toBe(204)
+  expect(forget).not.toHaveBeenCalled()
 })
 
 test('withdrawal works without cookies, and a local address clears only its own names', async () => {
   const local = new URL('http://localhost/api/visits')
-  const request = new Request(local, { method: 'DELETE', headers: { Origin: url.origin } })
+  const request = new Request(local, { method: 'DELETE', headers: { Origin: local.origin } })
   const answer = await handlers.forget(request, {}, local)
   expect(answer.status).toBe(204)
   expect(forget).not.toHaveBeenCalled()
   expect(answer.headers.getSetCookie().map((value) => value.split(';')[0])).toEqual(['visitor=', 'visit='])
-})
-
-test('a visit keeps an identifier of the previous release', async () => {
-  const old = 'ab'.repeat(32)
-  await send('POST', 'consent=yes; __Host-visitor=' + old)
-  expect(save).toHaveBeenLastCalledWith(
-    {},
-    { ok: true },
-    expect.objectContaining({ visitor: old }),
-    expect.any(Headers)
-  )
 })
 
 test('keeps both cookies when storage fails', async () => {
