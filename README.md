@@ -1,6 +1,6 @@
 # web-marcodantonio
 
-One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and color through the page. Built with Astro, TypeScript, Three.js, GSAP, Lenis and Cloudflare Workers AI.
+One-page portfolio of Marco D'Antonio. One 3D body of blocks changes shape and color through the page. Built with Astro, TypeScript, Three.js and Cloudflare Workers AI.
 
 ## What is in this repo
 
@@ -23,7 +23,7 @@ the canvas, chat transcript and form controls in place.
 The entry point is [site.ts](src/layouts/site.ts). Each scene has an
 AbortController for its handlers. Leaving a scene releases its 3D engine,
 observers and form widgets. The page keeps the consent tracker and transition
-canvas. Lenis runs on the GSAP ticker only when motion is enabled.
+canvas. The browser owns the scroll.
 
 ## Folders
 
@@ -208,7 +208,7 @@ A rollback does not undo migrations.
 - [docs/CODEBASE.md](./docs/CODEBASE.md) - Architecture & file map.
 - [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) - Design tokens & reusable patterns.
 - [docs/COMPONENTS.md](./docs/COMPONENTS.md) - Component catalog & usage.
-- [docs/ANIMATION-GUIDE.md](./docs/ANIMATION-GUIDE.md) - Motion patterns, GSAP/ScrollTrigger, Lenis.
+- [docs/ANIMATION-GUIDE.md](./docs/ANIMATION-GUIDE.md) - Motion patterns and limits.
 - [docs/I18N-GUIDE.md](./docs/I18N-GUIDE.md) - Internationalization setup.
 - [docs/PERSONAI.md](./docs/PERSONAI.md) - personAI backend & knowledge base.
 - [docs/OPTIMIZATION.md](./docs/OPTIMIZATION.md) - Performance & bundle tips.

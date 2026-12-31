@@ -18,7 +18,7 @@ const { ask, contact } = getTranslations(Astro.props.lang)
     <p data-part="copy" data-size="large">
       {ask.sub}
     </p>
-    <div data-part="log" role="log" aria-live="polite" data-lenis-prevent></div>
+    <div data-part="log" role="log" aria-live="polite" data-own-scroll></div>
     <ul data-part="prompts">
       {ask.chips.map((chip) => (
         <li>

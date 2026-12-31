@@ -38,7 +38,7 @@ A chapter is a `section` with `data-chapter`. Its text sits in `data-part="sheet
 - Place cards in place-card.astro receive focus after a quick trip or an explicit request. Walking by a place only shows its name. The HUD in hud.ts updates race and dance progress.
 - Native dialogs in dialogs.ts show photographs, results and mission summaries. scores.ts owns leaderboard requests.
 - The missing page uses the shared stage with the fixed word 404. The shell includes a recovery view with a reload action.
-- src/layouts/site.ts loads src/lib/scroll-engine.ts on idle when motion is enabled.
+- src/layouts/site.ts binds src/lib/chapter-links.ts, which moves between the chapters.
 - `guard.ts` loads the Turnstile script through `src/lib/turnstile.ts` on focus or submission. Each form has its own widget and requests a fresh token for each submission.
 - `webmcp-tools.ts` registers tools on `/` and `/en` only. `src/lib/model-context.ts` tries `document.modelContext` first, then `navigator.modelContext`. Leaving the home page releases the registrations.
 

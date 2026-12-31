@@ -9,7 +9,7 @@ import { localDestination, writeHistory } from '@/lib/browser-navigation'
 import { homePath, missingPath, isExplore } from '@/lib/locale'
 import { bindLanguage } from './language'
 import { updateHead } from '@/lib/update-head'
-import { REDUCED_MOTION } from '@/lib/motion'
+import { bindChapterLinks } from '@/lib/chapter-links'
 import { bindPalette } from './palette'
 
 /** Astro supplies inert, same-document scene templates. Never parse markup from a request. */
@@ -160,25 +160,9 @@ export function startSite() {
     recover()
   }
 
+  bindChapterLinks()
+
   function idle() {
-    const motion = matchMedia(REDUCED_MOTION)
-    let stop: (() => void) | undefined
-    async function sync() {
-      if (motion.matches) {
-        stop?.()
-        stop = undefined
-        return
-      }
-
-      const { startSmoothScroll } = await import('@/lib/scroll-engine')
-
-      if (!motion.matches) {
-        stop ??= startSmoothScroll()
-      }
-    }
-
-    motion.addEventListener('change', () => void sync())
-    void sync()
     void import('@/components/webmcp-tools').then((module) => {
       tools = module
       stopTools = tools.bindTools(lang, path)

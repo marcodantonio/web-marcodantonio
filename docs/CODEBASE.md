@@ -30,9 +30,8 @@ The release scripts validate the production target before deployment.
 - TypeScript modules and native browser APIs
 - Astro selects the initial language in HTML. The browser loads that i18next catalog first and prepares the other one when the user requests it.
 - Three.js draws one instanced body of blocks behind the page. `astro.config.ts` splits the Three.js core from the WebGL renderer.
-- GSAP 3 with ScrollTrigger (type driven by scroll)
+- Web Animations API and CSS (type driven by scroll)
 - Web Animations API and CSS transitions for interface changes.
-- Lenis runs on the GSAP ticker when reduced motion is off.
 - Astro Fonts uses local Anybody and Instrument Sans files with licenses in `src/assets/fonts`.
 - Local SVGs derive from Lucide 1.96.0. See the ISC and MIT notices in `public/lucide-LICENSE.txt`.
 - Git reads native hooks from `.githooks`. Run `npm run prepare` after installing with scripts disabled. Custom hook paths are preserved.
@@ -92,7 +91,7 @@ Server:
 Client helpers in `src/lib/`:
 
 - `feedback.ts` pairs each localized message with its severity. `toast-feedback.ts` sends it to `src/components/ui/toast-host.ts`. The native live region announces the message once and keeps the dismiss button separate.
-- `gsap.ts`: the only place that imports GSAP. `scroll-signal.ts`: the shared scroll listener. `motion.ts` checks reduced motion. `flip.ts` animates changes in position.
+- `every-frame.ts`: the shared frame loop. `chapter-links.ts`: links between chapters. `scroll-signal.ts`: the shared scroll listener. `motion.ts` checks reduced motion. `flip.ts` animates changes in position.
 - `theme.ts`: the script that sets the theme before the first paint. `locale.ts`: the choice of the first language.
 - `seo.ts`: head, `hreflang` and structured data of each page.
 - The browser and Worker share `consent-policy.ts`. `consent-state.ts` watches the choice across tabs. `track.ts` names events and `visit-tracking.ts` batches them. Both sides use `visit-source.ts` and `visit-click.ts` in `worker/modules/` to filter events. See [Visit statistics](./STATISTICS.md).

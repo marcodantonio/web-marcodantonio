@@ -60,8 +60,7 @@ export function watchPull({ ready, onPull, onRelease, onTear }: PullOptions) {
 
       lastWheel = now
       hand = event.clientX
-      const free =
-        !(event.target as Element).closest?.('[data-lenis-prevent], dialog, textarea:focus') && !event.ctrlKey
+      const free = !(event.target as Element).closest?.('[data-own-scroll], dialog, textarea:focus') && !event.ctrlKey
 
       if (!ready() || !free || !(pulls || (fresh && event.deltaY > 0 && atBottom()))) {
         return

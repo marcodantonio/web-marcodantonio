@@ -1,5 +1,4 @@
-import { gsap } from '@/lib/gsap'
-import { isFinePointer, prefersReducedMotion } from '@/lib/motion'
+import { isFinePointer } from '@/lib/motion'
 import { subscribeScroll } from '@/lib/scroll-signal'
 import type { Copy } from '@/i18n'
 
@@ -13,7 +12,6 @@ export function bindDetector(box: HTMLElement, copy: () => Copy) {
     return
   }
 
-  const seconds = () => (prefersReducedMotion() ? 0 : 0.42)
   let current: Element | null = null
 
   const lock = (target: Element) => {
@@ -28,21 +26,15 @@ export function bindDetector(box: HTMLElement, copy: () => Copy) {
 
     label.textContent = `${copy().detector[kind]} ${Math.round(rect.width)} × ${Math.round(rect.height)}`
     box.dataset.edge = rect.top < 40 ? 'below' : 'above'
-    gsap.to(box, {
-      x: rect.left - 7,
-      y: rect.top - 7,
-      width: rect.width + 14,
-      height: rect.height + 14,
-      opacity: 1,
-      duration: seconds(),
-      ease: 'expo.out',
-      overwrite: true,
-    })
+    box.style.transform = `translate(${rect.left - 7}px, ${rect.top - 7}px)`
+    box.style.width = `${rect.width + 14}px`
+    box.style.height = `${rect.height + 14}px`
+    box.dataset.on = ''
   }
 
   const release = () => {
     current = null
-    gsap.to(box, { opacity: 0, duration: seconds() / 2, overwrite: 'auto' })
+    delete box.dataset.on
   }
 
   const onOver = (event: PointerEvent) => {
@@ -73,6 +65,6 @@ export function bindDetector(box: HTMLElement, copy: () => Copy) {
     document.removeEventListener('pointerover', onOver)
     document.documentElement.removeEventListener('pointerleave', release)
     unsubscribe()
-    gsap.killTweensOf(box)
+    delete box.dataset.on
   }
 }
