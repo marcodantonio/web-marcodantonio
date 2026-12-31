@@ -659,6 +659,8 @@ export function checkWebFiles(projects) {
     'scripts/visits-report-chapters.mjs',
     'scripts/visits-report-pages.mjs',
     'worker/lib/document-csp.ts',
+    'config/font-csp.ts',
+    'scripts/ci/font-csp.test.mjs',
     'worker/lib/execution-context.ts',
     'worker/lib/audit-metadata.ts',
     'tests/audit-metadata.test.ts',
