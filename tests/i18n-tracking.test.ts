@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { getTranslations, type Copy } from '../src/i18n'
+import { getTranslations } from '../src/i18n'
+import type { Copy } from '../src/i18n/resources'
 import { places } from '../src/lib/visit-labels'
 import { stableName } from '../src/lib/visit-batch'
 

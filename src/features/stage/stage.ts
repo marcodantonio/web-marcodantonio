@@ -7,7 +7,7 @@ import { stageProgress } from '@/features/stage/lib/progress'
 import { COIN_EVENT, GOLD, stageSignal } from '@/features/stage/lib/signal'
 import { documentTheme, type ExplicitTheme as Theme } from '@/lib/theme-preference'
 import { REDUCED_MOTION } from '@/lib/motion'
-import type { Copy } from '@/i18n'
+import type { Copy } from '@/i18n/resources'
 import { bindTracker } from './tracker'
 import { bindDetector } from './detector'
 

@@ -1,4 +1,5 @@
-import type { Copy, Lang } from '@/i18n'
+import type { Language } from '@/i18n'
+import type { Copy } from '@/i18n/resources'
 import { homePath } from '@/lib/locale'
 import { type Game, timeOf } from './lib/scores'
 import { MISSIONS, type MissionId } from './lib/missions'
@@ -90,7 +91,7 @@ export function showResult(
 }
 
 /** Link the completed mission back to its project. */
-export function showMission(main: HTMLElement, t: Copy, lang: Lang, id: MissionId, signal: AbortSignal) {
+export function showMission(main: HTMLElement, t: Copy, lang: Language, id: MissionId, signal: AbortSignal) {
   const project = t.projects.items[MISSIONS.indexOf(id)]
   const modal = dialog(main, t.explore.missions.end, signal)
   const heading = document.createElement('h3')

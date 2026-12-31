@@ -4,7 +4,7 @@ import { bindDescent } from '@/features/descent/descent'
 import { bindStage } from '@/features/stage/stage'
 import { bindHome } from '@/features/home/home'
 import { bindExplore } from '@/features/explore/explore'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import { localDestination, writeHistory } from '@/lib/browser-navigation'
 import { homePath, missingPath, isExplore } from '@/lib/locale'
 import { bindLanguage } from './language'
@@ -16,7 +16,7 @@ import { bindPalette } from './palette'
 export function startSite() {
   const root = document.documentElement
   const scene = document.querySelector<HTMLElement>('[data-scene]')!
-  let lang: Lang = root.lang === 'en' ? 'en' : 'it'
+  let lang: Language = root.lang === 'en' ? 'en' : 'it'
   const language = () => lang
   const copy = () => getTranslations(lang)
   let page = scene.dataset.scene!
@@ -25,7 +25,7 @@ export function startSite() {
 
   const original = scene.cloneNode(true) as HTMLElement
   const initial = lang
-  function snapshot(target: string, next: Lang) {
+  function snapshot(target: string, next: Language) {
     if (target === original.dataset.scene && next === initial) {
       return original.cloneNode(true) as HTMLElement
     }

@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { httpFailure } from '../worker/lib/http-adapters'
 import { failure, json, respondError, secureResponse } from '../worker/lib/http-response'
-import { render, sitemapHeaders } from './http.fixture'
+import { sitemapHeaders } from './catalog.fixture'
+import { render } from './http.fixture'
 
 it.each(['GET', 'HEAD'])('preserves the same failure metadata through Worker and Astro for %s', async (method) => {
   const request = new Request('https://example.test/api/items', { method })

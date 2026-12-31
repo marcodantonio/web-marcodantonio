@@ -2,10 +2,10 @@
 import Home from '@/features/home/home.astro'
 import Explore from '@/features/explore/explore.astro'
 import MissingContent from '@/features/errors/missing-content.astro'
-import type { Lang } from '@/i18n'
+import type { Language } from '@/i18n'
 interface Props {
   page: 'home' | 'explore' | 'missing'
-  lang: Lang
+  lang: Language
 }
 const { lang, page } = Astro.props
 ---

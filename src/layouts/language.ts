@@ -1,4 +1,4 @@
-import { getTranslations, loadLanguage, locale, type Lang } from '@/i18n'
+import { getTranslations, loadLanguage, locale, type Language } from '@/i18n'
 import { rememberLanguage } from '@/i18n/preference'
 import { switchedPath } from '@/lib/locale'
 import { writeHistory } from '@/lib/browser-navigation'
@@ -6,13 +6,17 @@ import { decodeChange } from '@/lib/decode'
 import { updateHead } from '@/lib/update-head'
 
 /** Invalidate pending catalog loads on scene changes and keep unknown addresses unchanged. */
-export function bindLanguage(language: () => Lang, address: () => string, commit: (next: Lang, path: string) => void) {
+export function bindLanguage(
+  language: () => Language,
+  address: () => string,
+  commit: (next: Language, path: string) => void
+) {
   let pending = 0
   const links = Array.from(
     document.querySelectorAll<HTMLTemplateElement>('template[data-language-link]'),
     ({ dataset }) => ({ it: dataset.it ?? '', en: dataset.en ?? '' })
   )
-  async function change(next: Lang) {
+  async function change(next: Language) {
     const request = ++pending
     const lang = language()
     const path = address()

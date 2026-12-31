@@ -8,12 +8,12 @@ import Moments from '@/features/home/moments.astro'
 import ProjectList from '@/features/home/project-list.astro'
 import SkillList from '@/features/home/skill-list.astro'
 import SocialLinks from '@/features/home/social-links.astro'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import { TEXT_SIDE } from '@/features/stage/lib/palette'
 import ElasticTitle from '@/features/stage/elastic-title.astro'
 import Forms from './forms.astro'
 interface Props {
-  lang: Lang
+  lang: Language
 }
 const { lang } = Astro.props
 const t = getTranslations(lang)

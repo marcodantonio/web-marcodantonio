@@ -1,8 +1,8 @@
-import type { Lang } from '@/i18n'
+import type { Language } from '@/i18n'
 import { getCvDownloadFilename, getCvSourceUrl } from '@/lib/cv'
 
 /** The newest CV, from the repository that builds it. */
-export async function sendCv(lang: Lang): Promise<Response> {
+export async function sendCv(lang: Language): Promise<Response> {
   const upstream = await fetch(getCvSourceUrl(lang), { cache: 'no-store' }).catch(() => null)
 
   // The copy on this site is older, but it is better than an error.

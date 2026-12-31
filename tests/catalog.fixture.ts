@@ -6,3 +6,6 @@ export const expected = { it: 'Invia messaggio', en: 'Send message' }
 export const sampleKey = 'contact.send'
 /** Read the same label from typed translations. */
 export const readSample = (copy: Translations) => copy.contact.send
+
+/** Cache headers required on the public sitemap. */
+export const sitemapHeaders = {}

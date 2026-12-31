@@ -1,6 +1,6 @@
 import { isFinePointer } from '@/lib/motion'
 import { subscribeScroll } from '@/lib/scroll-signal'
-import type { Copy } from '@/i18n'
+import type { Copy } from '@/i18n/resources'
 
 const TARGETS = 'a, button, input, textarea, [data-skill]'
 

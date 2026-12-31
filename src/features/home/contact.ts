@@ -1,7 +1,7 @@
 import { contactFingerprint, contactValue, validContactEmail, validContactMessage } from '@/lib/contact-form'
 import { decodeHttpError } from '@/lib/http-client'
 import { notify } from '@/lib/toast-feedback'
-import type { Copy, ErrorCode } from '@/i18n'
+import type { Copy, ErrorCode } from '@/i18n/resources'
 import { bindGuard } from '@/components/guard'
 import { pendingButtons } from '@/components/ui/native-button'
 import { spellWord } from '@/features/stage/lib/signal'

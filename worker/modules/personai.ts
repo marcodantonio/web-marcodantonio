@@ -3,7 +3,7 @@ import { failure, json } from '../lib/http-response'
 import { limitFailure } from '../lib/rate-limit-http'
 import { readJsonObject } from '../lib/bounded-input'
 import { en } from '@/i18n/en'
-import { isLang, type Lang } from '@/i18n/locales'
+import { locale, type Language } from '@/i18n/locales'
 import type { ErrorCode } from '@/i18n/resources'
 import { projectTags, siteProfile, skillGroups, socialLinks } from '@/site'
 import { generatedCvText } from './cv-text'
@@ -66,14 +66,14 @@ const knowledgeDocuments: KnowledgeDocument[] = [
 /** Everything the assistant knows. It is small enough to send whole. */
 const context = knowledgeDocuments.map((document) => `## ${document.title}\n${document.content}`).join('\n\n')
 
-const LANG_LABEL: Record<Lang, string> = {
+const LANG_LABEL: Record<Language, string> = {
   it: 'Italian',
   en: 'English',
 }
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 
-function buildMessages(question: string, lang: Lang): ChatMessage[] {
+function buildMessages(question: string, lang: Language): ChatMessage[] {
   const language = LANG_LABEL[lang]
 
   const system = [
@@ -132,7 +132,7 @@ function parseStructuredResponse(raw: string): string {
   return text
 }
 
-async function answerQuestion(question: string, lang: Lang, AI: Env['AI']): Promise<PersonAIAnswer> {
+async function answerQuestion(question: string, lang: Language, AI: Env['AI']): Promise<PersonAIAnswer> {
   const model = DEFAULT_WORKERS_AI_MODEL
   const messages = buildMessages(question, lang)
 
@@ -212,7 +212,7 @@ export async function askPersonAI(request: Request, env: Env): Promise<Response>
       return refuse('invalid', 400)
     }
 
-    const result = await answerQuestion(question, isLang(lang) ? lang : 'it', env.AI)
+    const result = await answerQuestion(question, locale.isLocale(lang) ? lang : 'it', env.AI)
 
     return result.answer ? json(result) : refuse('failed', 500)
   } catch {

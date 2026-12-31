@@ -1,5 +1,5 @@
 ---
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import { TEXT_SIDE } from '@/features/stage/lib/palette'
 import ElasticTitle from '@/features/stage/elastic-title.astro'
 import Icon from '@/components/ui/icon.astro'
@@ -7,7 +7,7 @@ import { nativeField } from '@/components/ui/native-field'
 import { nativeButton } from '@/components/ui/native-button'
 import { contactEmailLimit, contactMessageLimit } from '@/lib/contact-form'
 interface Props {
-  lang: Lang
+  lang: Language
 }
 const { ask, contact } = getTranslations(Astro.props.lang)
 ---

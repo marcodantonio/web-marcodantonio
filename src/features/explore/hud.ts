@@ -1,4 +1,4 @@
-import type { Copy } from '@/i18n'
+import type { Copy } from '@/i18n/resources'
 import type { Hud } from './lib/engine'
 import { timeOf } from './lib/scores'
 

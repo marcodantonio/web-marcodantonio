@@ -1,5 +1,5 @@
 import { itLabels as labels } from './control-labels.ts'
-import type { Copy } from './index.ts'
+import type { Copy } from './resources.ts'
 
 /** Italian description and alternative text for the home page preview. */
 export const homeSeo = {
@@ -10,6 +10,7 @@ export const homeSeo = {
 
 /** Italian page copy in the same order as the English catalog. */
 export const it: Copy = {
+  seo: homeSeo,
   nav: labels.nav,
   hero: {
     roles: ['Software Developer', 'AI e computer vision', 'infrastrutture', 'prototipi di prodotto'],

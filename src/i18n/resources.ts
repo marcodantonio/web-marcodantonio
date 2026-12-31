@@ -4,12 +4,14 @@ import type { Action } from '../features/explore/lib/engine.ts'
 import type { MissionId } from '../features/explore/lib/missions.ts'
 import type { Game } from '../features/explore/lib/scores.ts'
 import type { PlaceId } from '../features/explore/lib/world.ts'
-import type { Lang } from './locales.ts'
+import type { Language } from './locales.ts'
 
 /** What can go wrong. The server sends the code, and the page shows the text of its language. */
 export type ErrorCode = 'security' | 'limit' | 'invalid' | 'failed' | 'offline' | 'uncertain'
 
 export type Copy = {
+  /** Text for the home page head, social preview and structured data. */
+  seo: typeof import('./it.ts').homeSeo
   nav: { about: string; skills: string; projects: string; experience: string; ask: string; contact: string }
   hero: {
     roles: string[]
@@ -116,20 +118,13 @@ export type Copy = {
   privacy: { title: string; sub: string; link: string; parts: Array<{ title: string; lines: string[] }> }
 }
 
-type PageCatalog = { translation: Copy; seo: typeof import('./it.ts').homeSeo }
-
 export type { Copy as Translations }
 
-/** A single import provides both the page text and its matching head metadata. */
-export const resources: Record<Lang, () => Promise<PageCatalog>> = {
-  async it() {
-    const { it, homeSeo } = await import('./it.ts')
-
-    return { translation: it, seo: homeSeo }
-  },
-  async en() {
-    const { en, homeSeo } = await import('./en.ts')
-
-    return { translation: en, seo: homeSeo }
-  },
+/** Import only the dictionary of the requested language. */
+export const resources: Record<Language, () => Promise<{ translation: Copy }>> = {
+  it: async () => ({ translation: (await import('./it.ts')).it }),
+  en: async () => ({ translation: (await import('./en.ts')).en }),
 }
+
+/** No value of this site is expanded in the published copy. */
+export const defaults = undefined

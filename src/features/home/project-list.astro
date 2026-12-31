@@ -1,11 +1,11 @@
 ---
 import { ranking } from '@/features/home/taste-ranking'
 import { TEXT_SIDE } from '@/features/stage/lib/palette'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import { projectTags } from '@/site'
 
 interface Props {
-  lang: Lang
+  lang: Language
 }
 
 const { projects, taste } = getTranslations(Astro.props.lang)

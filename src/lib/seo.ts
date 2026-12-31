@@ -1,5 +1,5 @@
 import { localizedUrls } from './locale-urls'
-import { getTranslations, getHomeSeo, locale as languages, type Lang } from '@/i18n'
+import { getTranslations, locale as languages, type Language } from '@/i18n'
 import { SITE_URL, absoluteUrl, siteProfile, skillGroups, socialLinks } from '@/site'
 import { explorePath, homePath, isExplore, missingPath, privacyPath } from '@/lib/locale'
 import { PALETTES } from '@/features/stage/lib/palette'
@@ -23,12 +23,12 @@ export type PageHead = {
   facts?: object
 }
 
-const LOCALES: Record<Lang, { locale: string; image: string }> = {
+const LOCALES: Record<Language, { locale: string; image: string }> = {
   it: { locale: 'it_IT', image: '/share-it.jpg' },
   en: { locale: 'en_US', image: '/share-en.jpg' },
 }
 
-function alternatesOf(pathOf: (lang: Lang) => string) {
+function alternatesOf(pathOf: (lang: Language) => string) {
   return localizedUrls(languages, new URL(SITE_URL), pathOf)
 }
 
@@ -46,9 +46,9 @@ export const themeColors = [
 ]
 
 /** Use the same localized description for the page, preview and profile. */
-export function getHomeHead(lang: Lang): PageHead {
+export function getHomeHead(lang: Language): PageHead {
   const { locale, image } = LOCALES[lang]
-  const { description, imageText } = getHomeSeo(lang)
+  const { description, imageText } = getTranslations(lang).seo
   const url = alternates[lang]
 
   return {
@@ -72,27 +72,27 @@ export function getHomeHead(lang: Lang): PageHead {
 const titled = (title: string) => `${title} - ${siteProfile.name}`
 
 /** A page that does not exist has no address to share or to index. */
-export const getMissingHead = (lang: Lang): PageHead => ({
+export const getMissingHead = (lang: Language): PageHead => ({
   title: titled(getTranslations(lang).missing.title),
   indexed: false,
 })
 
 /** Use the privacy notice heading and introduction in search results. */
-export function getPrivacyHead(lang: Lang): PageHead {
+export function getPrivacyHead(lang: Language): PageHead {
   const { title, sub } = getTranslations(lang).privacy
 
   return { title: titled(title), description: sub, canonical: privacyAlternates[lang], languages: privacyAlternates }
 }
 
 /** Use the localized map title and description for both map routes. */
-export function getExploreHead(lang: Lang): PageHead {
+export function getExploreHead(lang: Language): PageHead {
   const { title, sub } = getTranslations(lang).explore
 
   return { title: titled(title), description: sub, canonical: exploreAlternates[lang], languages: exploreAlternates }
 }
 
 /** Choose the translated head while keeping the original URL of a missing page. */
-export function headOf(path: string, lang: Lang): PageHead | undefined {
+export function headOf(path: string, lang: Language): PageHead | undefined {
   if (path === homePath('it') || path === homePath('en')) {
     return getHomeHead(lang)
   }
@@ -137,7 +137,7 @@ export function socialTags({ card, title, description }: PageHead) {
   ]
 }
 
-function getPersonJsonLd(lang: Lang, url: string, description: string) {
+function getPersonJsonLd(lang: Language, url: string, description: string) {
   return {
     '@context': 'https://schema.org',
     '@graph': [

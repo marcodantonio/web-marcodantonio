@@ -1,12 +1,12 @@
 import { clickPlace, clickTarget, visitPage, visitView } from '../../worker/modules/visit-click.ts'
 import { enLabels, itLabels } from '../i18n/control-labels.ts'
-import type { Lang } from '../i18n/locales.ts'
+import type { Language } from '../i18n/locales.ts'
 import { parseVisitData, type VisitData } from './visit-data.ts'
 import { visitLocale } from './visit-labels.ts'
 
 export { deviceOf, type VisitEvent } from './visit-data.ts'
 
-export type Batch = VisitData<Lang>
+export type Batch = VisitData<Language>
 
 /** Normalize public labels before storage. */
 export function readBatch(input: unknown): Batch | null {

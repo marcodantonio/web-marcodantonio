@@ -7,10 +7,9 @@ import { varyByCredentials } from './lib/cache-public'
 import { cvCache, preventStorage } from './lib/cache-policy'
 import { healthCheck } from './lib/health'
 import { apiNotFound, failure, json, secureResponse } from './lib/http-response'
+import { fetchHandler } from './lib/fetch-handler'
 import { NativeRouter, type MiddlewareHandler } from './lib/native-router'
 import { isApiPath } from './lib/route-path'
-import { routePolicy } from './lib/route-policy'
-import { routingPath } from './lib/route-selection'
 import { logFailure } from './lib/safe-log'
 import { bindingFailure } from './lib/rate-limit-http'
 import { joinCrowd } from './modules/crowd'
@@ -22,45 +21,51 @@ import { visits } from './modules/visits'
 export { Crowd } from './modules/crowd'
 
 function siteGuard(cache?: ReturnType<typeof cvCache>): MiddlewareHandler {
-  return async ({ req, env, url, method, matched }, next) => {
-    const { pathname } = url
+  return async ({ req, env }, next) => {
+    const { pathname } = req.routingUrl()
     if (pathname === '/') return localizedHome(req.raw, locale)
-    if (!matched || pathname === '/api/health') return next()
+    if (req.routeFailure || pathname === '/api/health') return next()
     const address = edgeAddress((name) => req.header(name)) ?? 'anonymous'
+    const method = req.method === 'HEAD' ? 'GET' : req.method
     const key = method + ':' + pathname + ':' + address
     return (await bindingFailure(env.PUBLIC_RATE_LIMIT, key)) ?? (await cache?.match()) ?? next()
   }
 }
 
-function createDispatch(cache?: ReturnType<typeof cvCache>) {
-  const routes = new NativeRouter<Env>()
+/** Requests that no route answers. The static pages take them. */
+const staticPages = new WeakSet<Request>()
+
+function createRoutes(cache?: ReturnType<typeof cvCache>) {
+  return new NativeRouter()
     .use('*', siteGuard(cache))
     .get('/api/health', () => json(healthCheck()))
-    .post('/api/contact', sendContact)
-    .post('/api/personai', askPersonAI)
-    .get('/api/scores', readScores)
-    .post('/api/scores', saveScore)
-    .post('/api/visits', visits.save)
-    .delete('/api/visits', visits.forget)
+    .post('/api/contact', fetchHandler(sendContact))
+    .post('/api/personai', fetchHandler(askPersonAI))
+    .get('/api/scores', fetchHandler(readScores))
+    .post('/api/scores', fetchHandler(saveScore))
+    .post('/api/visits', fetchHandler(visits.save))
+    .delete('/api/visits', fetchHandler(visits.forget))
     .get('/cv/it', () => sendCv('it'))
     .get('/cv/en', () => sendCv('en'))
-    .get(CROWD_PATH, joinCrowd)
-  return routes.handler({
-    ...routePolicy,
-    onHandlerError(error, { pathname }) {
+    .get(CROWD_PATH, fetchHandler(joinCrowd))
+    .notFound(({ req }) => {
+      if (isApiPath(req.path)) return apiNotFound()
+      staticPages.add(req.raw)
+      return new Response(null, { status: 404 })
+    })
+    .onError((error, { req }) => {
       // Only the service-backed API routes share the compact server error.
-      if (!isApiPath(pathname) || pathname === '/api/health') {
+      if (!isApiPath(req.path) || req.path === '/api/health') {
         throw error
       }
 
       logFailure('API request', 'internal_error')
 
       return failure('internal_error', 500)
-    },
-  })
+    })
 }
 
-const dispatch = createDispatch()
+const routes = createRoutes()
 
 /** Answers what changes with the request. Null leaves the address to the static pages. */
 export async function answer(
@@ -69,11 +74,13 @@ export async function answer(
   context?: Pick<ExecutionContext, 'waitUntil'>
 ): Promise<Response | null> {
   const cache = cvCache(request, context)
-  const handle = cache ? createDispatch(cache) : dispatch
-  const response =
-    (await handle(request, env)) ?? (isApiPath(routingPath(new URL(request.url).pathname)) ? apiNotFound() : null)
+  const response = await (cache ? createRoutes(cache) : routes).fetch(request, env)
 
-  if (!response || response.status === 101) {
+  if (staticPages.has(request)) {
+    return null
+  }
+
+  if (response.status === 101) {
     return response
   }
 

@@ -1,22 +1,28 @@
 import { preflight } from './cloudflare-release.mjs'
-import { resolveDatabase } from './check-cloudflare-config.mjs'
+import { databaseTargets, productionDatabase } from './d1-site.mjs'
 
-/** D1 bindings available for verified backups. */
-export const targets = { production: () => resolveDatabase() }
+export { preflightFormat } from './d1-site.mjs'
 
-/** Default database name checked against the configured binding. */
-export const productionDatabase = 'db-prod-marcodantonio'
+/** Without a binding of its own, the emulator uses the production identifier with local-only storage. */
+function resolvers(config) {
+  const { local, ...online } = databaseTargets(config)
 
-/** Version of the read-only schema report. */
-export const preflightFormat = 'marcodantonio-d1-preflight-v1'
-
-/** The emulator uses the configured identifier with local-only storage. */
-export function preflightDatabase(target) {
-  const database = preflight(targets, target)
-  if (database.name !== productionDatabase) throw new Error('D1 production binding mismatch')
-  return database
+  return { online, local: local ?? online.production }
 }
 
-export function localDatabase() {
-  return preflightDatabase('production')
+/** D1 bindings available for verified backups. The emulator is never one of them. */
+export const targets = resolvers().online
+
+/** The binding of the emulator. */
+export const localDatabase = (config) => resolvers(config).local()
+
+/** Refuse an unknown target, and a production binding with another name. */
+export function preflightDatabase(target, config) {
+  const configured = databaseTargets(config)
+  const database = target === 'local' && configured.local ? configured.local() : preflight(configured, target)
+  if (target === 'production' && database.name !== productionDatabase) {
+    throw new Error('D1 production binding mismatch')
+  }
+
+  return database
 }

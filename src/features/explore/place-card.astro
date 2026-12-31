@@ -1,12 +1,12 @@
 ---
 import Icon from '@/components/ui/icon.astro'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import { skillGroups, siteProfile, socialLinks } from '@/site'
 import type { PlaceId } from './lib/world'
 import { homePath } from '@/lib/locale'
 interface Props {
   id: PlaceId
-  lang: Lang
+  lang: Language
 }
 const { id, lang } = Astro.props
 const t = getTranslations(lang)

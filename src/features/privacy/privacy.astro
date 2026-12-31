@@ -1,8 +1,8 @@
 ---
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 
 interface Props {
-  lang: Lang
+  lang: Language
 }
 
 const { title, sub, parts } = getTranslations(Astro.props.lang).privacy

@@ -55,12 +55,12 @@ test('describes actual request and response media, rate limits and game constrai
 })
 
 test('the static index rejects duplicate, dynamic, missing and additional Worker registrations', async () => {
-  const operation = ".post('/api/contact', sendContact)"
+  const operation = ".post('/api/contact', fetchHandler(sendContact))"
   for (const replacement of [
     operation + operation,
-    '.post(dynamicPath, sendContact)',
+    '.post(dynamicPath, fetchHandler(sendContact))',
     ".get('/api/new', read)" + operation,
-    ".put('/api/contact', sendContact)",
+    ".put('/api/contact', fetchHandler(sendContact))",
     '',
   ]) {
     const changed = source.replace(operation, replacement)
@@ -69,7 +69,7 @@ test('the static index rejects duplicate, dynamic, missing and additional Worker
   }
   assert.throws(() =>
     readWorkerRoutes(
-      "function createDispatch(cache) { const routes = new NativeRouter().use('*', siteGuard(cache))[method]('/api/x', send);return routes.handler({}) }"
+      "function createRoutes(cache) { return new NativeRouter().use('*', siteGuard(cache))[method]('/api/x', send) }"
     )
   )
 })
@@ -127,7 +127,7 @@ test('rejects duplicate, foreign or missing documentation links and incorrect re
 test('checks the advertised method on its own Worker route, ignoring comments and unrelated handlers', () => {
   const source = `
     // '/cv/it': { POST: sendCv }
-    function createDispatch(cache) { const routes = new NativeRouter().use('*', siteGuard(cache)).get('/cv/it', sendCv).post('/api/other', send);return routes.handler({}) }
+    function createRoutes(cache) { return new NativeRouter().use('*', siteGuard(cache)).get('/cv/it', sendCv).post('/api/other', send) }
   `
   const endpoint = { method: 'GET', path: new URL('/cv/it', site).href, description: 'CV' }
   validateEndpoints([endpoint], site, source)

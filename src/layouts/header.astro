@@ -1,11 +1,11 @@
 ---
 import Icon from '@/components/ui/icon.astro'
 import ThemeIcon from '@/components/theme-icon.astro'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import { LANGS, SECTIONS, THEMES } from '@/lib/header-options'
 import { homePath } from '@/lib/locale'
 interface Props {
-  lang: Lang
+  lang: Language
   map: boolean
 }
 const { lang, map } = Astro.props

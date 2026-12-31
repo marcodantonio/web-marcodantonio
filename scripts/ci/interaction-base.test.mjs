@@ -7,11 +7,12 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { chromium } from '@playwright/test'
 import { playwrightBase } from '../../config/playwright-base.ts'
+import { focusRing, styles } from './test-site.mjs'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
 test('the site imports keyboard and pointer defaults with its own focus color', async () => {
-  const entry = read('../../src/styles/site.css')
+  const entry = styles.map((file) => read('../../src/styles/' + file)).join('\n')
   const link = "@import './interaction-base.css';"
 
   assert.ok(entry.includes(link))
@@ -36,7 +37,7 @@ test('the site imports keyboard and pointer defaults with its own focus color', 
       return [style.outlineStyle, style.outlineWidth, style.outlineOffset, style.outlineColor, style.cursor]
     })
 
-    assert.deepEqual(focus, ['solid', '3px', '4px', 'rgb(10, 79, 134)', 'pointer'])
+    assert.deepEqual(focus, [...focusRing, 'pointer'])
     assert.equal(await page.locator(':disabled').evaluate((element) => getComputedStyle(element).cursor), 'not-allowed')
     /* Check the next interactive element in the system palette. */
     await page.emulateMedia({ forcedColors: 'active' })
@@ -47,7 +48,7 @@ test('the site imports keyboard and pointer defaults with its own focus color', 
       return [style.outlineStyle, style.outlineWidth, style.outlineOffset]
     })
 
-    assert.deepEqual(linkStyle, focus.slice(0, 3))
+    assert.deepEqual(linkStyle, focusRing.slice(0, 3))
   } finally {
     await browser.close()
   }

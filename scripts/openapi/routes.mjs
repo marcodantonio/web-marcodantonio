@@ -33,29 +33,12 @@ export function readWorkerRoutes(source) {
   const file = ts.createSourceFile('api.ts', source, ts.ScriptTarget.Latest, true)
   assert.equal(file.parseDiagnostics.length, 0, 'Invalid Worker source')
   const factories = file.statements.filter(
-    (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'createDispatch'
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'createRoutes'
   )
-  assert.equal(factories.length, 1, 'Expected one dispatch factory')
-  const statements = factories[0].body?.statements
-  assert.ok(statements?.length === 2, 'Unexpected Worker dispatch')
-  const [declaration, result] = statements
-  assert.ok(
-    ts.isVariableStatement(declaration) &&
-      declaration.declarationList.flags & ts.NodeFlags.Const &&
-      declaration.declarationList.declarations.length === 1,
-    'Expected a constant router'
-  )
-  const variable = declaration.declarationList.declarations[0]
-  assert.ok(
-    variable.name.getText() === 'routes' &&
-      variable.initializer &&
-      ts.isReturnStatement(result) &&
-      result.expression &&
-      ts.isCallExpression(result.expression) &&
-      result.expression.expression.getText() === 'routes.handler',
-    'Inactive Worker registrations'
-  )
-  const routes = registrations(variable.initializer, {
+  assert.equal(factories.length, 1, 'Expected one route factory')
+  const [result, ...rest] = factories[0].body?.statements ?? []
+  assert.ok(result && !rest.length && ts.isReturnStatement(result) && result.expression, 'Unexpected Worker routes')
+  const routes = registrations(result.expression, {
     guard: 'siteGuard(cache)',
     resolvePath: (node) => routePath(node, file),
   })

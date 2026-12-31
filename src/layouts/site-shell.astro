@@ -4,11 +4,11 @@ import Footer from './footer.astro'
 import Scene from '@/components/scene.astro'
 import ConsentPanel from '@/components/consent.astro'
 import Icon from '@/components/ui/icon.astro'
-import { getTranslations, type Lang } from '@/i18n'
+import { getTranslations, type Language } from '@/i18n'
 import '@/styles/interface-motion.css'
 interface Props {
   page: 'home' | 'explore' | 'missing'
-  lang: Lang
+  lang: Language
 }
 const { page, lang } = Astro.props
 const t = getTranslations(lang)

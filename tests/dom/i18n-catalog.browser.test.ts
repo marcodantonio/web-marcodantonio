@@ -40,7 +40,7 @@ test('tracks the first Italian click without English and applies only the latest
     const { stableName } = await import('../../src/lib/visit-batch')
     const { places } = await import('../../src/lib/visit-labels')
     const { bindLanguage } = await import('../../src/layouts/language')
-    const { getHomeSeo, getTranslations, loadLanguage } = await import('../../src/i18n')
+    const { getTranslations, loadLanguage } = await import('../../src/i18n')
     const { getHomeHead } = await import('../../src/lib/seo')
     const button = island.appendChild(document.createElement('button'))
     let lang: 'it' | 'en' = 'it'
@@ -62,7 +62,7 @@ test('tracks the first Italian click without English and applies only the latest
     button.click()
     expect(stableName(getTranslations('it').ask.chips[3] ?? '')).toBe('Is he available?')
     expect(places.has('projects: AI agents')).toBe(true)
-    expect(getHomeHead('it').description).toBe(getHomeSeo('it').description)
+    expect(getHomeHead('it').description).toBe(getTranslations('it').seo.description)
     expect(calls.english).not.toHaveBeenCalled()
 
     void choose('en')
@@ -79,7 +79,7 @@ test('tracks the first Italian click without English and applies only the latest
     expect(document.documentElement.lang).toBe('en')
     expect(calls.history).toHaveBeenLastCalledWith('/en' + window.location.search + window.location.hash, 'replace')
     expect(calls.head).toHaveBeenLastCalledWith('/en', 'en')
-    expect(getHomeHead('en').description).toBe(getHomeSeo('en').description)
+    expect(getHomeHead('en').description).toBe(getTranslations('en').seo.description)
     expect(cookie).toHaveBeenLastCalledWith(expect.stringContaining('lang=en;'))
     button.click()
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)

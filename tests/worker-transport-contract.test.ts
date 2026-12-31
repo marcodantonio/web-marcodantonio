@@ -1,6 +1,4 @@
-import { scheduledTime } from '../worker/lib/scheduled-time'
-import { localizedHome } from '../worker/lib/home-language'
-import { locale } from '../src/i18n/locales'
+import { matchesLocalChallenge } from '../worker/lib/turnstile-verification'
 import { RouterAdapter } from '../worker/lib/native-router-core'
 import { hasText } from '../src/lib/input-validation'
 import { sitemapLanguages } from '../src/lib/sitemap'
@@ -189,12 +187,18 @@ test('keeps only real alternate pages and rejects blank text', () => {
   expect(sitemapLanguages(alternates)).toEqual([{ loc: base + '/it', alternates }])
 })
 
-test('keeps campaign parameters only and rejects a nonnumeric trigger time', () => {
-  const response = localizedHome(
-    new Request(base + '/?utm_source=public&token=private', { headers: { 'Accept-Language': 'it' } }),
-    locale
-  )
-  expect(response.headers.get('Location')).toBe('/it?utm_source=public')
-  const before = Date.now()
-  expect(scheduledTime({ scheduledTime: NaN })).toBeGreaterThanOrEqual(before)
+test('local challenges reject live actions and nonboolean success', () => {
+  for (const result of [null, false, {}, { success: 1 }, { success: true, action: 'login' }]) {
+    expect(matchesLocalChallenge(result)).toBe(false)
+  }
+  for (const result of [{ success: true }, { success: true, action: undefined }, { success: true, action: 'test' }]) {
+    expect(matchesLocalChallenge(result)).toBe(true)
+  }
+})
+
+test('finalization preserves the body on success and the allowed methods on rejection', async () => {
+  const request = new Request(base)
+  expect(await finishWorkerResponse(request, new Response('ok')).text()).toBe('ok')
+  const response = finishWorkerResponse(request, new Response(null, { status: 405, headers: { Allow: 'GET' } }))
+  expect(response.headers.get('allow')).toBe('GET')
 })

@@ -1,7 +1,7 @@
 import { everyFrame } from '@/lib/every-frame'
 import { stageSignal } from '@/features/stage/lib/signal'
 import { skillGroups } from '@/site'
-import type { Copy } from '@/i18n'
+import type { Copy } from '@/i18n/resources'
 
 /** Height of a label in pixels. */
 const LABEL = 22

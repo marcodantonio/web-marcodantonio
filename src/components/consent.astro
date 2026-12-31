@@ -1,9 +1,10 @@
 ---
-import type { Lang, Copy } from '@/i18n'
+import type { Language } from '@/i18n'
+import type { Copy } from '@/i18n/resources'
 import { CONSENT_PANEL } from '@/components/consent-id'
 import { privacyPath } from '@/lib/locale'
 interface Props {
-  lang: Lang
+  lang: Language
   t: Copy
   prefetch?: 'tap' | undefined
 }

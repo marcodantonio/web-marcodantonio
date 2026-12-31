@@ -1,4 +1,4 @@
-import { isLang, type Lang } from '@/i18n'
+import { locale, type Language } from '@/i18n'
 import { siteProfile } from '@/site'
 import { homePath } from '@/lib/locale'
 import { type ModelContextTool, registerModelTools } from '@/lib/model-context'
@@ -19,7 +19,7 @@ async function scrollToSection({ section }: { section?: string }) {
   return `Scrolled to section: ${section}.`
 }
 
-function homeTools(lang: Lang): ModelContextTool[] {
+function homeTools(lang: Language): ModelContextTool[] {
   const annotations = { readOnlyHint: false, untrustedContentHint: false }
 
   return [
@@ -69,7 +69,7 @@ function homeTools(lang: Lang): ModelContextTool[] {
         },
       },
       execute: async ({ lang: requestedLang }) => {
-        const targetLang = isLang(requestedLang) ? requestedLang : lang
+        const targetLang = locale.isLocale(requestedLang) ? requestedLang : lang
         window.open(`/cv/${targetLang}`, '_blank', 'noopener,noreferrer')
 
         return `Opened the ${targetLang.toUpperCase()} CV download.`
@@ -94,6 +94,6 @@ function homeTools(lang: Lang): ModelContextTool[] {
 }
 
 /** Tools only exist while the portfolio is visible. */
-export function bindTools(lang: Lang, path: string) {
+export function bindTools(lang: Language, path: string) {
   return path === homePath(lang) ? registerModelTools(() => homeTools(lang)) : undefined
 }

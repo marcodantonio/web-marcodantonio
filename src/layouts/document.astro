@@ -2,11 +2,11 @@
 import SiteFonts from '../components/site-fonts.astro'
 import '@/styles/reset.css'
 import '@/styles/site.css'
-import type { Lang } from '@/i18n'
+import type { Language } from '@/i18n'
 import { type PageHead, socialTags, themeColors } from '@/lib/seo'
 import { SITE_URL, siteProfile } from '@/site'
 
-type Props = PageHead & { lang: Lang }
+type Props = PageHead & { lang: Language }
 
 const { lang, title, description, canonical, languages = {}, indexed = true, facts } = Astro.props
 ---
