@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { readSiteCookie, writeCookie } from '../worker/lib/cookies'
 import { readCookie, readDecodedCookie } from '../worker/lib/session-cookie'
 
 test('invalid raw whitespace cannot turn into a valid session credential', () => {
@@ -36,4 +37,16 @@ test('control characters cannot enter credentials through tabs or percent decodi
 test('only HTTP spaces and tabs can surround a session cookie name', () => {
   expect(readCookie('sid\u00a0=wrong;\tsid\t=right', 'sid')).toBe('right')
   expect(readDecodedCookie('\u00a0sid=wrong', 'sid')).toBeUndefined()
+})
+
+test('a cookie that page code reads has no HttpOnly', () => {
+  const line = writeCookie('csrf', 'proof', 60.9, { secure: true, readable: true })
+  expect(line).toBe('__Host-csrf=proof; Path=/; Max-Age=60; Secure; SameSite=Strict')
+  expect(readSiteCookie(line, 'csrf', true)).toBe('proof')
+})
+
+test('a cookie for a form from a provider is always Secure', () => {
+  expect(writeCookie('oauth', 'flow', 60, { secure: false, sameSite: 'None' })).toBe(
+    'oauth=flow; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=None'
+  )
 })

@@ -121,7 +121,7 @@ export type MailOutcome =
   | { status: 'accepted'; messageId: string }
   | { status: 'simulated' }
   | { status: 'rejected'; code: string }
-  | { status: 'uncertain'; code: 'MAIL_PROVIDER_RESPONSE_INVALID' | 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }
+  | { status: 'uncertain'; code: 'mail_provider_response_invalid' | 'mail_provider_outcome_unknown' }
 
 const rejections = new Set([
   'E_VALIDATION_ERROR',
@@ -180,11 +180,11 @@ export async function deliverMailOnce<Message extends { subject: string }>(
   try {
     const result = await submitMail(message, transport)
 
-    return result.status === 'uncertain' ? { status: 'uncertain', code: 'MAIL_PROVIDER_RESPONSE_INVALID' } : result
+    return result.status === 'uncertain' ? { status: 'uncertain', code: 'mail_provider_response_invalid' } : result
   } catch (error) {
     const code = transport.mode === 'cloudflare' ? providerRejectionCode(error) : null
 
-    return code ? { status: 'rejected', code } : { status: 'uncertain', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }
+    return code ? { status: 'rejected', code } : { status: 'uncertain', code: 'mail_provider_outcome_unknown' }
   }
 }
 
@@ -321,7 +321,7 @@ export function decideMailDelivery(outcome: MailOutcome, inbox: DeliveryOptions[
     return { action: 'retry', code: outcome.code } as const
   }
 
-  const code = outcome.status === 'uncertain' ? outcome.code : 'MAIL_PROVIDER_OUTCOME_UNKNOWN'
+  const code = outcome.status === 'uncertain' ? outcome.code : 'mail_provider_outcome_unknown'
 
   return { action: 'reconcile', code } as const
 }
@@ -346,7 +346,7 @@ const receiptTimeoutMs = 10_000
 async function awaitReceipt(submit: () => Promise<MailOutcome>): Promise<MailOutcome> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<MailOutcome>((resolve) => {
-    timer = setTimeout(() => resolve({ status: 'uncertain', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }), receiptTimeoutMs)
+    timer = setTimeout(() => resolve({ status: 'uncertain', code: 'mail_provider_outcome_unknown' }), receiptTimeoutMs)
   })
 
   try {

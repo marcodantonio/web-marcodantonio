@@ -149,15 +149,14 @@ test('missing site projections cannot silently select another reporting schema',
 
 test('the local report groups sanitized dimensions before counting distinct visits', () => {
   const db = new DatabaseSync(':memory:')
-  const { table } = dimensions
   const language = 'language'
   const printed = []
 
   try {
     db.exec(
-      `CREATE TABLE ${table} (at, visitor, visit, kind, source, country, device, ${language}, page, place, name, seconds)`
+      `CREATE TABLE visit_events (at, visitor, visit, kind, source, country, device, ${language}, page, place, name, seconds)`
     )
-    const insert = db.prepare(`INSERT INTO ${table} VALUES
+    const insert = db.prepare(`INSERT INTO visit_events VALUES
       ((unixepoch() - ?) * 1000, 'visitor', ?, ?, ?, 'IT', 'phone', 'it', '/', '/', ?, 0)`)
 
     for (const label of ['/private?a', '/private?b']) {

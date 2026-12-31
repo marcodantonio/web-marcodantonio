@@ -17,12 +17,11 @@ export function visitContext(input: Headers | { country: string; device: string 
   }
 }
 
-/** Bind only normalized public fields. Older page-based tables derive the click location from page. */
+/** Bind only normalized public fields. */
 export function visitRows(
   batch: VisitData<string>,
   identity: { visitor: string; visit: string },
-  dimensions: Parameters<typeof visitContext>[0],
-  location: 'event' | 'page' = 'event'
+  dimensions: Parameters<typeof visitContext>[0]
 ) {
   const { at, expiredBefore, device, country } = visitContext(dimensions)
   const { page, language, theme, source, events } = batch
@@ -32,7 +31,7 @@ export function visitRows(
     identity.visit,
     kind,
     name,
-    ...(location === 'event' ? [place] : []),
+    place,
     kind === 'view' ? seconds : 0,
     page,
     language,

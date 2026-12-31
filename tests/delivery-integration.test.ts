@@ -81,7 +81,7 @@ test.each(submissions)('contact quotas and replay after a $scenario submission',
       const stale = await submit()
       expect(stale.status).toBe(502)
       expect(await stale.json()).toEqual({
-        code: 'uncertain',
+        code: 'delivery_unconfirmed',
         message: expect.stringMatching(/\S/u),
       })
       expect(claim.get(submissionId)).toEqual({ accepted: 0 })
@@ -96,7 +96,7 @@ test.each(submissions)('contact quotas and replay after a $scenario submission',
     const failed = await submit()
     expect(failed.status).toBe(502)
     expect(await failed.json()).toEqual({
-      code: refused ? 'failed' : 'uncertain',
+      code: refused ? 'internal_error' : 'delivery_unconfirmed',
       message: expect.stringMatching(/\S/u),
     })
     expect(send).toHaveBeenCalledOnce()

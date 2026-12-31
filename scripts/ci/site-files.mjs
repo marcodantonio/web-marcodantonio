@@ -38,7 +38,6 @@ export const siteFiles = new Set([
   'scripts/visits-report.sql',
   // Copy, pages, components and styles.
   'src/components/consent.astro',
-  'src/components/ui/icon-drawings.ts',
   'src/content.config.ts',
   'src/features/auth/password-appearance.css',
   'src/features/errors/error-page.astro',
@@ -79,7 +78,6 @@ export const siteFiles = new Set([
   'worker/lib/logger.ts',
   'worker/lib/rate-limit.ts',
   'worker/lib/security.ts',
-  'worker/lib/turnstile.ts',
   'worker/lib/types/context.ts',
   'worker/modules/visits.ts',
   // Tests of the pages, routes and policies above.
@@ -118,9 +116,6 @@ export const siteFiles = new Set([
   'tests/session-flow.fixture.ts',
   'tests/sharpness.test.ts',
   'tests/stage.test.ts',
-  'tests/turnstile-limit.test.ts',
-  'tests/turnstile-verification.test.ts',
-  'tests/turnstile.test.ts',
   'tests/visit-source.test.ts',
   'tests/visit-tracking.test.ts',
   'tests/visits.test.ts',

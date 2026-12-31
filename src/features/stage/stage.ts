@@ -179,7 +179,7 @@ export function bindStage(scene: HTMLElement, copy: () => Copy, signal: AbortSig
         // A space matches several subsets. Load the greeting and let drawWord use the CSS fallback on failure.
         document.fonts
           .load(
-            '900 100px ' + (getComputedStyle(root).getPropertyValue('--type-display').trim() || 'sans-serif'),
+            '900 100px ' + (getComputedStyle(root).getPropertyValue('--display').trim() || 'sans-serif'),
             latest.word
           )
           .catch(() => undefined),

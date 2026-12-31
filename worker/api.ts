@@ -5,7 +5,7 @@ import { CROWD_PATH } from '@/features/explore/lib/steps'
 import { sendContact } from './modules/contact'
 import { varyByCredentials } from './lib/cache-public'
 import { cvCache, preventStorage } from './lib/cache-policy'
-import { healthCheck } from './lib/health'
+import { healthCheck, readinessReply } from './lib/health'
 import { apiNotFound, failure, json, secureResponse } from './lib/http-response'
 import { fetchHandler } from './lib/fetch-handler'
 import { NativeRouter, type MiddlewareHandler } from './lib/native-router'
@@ -39,6 +39,7 @@ function createRoutes(cache?: ReturnType<typeof cvCache>) {
   return new NativeRouter()
     .use('*', siteGuard(cache))
     .get('/api/health', () => json(healthCheck()))
+    .get('/api/health/ready', ({ env }) => readinessReply(env.DB))
     .post('/api/contact', fetchHandler(sendContact))
     .post('/api/personai', fetchHandler(askPersonAI))
     .get('/api/scores', fetchHandler(readScores))

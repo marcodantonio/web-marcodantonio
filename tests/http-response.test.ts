@@ -71,7 +71,7 @@ test('removes shared cache overrides from private Fetch and router errors', asyn
   }
 
   const pending = new Headers(headers)
-  const error = httpFailure(503, 'unavailable', 'Wait')
+  const error = httpFailure(503, 'service_unavailable', 'Wait')
   const direct = respondError(error, { headers })
   const routed = respondError(error, {
     header: (name, value) => pending.set(name, value),
@@ -82,7 +82,7 @@ test('removes shared cache overrides from private Fetch and router errors', asyn
     expect(response.status).toBe(503)
     expect(response.headers.get('Cache-Control')).toBe('no-store')
     expect(response.headers.get('Retry-After')).toBe('8')
-    expect(await response.json()).toStrictEqual({ code: 'unavailable', message: 'Wait' })
+    expect(await response.json()).toStrictEqual({ code: 'service_unavailable', message: 'Wait' })
 
     for (const name of overrides) {
       expect(response.headers.has(name)).toBe(false)

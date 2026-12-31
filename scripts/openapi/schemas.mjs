@@ -1,6 +1,6 @@
 import { text, visitEvents } from './common-schemas.mjs'
 
-export { consent, Health, json, jsonText, reference, retryAfter } from './common-schemas.mjs'
+export { consent, Health, Readiness, json, jsonText, reference, retryAfter } from './common-schemas.mjs'
 
 /** Browser origin header accepted by the Worker. */
 export const origin = {

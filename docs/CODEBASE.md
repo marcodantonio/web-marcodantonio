@@ -94,7 +94,7 @@ Client helpers in `src/lib/`:
 - `every-frame.ts`: the shared frame loop. `chapter-links.ts`: links between chapters. `scroll-signal.ts`: the shared scroll listener. `motion.ts` checks reduced motion. `flip.ts` animates changes in position.
 - `theme.ts`: the script that sets the theme before the first paint. `locale.ts`: the choice of the first language.
 - `seo.ts`: head, `hreflang` and structured data of each page.
-- The browser and Worker share `consent-policy.ts`. `consent-state.ts` watches the choice across tabs. `track.ts` names events and `visit-tracking.ts` batches them. Both sides use `visit-source.ts` and `visit-click.ts` in `worker/modules/` to filter events. See [Visit statistics](./STATISTICS.md).
+- The browser and Worker share `consent-policy.ts`. `consent-state.ts` watches the choice across tabs. `track.ts` names events and `visit-tracking.ts` batches them. Both sides use `worker/modules/visit-source.ts` and `src/lib/visit-labels.ts` to filter events. See [Visit statistics](./STATISTICS.md).
 
 ## Page structure
 

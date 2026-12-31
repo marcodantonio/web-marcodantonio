@@ -6,7 +6,7 @@ import type { Game } from '../features/explore/lib/scores.ts'
 import type { PlaceId } from '../features/explore/lib/world.ts'
 import type { Language } from './locales.ts'
 
-/** What can go wrong. The server sends the code, and the page shows the text of its language. */
+/** What can go wrong. The page maps the server code to one of these texts. */
 export type ErrorCode = 'security' | 'limit' | 'invalid' | 'failed' | 'offline' | 'uncertain'
 
 export type Copy = {

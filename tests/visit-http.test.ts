@@ -2,14 +2,12 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { visitHandlers } from '../worker/modules/visit-http'
 
 const url = new URL('https://site.test/api/visits')
+const visitor = crypto.randomUUID()
+const visit = crypto.randomUUID()
 const save = vi.fn(async () => undefined)
 const forget = vi.fn(async () => undefined)
 const limit = vi.fn<(request: Request) => Response | undefined>()
 const handlers = visitHandlers<object, object>({
-  cookies: { visitor: 'visitor', visit: 'visit' },
-  writeCookie: (name, value, seconds) => `${name}=${value}; Max-Age=${seconds}`,
-  isIdentifier: (value) => value.startsWith('id-'),
-  createIdentifier: () => 'id-new',
   allowsOrigin: (request) => request.headers.get('Origin') === url.origin,
   limit,
   parse: (body) => (body['ok'] ? body : undefined),
@@ -34,7 +32,9 @@ afterEach(() => {
 
 test('another origin cannot record or erase visits', async () => {
   for (const method of ['POST', 'DELETE'] as const) {
-    expect((await send(method, 'consent=yes; visitor=id-a', undefined, 'https://other.test')).status).toBe(403)
+    expect((await send(method, 'consent=yes; __Host-visitor=' + visitor, undefined, 'https://other.test')).status).toBe(
+      403
+    )
   }
 
   expect(save).not.toHaveBeenCalled()
@@ -53,10 +53,15 @@ test('the limit of the site answers before consent and storage', async () => {
 })
 
 test('a visit without its visitor starts again, and a known pair stays', async () => {
-  await send('POST', 'consent=yes; visit=id-old')
-  expect(save).toHaveBeenLastCalledWith({}, { ok: true }, { visitor: 'id-new', visit: 'id-new' }, expect.any(Headers))
-  await send('POST', 'consent=yes; visitor=id-a; visit=id-b')
-  expect(save).toHaveBeenLastCalledWith({}, { ok: true }, { visitor: 'id-a', visit: 'id-b' }, expect.any(Headers))
+  const created = expect.stringMatching(/^[\da-f-]{36}$/u)
+  await send('POST', 'consent=yes; __Host-visit=' + visit)
+  expect(save).toHaveBeenLastCalledWith({}, { ok: true }, { visitor: created, visit: created }, expect.any(Headers))
+  expect(save).not.toHaveBeenCalledWith({}, { ok: true }, expect.objectContaining({ visit }), expect.any(Headers))
+  const answer = await send('POST', `consent=yes; __Host-visitor=${visitor}; __Host-visit=${visit}`)
+  expect(save).toHaveBeenLastCalledWith({}, { ok: true }, { visitor, visit }, expect.any(Headers))
+  expect(answer.headers.getSetCookie()).toEqual([
+    `__Host-visit=${visit}; Path=/; Max-Age=1800; HttpOnly; Secure; SameSite=Strict`,
+  ])
 })
 
 test.each([
@@ -73,7 +78,7 @@ test('keeps both cookies when storage fails', async () => {
   save.mockRejectedValueOnce(new Error('offline'))
   forget.mockRejectedValueOnce(new Error('offline'))
 
-  for (const response of [await send('POST', 'consent=yes'), await send('DELETE', 'visitor=id-a')]) {
+  for (const response of [await send('POST', 'consent=yes'), await send('DELETE', '__Host-visitor=' + visitor)]) {
     expect(response.status).toBe(503)
     expect(response.headers.has('Set-Cookie')).toBe(false)
   }

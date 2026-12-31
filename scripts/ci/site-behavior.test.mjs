@@ -35,8 +35,8 @@ test('the local contract and real route policy agree on health and visit operati
   const { openapi, catalog } = await buildContract()
   const origin = 'https://' + host
   await validateOpenApi(openapi, catalog)
-  const health = name === 'aircheck-saas' ? '/api/healthz' : '/api/health'
-  const entries = [health, '/api/visits'].flatMap((path) =>
+  const health = '/api/health'
+  const entries = [health, health + '/ready', '/api/visits'].flatMap((path) =>
     Object.entries(openapi.paths[path])
       .filter(([, operation]) => operation.operationId)
       .map(([method, operation]) => ({

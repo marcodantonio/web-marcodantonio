@@ -1,9 +1,9 @@
+import { failure, json } from '../lib/http-response'
 import { logFailure } from '../lib/safe-log'
 import { type Game, GAMES, isGame, KEPT, readScore, type Score, SHOWN } from '@/features/explore/lib/scores'
 import { limitFailure } from '../lib/rate-limit-http'
 import { consumeRateLimit, getClientFingerprint, isSameOrigin } from '../lib/security'
 
-const answer = (status: number) => new Response(null, { status })
 /** The best ones first. With the same result, the older one wins. */
 const best = (game: Game) => `ORDER BY value ${GAMES[game].order}, id ASC`
 
@@ -12,7 +12,7 @@ export async function readScores({ url }: Request, { DB }: Env) {
   const game = new URL(url).searchParams.get('game')
 
   if (!isGame(game)) {
-    return answer(400)
+    return failure('validation_error', 400)
   }
 
   // A result from an easier version of the game does not count.
@@ -25,11 +25,11 @@ export async function readScores({ url }: Request, { DB }: Env) {
       .bind(game, least, most, SHOWN)
       .all<Score>()
 
-    return Response.json({ scores: results }, { headers: { 'cache-control': 'no-store' } })
+    return json({ scores: results })
   } catch {
     logFailure('scores: read failed')
 
-    return answer(503)
+    return failure('service_unavailable', 503)
   }
 }
 
@@ -38,7 +38,7 @@ export async function saveScore(request: Request, { DB }: Env) {
   const { headers } = request
 
   if (!isSameOrigin(headers, request.url)) {
-    return answer(403)
+    return failure('wrong_origin', 403)
   }
 
   const { allowed, retryAfterSeconds } = consumeRateLimit(`scores:${getClientFingerprint(headers)}`, {
@@ -53,7 +53,7 @@ export async function saveScore(request: Request, { DB }: Env) {
   const score = readScore(await request.text())
 
   if (!score) {
-    return answer(400)
+    return failure('validation_error', 400)
   }
 
   const { game, name, value } = score
@@ -68,8 +68,8 @@ export async function saveScore(request: Request, { DB }: Env) {
   } catch {
     logFailure('scores: save failed')
 
-    return answer(503)
+    return failure('service_unavailable', 503)
   }
 
-  return answer(204)
+  return new Response(null, { status: 204 })
 }

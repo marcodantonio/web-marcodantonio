@@ -15,7 +15,7 @@ Each row also has the page, language, theme, device type, country and two random
 The browser filters events before sending them. It sends only the origin in the referrer header. The Worker checks events again before writing to D1.
 
 - `worker/modules/visit-source.ts` keeps known public labels and referring hosts. Unknown sources become `other`.
-- `worker/modules/visit-click.ts` keeps known pages, chapters, projects and public links. It removes query strings and keeps only known navigation anchors. Email links become `mailto` and temporary download links become `blob`. Unknown paths become `other`.
+- `src/lib/visit-labels.ts` keeps known pages, chapters, projects and public links. It removes query strings and keeps only known navigation anchors. Email links become `mailto` and temporary download links become `blob`. Unknown paths become `other`.
 - `scripts/visits-report.sql` filters older rows before grouping them. An empty source appears as `direct`.
 
 ## Consent

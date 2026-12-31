@@ -18,8 +18,8 @@ One body of blocks takes a new shape for each chapter, and the whole page takes 
 | `--ground` | Page background.                               |
 | `--ink`    | Text and main buttons.                         |
 | `--signal` | Readable accent.                               |
-| `--lift`   | Raised surfaces, always mixed with `--ground`. |
-| `--soft`   | Secondary text.                                |
+| `--surface`   | Raised surfaces, always mixed with `--ground`. |
+| `--ink-soft`   | Secondary text.                                |
 
 Each chapter has its own `--ground` and `--signal` in light and dark. The tokens are registered with `@property`, so they fade together. A test keeps ink at 7:1 or more and signal at 4.5:1 or more on every ground.
 

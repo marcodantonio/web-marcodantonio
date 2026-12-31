@@ -48,9 +48,9 @@ GROUP BY came_from, country, device, language ORDER BY visits DESC LIMIT 20`
 
 /** The CLI and standalone SQL share the same four read-only projections. */
 export function buildVisitReport(dimensions) {
-  const { table, siteSections } = dimensions
+  const { siteSections } = dimensions
 
-  if (Object.hasOwn(dimensions, 'language') || !['events', 'visit_events'].includes(table)) {
+  if (Object.hasOwn(dimensions, 'language')) {
     throw new Error('Invalid visit report schema')
   }
 
@@ -58,24 +58,21 @@ export function buildVisitReport(dimensions) {
     throw new Error('Missing visit projections')
   }
 
-  const from = `FROM ${table} WHERE at > (unixepoch() - 2592000) * 1000`
+  const from = 'FROM visit_events WHERE at > (unixepoch() - 2592000) * 1000'
 
   const sections = siteSections(from, dimensions)
-  const projections = [
-    ['seen,visits,seconds_each', 'section,visits,opens,seconds_each'],
-    ['clicked,place,clicks,visits', 'destination,section,clicks,visits'],
-  ]
+  const projections = ['seen,visits,seconds_each', 'clicked,place,clicks,visits']
 
   if (
     !Array.isArray(sections) ||
     sections.length !== projections.length ||
-    !projections.every((allowed, index) => {
+    !projections.every((projection, index) => {
       const columns = sections[index]?.columns
 
       return (
         Array.isArray(columns) &&
         columns.every((column) => typeof column === 'string' && !column.includes(',')) &&
-        allowed.includes(columns.join(','))
+        projection === columns.join(',')
       )
     })
   ) {

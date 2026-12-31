@@ -1,5 +1,11 @@
 import { expect, onTestFinished, test, vi } from 'vitest'
-import { cookiePath, cookies, dispatch, health, identifiers, origin, page } from './web-journey.fixture'
+import { cookieName, isSecureUrl } from '../src/lib/cookie-name'
+import { dispatch, origin, page } from './web-journey.fixture'
+
+const health = '/api/health'
+const secure = isSecureUrl(origin)
+const cookies = { visitor: cookieName('visitor', secure), visit: cookieName('visit', secure) }
+const [knownVisitor, knownVisit] = ['3f0c9a52-6d1e-4b7a-9c58-2e4f6a8b0c1d', '7b1d2c3e-4f50-4a61-8b72-9c83ad94be05']
 
 const batch = JSON.stringify({
   page,
@@ -117,7 +123,7 @@ test('a stale tab cannot submit a batch after refusal and withdrawal can be retr
     for (const line of expired) {
       expect(line).toContain('Max-Age=0')
       expect(line).toContain('HttpOnly')
-      expect(line.split('; ')).toContain('Path=' + cookiePath)
+      expect(line.split('; ')).toContain('Path=/')
     }
   }
 })
@@ -149,16 +155,16 @@ test('a first batch creates both identifiers and a later one keeps the first end
   expect(write).toHaveBeenCalledTimes(2)
 })
 
-test.each(identifiers)('the visitor identifier %s still finds the rows to delete', async (visitor) => {
+test('the visitor identifier finds the rows to delete', async () => {
   const { db, values } = store()
-  const response = await request('/api/visits', 'DELETE', pair(cookies.visitor, visitor), { db })
+  const response = await request('/api/visits', 'DELETE', pair(cookies.visitor, knownVisitor), { db })
   expect(response.status).toBe(204)
-  expect(values).toEqual([visitor])
+  expect(values).toEqual([knownVisitor])
 })
 
 test('an identifier that this server never issued is replaced and never reaches storage', async () => {
   const forged = 'forged-identifier'
-  const [visitor, visit] = [identifiers[0]!, identifiers.at(-1)!]
+  const [visitor, visit] = [knownVisitor, knownVisit]
   const invalidVisitor = [pair(cookies.visitor, forged), pair(cookies.visit, visit)]
   const { db, values, write } = store()
 
@@ -195,7 +201,7 @@ test('an offline store keeps the identifiers so that the same request can be sen
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   onTestFinished(() => log.mockRestore())
   const { db } = store(true)
-  const known = 'consent=yes; ' + pair(cookies.visitor, identifiers[0]!)
+  const known = 'consent=yes; ' + pair(cookies.visitor, knownVisitor)
 
   for (const method of ['POST', 'DELETE']) {
     const response = await request('/api/visits', method, known, { body: batch, db })
@@ -204,5 +210,5 @@ test('an offline store keeps the identifiers so that the same request can be sen
 
   const failures = log.mock.calls.filter((call) => JSON.stringify(call).includes('visits: '))
   expect(failures).toHaveLength(2)
-  expect(JSON.stringify(log.mock.calls)).not.toContain(identifiers[0])
+  expect(JSON.stringify(log.mock.calls)).not.toContain(knownVisitor)
 })

@@ -1,7 +1,8 @@
 import { decodeHttpError } from '@/lib/http-client'
-import { isInputChoice, isInputObject } from '@/lib/input-validation'
+import { isInputObject } from '@/lib/input-validation'
 import { bindGuard } from '@/components/guard'
 import { getTranslations, type Language } from '@/i18n'
+import { errorText } from './error-text'
 import type { ErrorCode } from '@/i18n/resources'
 import { pulseStage, stageSignal } from '@/features/stage/lib/signal'
 
@@ -48,12 +49,7 @@ export function bindAsk(section: HTMLElement, language: () => Language, signal: 
         return { answer: result['answer'] }
       }
 
-      const code = decodeHttpError(result)?.code
-
-      return {
-        error:
-          code === 'rate_limited' ? 'limit' : isInputChoice(code, ['security', 'invalid', 'failed']) ? code : 'failed',
-      }
+      return { error: errorText(decodeHttpError(result)?.code, 'failed') }
     } catch {
       return { error: 'offline' }
     }

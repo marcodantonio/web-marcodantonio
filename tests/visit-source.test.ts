@@ -5,10 +5,12 @@ import { getTranslations } from '@/i18n'
 import { getCvDownloadPath } from '@/lib/cv'
 import { explorePath, homePath, missingPath, privacyPath } from '@/lib/locale'
 import { socialLinks } from '@/site'
-import { clickPlace, clickTarget, visitPage, visitView } from '../worker/modules/visit-click.ts'
+import { clickPlace, clickTarget, visitPage, visitView } from '../src/lib/visit-labels.ts'
 import { visits } from '../worker/modules/visits.ts'
 
-const schema = readFileSync(new URL('../migrations/0001_events.sql', import.meta.url), 'utf8')
+const schema = ['0001_events', '0004_visit_events']
+  .map((name) => readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), 'utf8'))
+  .join('\n')
 const [, report, viewReport, clickReport] = readFileSync(
   new URL('../scripts/visits-report.sql', import.meta.url),
   'utf8'
@@ -79,7 +81,7 @@ test.each(examples)('only saves the attribution for every event in batch %#', as
   })
   const response = await visits.save(request, { DB: db } as Env, new URL(request.url))
   expect(response.status).toBe(204)
-  expect(store.prepare('SELECT source, language FROM events').all()).toEqual([
+  expect(store.prepare('SELECT source, language FROM visit_events').all()).toEqual([
     { source: expected, language: 'it' },
     { source: expected, language: 'it' },
   ])
@@ -89,7 +91,7 @@ test('the report groups untrusted values safely before counting distinct visits'
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', ?, 'open', '/it', '', 0, '/it', 'it', 'dark', 'phone', 'IT', ?)"
+    "INSERT INTO visit_events VALUES (?, 'browser', ?, 'open', '/it', '', 0, '/it', 'it', 'dark', 'phone', 'IT', ?)"
   )
   const totals = new Map<string, number>()
 
@@ -109,7 +111,7 @@ test('the report counts one visit across private sources and omits old or non-op
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', ?, ?, '/', '', 0, '/it', 'it', 'dark', 'phone', 'IT', ?)"
+    "INSERT INTO visit_events VALUES (?, 'browser', ?, ?, '/', '', 0, '/it', 'it', 'dark', 'phone', 'IT', ?)"
   )
   const now = Date.now()
   insert.run(now, 'one', 'open', 'reader@example.test')
@@ -126,8 +128,9 @@ test('the report counts one visit across private sources and omits old or non-op
 test('historical source dimensions group private values without losing valid country codes', () => {
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
+  db.exec('PRAGMA ignore_check_constraints = ON')
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', ?, 'open', '/it', '', 0, '/', ?, 'dark', ?, ?, '')"
+    "INSERT INTO visit_events VALUES (?, 'browser', ?, 'open', '/it', '', 0, '/', ?, 'dark', ?, ?, '')"
   )
   const now = Date.now()
   insert.run(now, 'one', 'en?private', 'phone#private', 'IT?private')
@@ -149,8 +152,9 @@ test('historical source dimensions group private values without losing valid cou
 test('historical views group by public name before counting visits and averaging seconds', () => {
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
+  db.exec('PRAGMA ignore_check_constraints = ON')
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', ?, ?, ?, '', ?, '/', 'it', 'dark', 'phone', 'IT', '')"
+    "INSERT INTO visit_events VALUES (?, 'browser', ?, ?, ?, '', ?, '/', 'it', 'dark', 'phone', 'IT', '')"
   )
   const now = Date.now()
   insert.run(now, 'one', 'view', '/en/privacy?email=private', 3)
@@ -171,14 +175,14 @@ test('historical views group by public name before counting visits and averaging
     { seen: '/en/privacy', visits: 2, seconds_each: 7 },
     { seen: 'projects: Vision', visits: 1, seconds_each: 9 },
   ])
-  expect(db.prepare('SELECT count(*) AS total FROM events').get()).toEqual({ total: 12 })
+  expect(db.prepare('SELECT count(*) AS total FROM visit_events').get()).toEqual({ total: 12 })
 })
 
 test('the Worker and view report keep every chapter, project and localized page', () => {
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', 'visit', 'view', ?, '', 2, '/', 'it', 'dark', 'phone', 'IT', '')"
+    "INSERT INTO visit_events VALUES (?, 'browser', 'visit', 'view', ?, '', 2, '/', 'it', 'dark', 'phone', 'IT', '')"
   )
   const places = [
     'home',
@@ -216,7 +220,7 @@ test('the click report groups untrusted URLs before counting visits', () => {
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', ?, 'click', ?, ?, 0, '/it', 'it', 'dark', 'phone', 'IT', '')"
+    "INSERT INTO visit_events VALUES (?, 'browser', ?, 'click', ?, ?, 0, '/it', 'it', 'dark', 'phone', 'IT', '')"
   )
   const click = (visit: string, name: string, place = 'contact') => insert.run(Date.now(), visit, name, place)
   click('one', '/cv/en?email=reader@example.test')
@@ -243,7 +247,7 @@ test('stored click rows keep navigation and button labels without URL details', 
   using db = new DatabaseSync(':memory:')
   db.exec(schema)
   const insert = db.prepare(
-    "INSERT INTO events VALUES (?, 'browser', 'visit', 'click', ?, ?, 0, '/it', 'it', 'dark', 'phone', 'IT', '')"
+    "INSERT INTO visit_events VALUES (?, 'browser', 'visit', 'click', ?, ?, 0, '/it', 'it', 'dark', 'phone', 'IT', '')"
   )
   const anchors = ['content', 'home', ...Object.keys(getTranslations('en').nav)]
   const paths = (['it', 'en'] as const).flatMap((lang) => [
@@ -276,7 +280,7 @@ test('stored click rows keep navigation and button labels without URL details', 
     ['data:text/plain,private', 'other'],
   ]
   const query = db.prepare(clickReport)
-  const clear = db.prepare('DELETE FROM events')
+  const clear = db.prepare('DELETE FROM visit_events')
 
   for (const [name, clicked] of cases) {
     clear.run()

@@ -162,7 +162,7 @@ export function inspectSource(file, source, scope) {
         /^src\/actions(?:\/index(?:\.ts)?)?$/u.test(path ?? '') ||
         /\.server(?:\.[cm]?[jt]sx?)?$/u.test(path ?? '') ||
         (/^worker\//u.test(path ?? '') &&
-          !/^worker\/modules\/(?:visit-source|visit-click|images\/image-variants\.constants|rental-requests\/rental-requests\.domain)(?:\.ts)?$/u.test(
+          !/^worker\/modules\/(?:visit-source|images\/image-variants\.constants|rental-requests\/rental-requests\.domain)(?:\.ts)?$/u.test(
             path ?? ''
           ))
 

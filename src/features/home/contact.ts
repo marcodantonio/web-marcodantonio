@@ -4,6 +4,7 @@ import { notify } from '@/lib/toast-feedback'
 import type { Copy, ErrorCode } from '@/i18n/resources'
 import { bindGuard } from '@/components/guard'
 import { pendingButtons } from '@/components/ui/native-button'
+import { errorText } from './error-text'
 import { spellWord } from '@/features/stage/lib/signal'
 
 const CONTACT_ACTION = '/api/contact'
@@ -100,15 +101,7 @@ export function bindContact(form: HTMLFormElement, copy: () => Copy, signal: Abo
       }
 
       if (!response.ok || 'code' in result) {
-        const error = decodeHttpError(result)?.code
-
-        if (error === 'rate_limited') return 'limit'
-        if (error === 'service_unavailable') return 'failed'
-        if (error === 'security' || error === 'invalid' || error === 'failed') {
-          return error
-        }
-
-        return 'uncertain'
+        return errorText(decodeHttpError(result)?.code, 'uncertain')
       }
 
       // Only a confirmed receipt ends this submission.

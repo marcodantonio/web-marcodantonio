@@ -1,5 +1,5 @@
 import { GAMES, NAME, SHOWN } from '../../src/features/explore/lib/scores.ts'
-import { consent, Health, json, jsonText, origin, reference, retryAfter, VisitBatch } from './schemas.mjs'
+import { consent, Health, Readiness, json, jsonText, origin, reference, retryAfter, VisitBatch } from './schemas.mjs'
 
 const text = { type: 'string', minLength: 1 }
 const proof = {
@@ -57,7 +57,7 @@ const Scores = record({
 })
 
 /** Schema and authentication definitions for local consumers. */
-export const components = { schemas: { Health, Question, Answer, Contact, ScoreInput, Scores, VisitBatch } }
+export const components = { schemas: { Health, Readiness, Question, Answer, Contact, ScoreInput, Scores, VisitBatch } }
 
 function errorContent(code) {
   return json(record({ code, message: text }))
@@ -73,7 +73,6 @@ const quota = {
   503: error('service_unavailable'),
 }
 
-const invalid = { description: 'Invalid input' }
 const refused = { description: 'Origin check failed' }
 const noContent = { description: 'Completed without a response body' }
 
@@ -113,6 +112,13 @@ export const operations = [
   route('get', '/api/health', 'Check Worker availability', {
     responses: { 200: result('Health', 'Worker time and status') },
   }),
+  route('get', '/api/health/ready', 'Check the Worker and its storage', {
+    responses: {
+      ...quota,
+      200: result('Readiness', 'Every dependency answers'),
+      503: result('Readiness', 'A dependency does not answer'),
+    },
+  }),
   route('post', '/api/personai', 'Ask a question about Marco', {
     parameters: [origin],
     'x-turnstile-action': 'personai',
@@ -120,9 +126,12 @@ export const operations = [
     responses: {
       ...quota,
       200: result('Answer', 'Answer with knowledge sources'),
-      400: error('invalid'),
-      403: error('security'),
-      500: error('failed'),
+      400: error('validation_error'),
+      403: {
+        description: 'Refused',
+        content: errorContent({ type: 'string', enum: ['wrong_origin', 'invalid_turnstile'] }),
+      },
+      500: error('internal_error'),
     },
   }),
   route('post', '/api/contact', 'Send a contact message', {
@@ -138,22 +147,25 @@ export const operations = [
     responses: {
       ...quota,
       200: { description: 'Message accepted', content: json(empty) },
-      400: error('invalid'),
-      403: error('security'),
+      400: error('validation_error'),
+      403: {
+        description: 'Refused',
+        content: errorContent({ type: 'string', enum: ['wrong_origin', 'invalid_turnstile'] }),
+      },
       502: {
         description: 'Rejected or unconfirmed delivery. Never retry an uncertain delivery with a new ID.',
-        content: errorContent({ type: 'string', enum: ['failed', 'uncertain'] }),
+        content: errorContent({ type: 'string', enum: ['internal_error', 'delivery_unconfirmed'] }),
       },
     },
   }),
   route('get', '/api/scores', 'Read the best scores for one game', {
     parameters: [{ in: 'query', name: 'game', required: true, schema: game }],
-    responses: { ...quota, 200: result('Scores', 'Best results first'), 400: invalid },
+    responses: { ...quota, 200: result('Scores', 'Best results first'), 400: error('validation_error') },
   }),
   route('post', '/api/scores', 'Submit a game result', {
     parameters: [origin],
     requestBody: { required: true, content: jsonText('ScoreInput') },
-    responses: { ...quota, 204: noContent, 400: invalid, 403: refused },
+    responses: { ...quota, 204: noContent, 400: error('validation_error'), 403: error('wrong_origin') },
   }),
   route('post', '/api/visits', 'Record a batch after consent', {
     parameters: [origin, consent],

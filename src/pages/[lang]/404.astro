@@ -1,6 +1,6 @@
 ---
 import { languagePaths } from '@/i18n/language-paths'
-import MissingPage from '@/features/errors/missing-page.astro'
+import ErrorPage from '@/features/errors/error-page.astro'
 
 /** Generate the page at build time, including on the Worker target. */
 export const prerender = true
@@ -9,4 +9,4 @@ type Props = ReturnType<typeof languagePaths>[number]['props']
 const { language: lang } = Astro.props
 ---
 
-<MissingPage {lang} />
+<ErrorPage {lang} />

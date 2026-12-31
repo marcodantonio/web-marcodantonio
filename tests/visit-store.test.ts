@@ -25,12 +25,9 @@ function database() {
   return { DB, statements }
 }
 
-test.each([
-  ['event', 13],
-  ['page', 12],
-] as const)('saves one value for each column when the place comes from the %s', async (location, columns) => {
+test('saves one value for each column', async () => {
   const { DB, statements } = database()
-  await visitStore({ name: 'visit_events', location }).save(
+  await visitStore.save(
     { DB },
     { ...batch, events: [...batch.events] },
     { visitor: 'browser', visit: 'session' },
@@ -38,20 +35,18 @@ test.each([
   )
   const [expired, insert] = statements
   expect(expired?.sql).toBe('DELETE FROM visit_events WHERE at < ?')
-  expect(insert?.sql.match(/\(([^)]*)\) VALUES/u)?.[1]?.split(', ')).toHaveLength(columns)
-  expect(insert?.sql.split('?')).toHaveLength(columns + 1)
-  expect(insert?.params).toHaveLength(columns)
-  expect(insert?.sql.includes('place')).toBe(location === 'event')
+  expect(insert?.sql.match(/\(([^)]*)\)\s+VALUES/u)?.[1]?.split(', ')).toHaveLength(13)
+  expect(insert?.sql.split('?')).toHaveLength(14)
+  expect(insert?.params).toHaveLength(13)
   expect(DB.batch).toHaveBeenCalledOnce()
 })
 
 test('erases one browser and expires old events in the same table', async () => {
   const { DB, statements } = database()
-  const store = visitStore({ name: 'events' })
   const now = Date.now()
-  await store.forget({ DB }, 'browser')
-  await store.expire({ DB }, now)
-  expect(statements[0]).toEqual({ sql: 'DELETE FROM events WHERE visitor = ?', params: ['browser'] })
-  expect(statements[1]?.sql).toBe('DELETE FROM events WHERE at < ?')
+  await visitStore.forget({ DB }, 'browser')
+  await visitStore.expire({ DB }, now)
+  expect(statements[0]).toEqual({ sql: 'DELETE FROM visit_events WHERE visitor = ?', params: ['browser'] })
+  expect(statements[1]?.sql).toBe('DELETE FROM visit_events WHERE at < ?')
   expect(statements[1]?.params[0]).toBeLessThan(now)
 })

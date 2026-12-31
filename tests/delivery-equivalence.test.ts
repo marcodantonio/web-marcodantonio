@@ -58,7 +58,7 @@ test.each([{ code: 'E_RATE_LIMIT_EXCEEDED' }, { code: 'E_SENDER_NOT_VERIFIED' },
     const send = vi.fn().mockResolvedValue({ messageId: 'possible-delivery', code })
     const attempt = prepareMailDelivery(letter, { inbox: null, binding: { send } })
     const decision = await attempt()
-    expect(decision).toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_RESPONSE_INVALID' })
+    expect(decision).toEqual({ action: 'reconcile', code: 'mail_provider_response_invalid' })
     expect(await attempt()).toBe(decision)
     expect(send).toHaveBeenCalledOnce()
   }
@@ -89,7 +89,7 @@ test('a failed local receipt never retries through the provider', async () => {
   try {
     const inbox = localInbox({ MAIL_INBOX_DEV: '1' }, true)
     const attempt = prepareMailDelivery(letter, { inbox, binding: { send } })
-    expect(await attempt()).toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' })
+    expect(await attempt()).toEqual({ action: 'reconcile', code: 'mail_provider_outcome_unknown' })
     await attempt()
     expect(capture).toHaveBeenCalledOnce()
     expect(send).not.toHaveBeenCalled()
@@ -111,7 +111,7 @@ test('a provider that never confirms delivery cannot block recovery or trigger a
     const concurrent = deliver()
     await vi.advanceTimersByTimeAsync(10_000)
     const decision = await first
-    expect(decision).toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' })
+    expect(decision).toEqual({ action: 'reconcile', code: 'mail_provider_outcome_unknown' })
     finish({ messageId: 'late' })
     expect(await concurrent).toBe(decision)
     expect(await deliver()).toBe(decision)

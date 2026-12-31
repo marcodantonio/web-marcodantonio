@@ -37,7 +37,7 @@ test('tracks the first Italian click without English and applies only the latest
 
   try {
     const { startVisits } = await import('../../src/lib/visits')
-    const { stableName } = await import('../../src/lib/visit-batch')
+    const { stableName } = await import('../../src/lib/stable-name')
     const { places } = await import('../../src/lib/visit-labels')
     const { bindLanguage } = await import('../../src/layouts/language')
     const { getTranslations, loadLanguage } = await import('../../src/i18n')

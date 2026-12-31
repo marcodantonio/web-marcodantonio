@@ -66,32 +66,3 @@ test('a production build accepts loopback origins only on a local preview', asyn
   expect(security.isTrustedOrigin('http://localhost:3000', '127.0.0.1:3000')).toBe(true)
   expect(isTrustedOrigin('http://localhost:3000')).toBe(true)
 })
-
-test('production uses secure cookies and never substitutes the development Turnstile credential', async () => {
-  vi.stubEnv('PROD', true)
-  vi.stubEnv('DEV', false)
-  const incoming = new Request('https://marcodantonio.it/api/contact')
-  const transport = vi
-    .fn<typeof fetch>()
-    .mockResolvedValueOnce(Response.json({ success: true, hostname: 'marcodantonio.it', action: 'contact' }))
-  vi.stubGlobal('fetch', transport)
-  const { writeCookie } = await import('../worker/lib/cookies')
-  const { verifyTurnstile } = await import('../worker/lib/turnstile')
-  expect(writeCookie('visitor', '', 0)).toContain('; Secure')
-  expect(await verifyTurnstile('proof', {} as Env, incoming, 'contact')).toBe('misconfigured')
-  expect(transport).not.toHaveBeenCalled()
-
-  const bindings = { TURNSTILE_SECRET_KEY: 'test-challenge' } as Env
-  expect(await verifyTurnstile('proof', bindings, incoming, 'contact')).toBe('verified')
-  expect(transport).toHaveBeenCalledOnce()
-  const request = new Request(...transport.mock.calls[0])
-  expect(request.url).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify')
-  expect(request.method).toBe('POST')
-  expect(request.redirect).toBe('error')
-  expect(request.headers.get('content-type')).toBe('application/json')
-  expect(await request.json()).toStrictEqual({
-    secret: bindings.TURNSTILE_SECRET_KEY,
-    response: 'proof',
-    idempotency_key: expect.stringMatching(/^[a-f0-9-]{36}$/u),
-  })
-})

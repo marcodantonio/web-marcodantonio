@@ -77,7 +77,7 @@ test('a failed local capture is never interpreted as an explicit binding rejecti
   const capture = vi.fn().mockRejectedValue({ code: 'E_RATE_LIMIT_EXCEEDED' })
   await expect(deliverMailOnce(letter, { mode: 'local', capture })).resolves.toEqual({
     status: 'uncertain',
-    code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN',
+    code: 'mail_provider_outcome_unknown',
   })
   expect(capture).toHaveBeenCalledOnce()
 })
@@ -105,7 +105,7 @@ test('an ambiguous send is never repeated or exposed as a provider rejection', a
     const send = vi.fn().mockRejectedValue(error)
     await expect(submitCloudflareMail(letter, { send })).resolves.toEqual({
       status: 'uncertain',
-      code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN',
+      code: 'mail_provider_outcome_unknown',
     })
     expect(send).toHaveBeenCalledOnce()
   }
@@ -115,7 +115,7 @@ test('a missing receipt blocks replay without suppressing a separate direct requ
   const send = vi.fn().mockResolvedValueOnce({ messageId: '  ' }).mockResolvedValueOnce({ messageId: 'next' })
   await expect(submitCloudflareMail(letter, { send })).resolves.toEqual({
     status: 'uncertain',
-    code: 'MAIL_PROVIDER_RESPONSE_INVALID',
+    code: 'mail_provider_response_invalid',
   })
   expect(send).toHaveBeenCalledOnce()
   await expect(submitCloudflareMail(letter, { send })).resolves.toEqual({ status: 'accepted', messageId: 'next' })
@@ -143,7 +143,7 @@ test('only the selected transport can confirm a delivery', () => {
     action: 'retry',
     code: 'E_RECIPIENT_SUPPRESSED',
   })
-  expect(decideMailDelivery({ status: 'uncertain', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }, inbox).action).toBe(
+  expect(decideMailDelivery({ status: 'uncertain', code: 'mail_provider_outcome_unknown' }, inbox).action).toBe(
     'reconcile'
   )
 })
@@ -237,7 +237,7 @@ test('local delivery retains the intent and reply address without touching the c
   const named = { email: from, name: 'Sender' }
   capture.mockRejectedValueOnce(new Error('unavailable'))
   const retry = prepareMailDelivery({ ...letter, from: named, to: [named] }, { binding: undefined, inbox })
-  await expect(retry()).resolves.toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' })
+  await expect(retry()).resolves.toEqual({ action: 'reconcile', code: 'mail_provider_outcome_unknown' })
   expect(capture).toHaveBeenLastCalledWith({ ...letter, from: named, to: [named] })
   expect(send).not.toHaveBeenCalled()
 })
@@ -254,7 +254,7 @@ test('a malformed explicit error code cannot release an intent through the error
   const send = vi.fn().mockRejectedValue(Object.assign(new Error('E_SENDER_NOT_VERIFIED'), { code: null }))
   await expect(submitCloudflareMail(letter, { send })).resolves.toEqual({
     status: 'uncertain',
-    code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN',
+    code: 'mail_provider_outcome_unknown',
   })
   expect(send).toHaveBeenCalledOnce()
 })
@@ -281,7 +281,7 @@ test('only an explicit refusal permits preparing a fresh delivery attempt', asyn
 
   const retry = prepareMailDelivery(message, options)
   const missing = await retry()
-  expect(missing).toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_RESPONSE_INVALID' })
+  expect(missing).toEqual({ action: 'reconcile', code: 'mail_provider_response_invalid' })
   expect(await retry()).toBe(missing)
   expect(send).toHaveBeenCalledTimes(2)
 })
@@ -290,7 +290,7 @@ test('failed capture and conflicting receipts never authorize another send', asy
   const capture = vi.fn().mockRejectedValue(new Error('offline'))
   const inbox = { mode: 'local' as const, capture }
   const deliver = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { inbox, binding: undefined })
-  const uncertain = { action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }
+  const uncertain = { action: 'reconcile', code: 'mail_provider_outcome_unknown' }
   expect(await deliver()).toEqual(uncertain)
   expect(await deliver()).toEqual(uncertain)
   expect(capture).toHaveBeenCalledOnce()
@@ -309,7 +309,7 @@ test('a receipt read failure after submission cannot count as a provider rejecti
     },
   })
   const outcome = await submitCloudflareMail(letter, { send })
-  expect(outcome).toEqual({ status: 'uncertain', code: 'MAIL_PROVIDER_RESPONSE_INVALID' })
+  expect(outcome).toEqual({ status: 'uncertain', code: 'mail_provider_response_invalid' })
   expect(send).toHaveBeenCalledOnce()
 })
 
@@ -383,7 +383,7 @@ test('an unreadable provider error leaves the claim closed', async () => {
   })
   const deliver = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { inbox: null, binding: { send } })
   const result = await deliver()
-  expect(result).toEqual({ action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' })
+  expect(result).toEqual({ action: 'reconcile', code: 'mail_provider_outcome_unknown' })
   expect(await deliver()).toBe(result)
   expect(send).toHaveBeenCalledOnce()
 })
@@ -441,7 +441,7 @@ test('a provider error carrying acceptance evidence cannot authorize a duplicate
   for (const evidence of [{ messageId: 'possible-delivery' }, { success: true }, { status: 'accepted' }]) {
     const send = vi.fn().mockRejectedValue({ code: 'E_RATE_LIMIT_EXCEEDED', ...evidence })
     const attempt = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { binding: { send }, inbox: null })
-    const uncertain = { action: 'reconcile', code: 'MAIL_PROVIDER_OUTCOME_UNKNOWN' }
+    const uncertain = { action: 'reconcile', code: 'mail_provider_outcome_unknown' }
     expect(await Promise.all([attempt(), attempt()])).toEqual([uncertain, uncertain])
     expect(send).toHaveBeenCalledOnce()
   }
@@ -464,7 +464,7 @@ test('conflicting or unsafe provider receipts require reconciliation without a s
   ]) {
     const send = vi.fn().mockResolvedValue(receipt)
     const attempt = prepareMailDelivery({ ...letter, from: 'sender@example.test' }, { binding: { send }, inbox: null })
-    const uncertain = { action: 'reconcile', code: 'MAIL_PROVIDER_RESPONSE_INVALID' }
+    const uncertain = { action: 'reconcile', code: 'mail_provider_response_invalid' }
     expect(await attempt()).toEqual(uncertain)
     expect(await attempt()).toEqual(uncertain)
     expect(send).toHaveBeenCalledOnce()

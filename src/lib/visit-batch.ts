@@ -1,46 +1,8 @@
-import { clickPlace, clickTarget, visitPage, visitView } from '../../worker/modules/visit-click.ts'
-import { enLabels, itLabels } from '../i18n/control-labels.ts'
 import type { Language } from '../i18n/locales.ts'
 import { parseVisitData, type VisitData } from './visit-data.ts'
-import { visitLocale } from './visit-labels.ts'
-
-export { deviceOf, type VisitEvent } from './visit-data.ts'
+import { visitRules } from './visit-labels.ts'
 
 export type Batch = VisitData<Language>
 
-/** Normalize public labels before storage. */
-export function readBatch(input: unknown): Batch | null {
-  const batch = parseVisitData(input, {
-    ...visitLocale,
-    maxPlace: 80,
-    page: visitPage,
-    open: visitPage,
-    view: visitView,
-    click: clickTarget,
-    place: clickPlace,
-  })
-
-  return batch ?? null
-}
-
-/** Match only controls, without fetching a second page catalog on the first click. */
-function pairTexts(from: unknown, to: unknown, pairs: Map<string, string>) {
-  if (typeof from === 'string') {
-    pairs.set(from, to as string)
-  } else {
-    Object.entries(from as object).forEach(([key, value]) =>
-      pairTexts(value, (to as Record<string, unknown>)[key], pairs)
-    )
-  }
-
-  return pairs
-}
-
-let english: Map<string, string> | undefined
-
-/** The English name of a control, so a button counts once and not once for each language. */
-export function stableName(text: string): string {
-  english ??= pairTexts(itLabels, enLabels, new Map())
-
-  return english.get(text) ?? text
-}
+/** Normalize public labels before storage. The labels and their rules belong to the site. */
+export const readBatch = (input: unknown): Batch | undefined => parseVisitData(input, visitRules)

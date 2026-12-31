@@ -35,6 +35,17 @@ export const Health = {
   properties: { ok: { type: 'boolean' }, timestamp: { type: 'string', format: 'date-time' } },
 }
 
+/** Worker status with the result of each dependency. */
+export const Readiness = {
+  type: 'object',
+  required: ['ok', 'timestamp', 'checks'],
+  additionalProperties: false,
+  properties: {
+    ...Health.properties,
+    checks: { type: 'object', additionalProperties: { type: 'boolean' } },
+  },
+}
+
 // Keep the event wire shape independent from each site's page and locale requirements.
 export function visitEvents(placeLength = maxVisitText) {
   return {

@@ -23,8 +23,8 @@ test('keeps a full browser batch valid on the Worker without inventing events', 
   const body = { page, language: 'it', theme: 'light', source: '', events }
   expect(readBatch(body)?.events).toHaveLength(maxVisitEvents)
   const click = { kind: 'click', name: page, place: 'a'.repeat(81) }
-  expect(readBatch({ ...body, events: [open, click] })).toBeNull()
-  expect(readBatch({ ...body, theme: undefined })).toBeNull()
+  expect(readBatch({ ...body, events: [open, click] })).toBeUndefined()
+  expect(readBatch({ ...body, theme: undefined })).toBeUndefined()
 })
 
 test('drops an invalid batch before sending and keeps optional wire fields absent', () => {

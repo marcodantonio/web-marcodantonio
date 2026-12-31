@@ -167,8 +167,6 @@ test('projects the canonical language into the same bounded D1 rows for one visi
       [...prefix, 'view', 'home', '', 3, ...suffix],
       [...prefix, 'click', 'next', 'home', 0, ...suffix],
     ])
-    const pageRows = visitRows(parsed, identity, labels, 'page').rows
-    expect(pageRows[2]?.slice(1)).toStrictEqual(['visitor', 'session', 'click', 'next', 0, ...suffix])
   }
 })
 

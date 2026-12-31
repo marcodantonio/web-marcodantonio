@@ -18,7 +18,7 @@ html {
   overflow-x: clip;
   background: var(--ground);
   color: var(--ink);
-  font-family: var(--type-text);
+  font-family: var(--text);
   line-height: 1.5;
   -webkit-tap-highlight-color: transparent;
 }

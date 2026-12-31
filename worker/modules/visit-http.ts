@@ -1,22 +1,20 @@
 import { CONSENT_SECONDS, readChoice } from '../../src/lib/consent-policy.ts'
+import { isSecureUrl } from '../../src/lib/cookie-name.ts'
 import { BoundedResponseError, readBoundedBytes } from '../lib/bounded-response.ts'
+import { readSiteCookie, writeCookie } from '../lib/cookies.ts'
 import { failure } from '../lib/http-response.ts'
 import { isInputObject } from '../lib/input-validation.ts'
 import { parseJsonInput } from '../lib/json-input.ts'
 import { logFailure } from '../lib/safe-log.ts'
-import { readCookie } from '../lib/session-cookie.ts'
 import { visitSessionSeconds } from './visit-context.ts'
 
 const maxBatchBytes = 32 * 1024
+const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/u
 
 type Identity = { visitor: string; visit: string }
 
-/** Everything that differs between sites: origin rule, identifiers, cookies, labels and tables. */
+/** Everything that differs between sites: origin rule, limit, labels and storage. */
 type VisitSite<Bindings, Batch> = {
-  cookies: Identity
-  writeCookie(name: string, value: string, seconds: number): string
-  isIdentifier(value: string): boolean
-  createIdentifier(): string
   allowsOrigin(request: Request, url: URL): boolean
   limit?(request: Request): Response | undefined
   parse(body: Record<string, unknown>): Batch | null | undefined
@@ -44,12 +42,14 @@ function saved(cookies: string[]) {
 
 /** Record and erase visits with one HTTP contract. The site keeps its own storage. */
 export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bindings, Batch>) {
-  const { cookies, writeCookie } = site
+  function identifier(request: Request, name: keyof Identity) {
+    const value = readSiteCookie(request.headers.get('Cookie'), name, isSecureUrl(request.url))
 
-  function identifier(request: Request, name: string) {
-    const value = readCookie(request.headers.get('Cookie'), name)
+    return value && uuid.test(value) ? value : undefined
+  }
 
-    return value && site.isIdentifier(value) ? value : undefined
+  function cookie({ url }: Request, name: keyof Identity, value: string, seconds: number) {
+    return writeCookie(name, value, seconds, { secure: isSecureUrl(url) })
   }
 
   /** Check before the body is read. A site with middleware can call this first. Withdrawal needs no consent. */
@@ -86,9 +86,9 @@ export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bi
         return batch
       }
 
-      const known = identifier(request, cookies.visitor)
-      const visitor = known ?? site.createIdentifier()
-      const visit = (known && identifier(request, cookies.visit)) ?? site.createIdentifier()
+      const known = identifier(request, 'visitor')
+      const visitor = known ?? crypto.randomUUID()
+      const visit = (known && identifier(request, 'visit')) ?? crypto.randomUUID()
 
       try {
         await site.save(env, batch, { visitor, visit }, request.headers)
@@ -98,10 +98,10 @@ export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bi
         return failure('service_unavailable', 503)
       }
 
-      const kept = writeCookie(cookies.visit, visit, visitSessionSeconds)
+      const kept = cookie(request, 'visit', visit, visitSessionSeconds)
 
       // The visitor cookie keeps its first end date, as the privacy page says.
-      return saved(known ? [kept] : [writeCookie(cookies.visitor, visitor, CONSENT_SECONDS), kept])
+      return saved(known ? [kept] : [cookie(request, 'visitor', visitor, CONSENT_SECONDS), kept])
     },
 
     /** Withdrawal succeeds also without an identifier. */
@@ -112,7 +112,7 @@ export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bi
         return refused
       }
 
-      const visitor = identifier(request, cookies.visitor)
+      const visitor = identifier(request, 'visitor')
 
       if (visitor) {
         try {
@@ -125,7 +125,7 @@ export function visitHandlers<Bindings, Batch extends object>(site: VisitSite<Bi
         }
       }
 
-      return saved([cookies.visitor, cookies.visit].map((name) => writeCookie(name, '', 0)))
+      return saved([cookie(request, 'visitor', '', 0), cookie(request, 'visit', '', 0)])
     },
   }
 }

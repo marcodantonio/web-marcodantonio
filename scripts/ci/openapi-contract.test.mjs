@@ -33,7 +33,7 @@ test('the offline document covers the explicit Worker operations exactly once', 
 
 test('describes actual request and response media, rate limits and game constraints', () => {
   const { paths, components } = openapi
-  assert.equal(catalog.length, 10)
+  assert.equal(catalog.length, 11)
   const chat = paths['/api/personai'].post
   assert.ok(chat.requestBody.content['application/json'])
   assert.equal(components.schemas.Question.properties.question.maxLength, 500)
